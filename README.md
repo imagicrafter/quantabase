@@ -26,7 +26,10 @@ own private repository and your own database.
 The button makes one DigitalOcean service from this repository
 (`.do/deploy.template.yaml`) and asks for three values from your Supabase
 project (Project Settings -> API): the project URL, the anon key and the JWT
-secret. Then:
+secret. Each box starts with a `PASTE_..._HERE` placeholder: replace it. If
+one is missing or still the placeholder, the app starts anyway and its address
+shows an **Almost there** page naming the values to add (Settings ->
+Environment Variables in DigitalOcean, then redeploy). Then:
 
 1. Open the app's **Runtime Logs** in DigitalOcean and find the line
    `FIRST RUN: open https://<this app's address>/setup?code=...`. Open that
@@ -42,8 +45,9 @@ secret. Then:
 open the app in DigitalOcean and choose **Actions -> Force Rebuild and
 Deploy** (see [`docs/operations.md`](docs/operations.md#updates)), then apply
 the database update on the **Database** screen. To have the deploy apply the
-database update itself, add the optional `migrate-db` job once
-([`.do/migrate-job.yaml`](.do/migrate-job.yaml); docs/operations.md,
+database update itself, turn on automatic updates once on the
+**Database** screen (**Set it up for me**, or by hand with
+[`.do/migrate-job.yaml`](.do/migrate-job.yaml); docs/operations.md,
 "Automatic database updates").
 
 ## Quick start with Claude Code
@@ -185,7 +189,7 @@ cd engine && npm ci && npm test
 
 ## Status
 
-Version `1.0.0-rc.5`, a release candidate. Known limits are listed in
+Version `1.0.0-rc.6`, a release candidate. Known limits are listed in
 [`CHANGELOG.md`](CHANGELOG.md) and in
 [`docs/manual.md`](docs/manual.md#10-known-limits).
 

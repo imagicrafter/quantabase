@@ -3,6 +3,7 @@ import { setupMenu, shell } from "../app/shell.js";
 import { DEFAULT_SESSION, MAX_DOMAINS, MAX_EMAILS, SESSIONS, SESSION_NAMES, sessionSentence, type FormValues, type SessionLength } from "./inputs.js";
 import { TOKEN_PERMISSIONS } from "./permissions.js";
 import { tokenLink } from "./token-link.js";
+import { renameWarning } from "../app/host-rename.js";
 
 /**
  * The setup page's HTML. Server-rendered, no script at all, one linked
@@ -214,6 +215,8 @@ export type InfoView = {
   /** Why no form is shown. */
   readonly reason: "environment" | "complete" | "no_code";
   readonly email: string;
+  /** Another hostname the Engine is reached on (app/host-rename.ts): a rename sign-in did not follow. */
+  readonly renamedTo?: string | null;
 };
 
 const LEVEL_NAMES: Readonly<Record<string, string>> = {
@@ -243,7 +246,7 @@ export function infoPage(view: InfoView, version: string): string {
   const level = view.level
     ? (LEVEL_NAMES[view.level] ?? view.level)
     : "Not recorded";
-  const body = `<div class="card">
+  const body = `${view.renamedTo ? renameWarning(view.host, view.renamedTo) : ""}<div class="card">
 <table>
 <tbody>
 <tr><th>Hostname</th><td class="mono">${esc(view.host)}</td></tr>

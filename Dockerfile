@@ -35,4 +35,4 @@ COPY --chown=node:node supabase/migrations supabase/migrations
 COPY --chown=node:node supabase/functions/embed supabase/functions/embed
 USER node
 EXPOSE 8080
-CMD ["node", "engine/dist/index.js"]
+CMD ["node", "engine/dist/boot.js"]

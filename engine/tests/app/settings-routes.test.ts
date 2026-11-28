@@ -265,6 +265,21 @@ describe("health", () => {
     expect(html).toMatch(/Add engine\.example\.com to the app in DigitalOcean/);
   });
 
+  it("warns, with the fix steps, when the Engine was reached on another hostname than sign-in's", async () => {
+    const w = createScreens({ renamedHost: async (a) => (a.host === "engine.example.com" ? "kb.example.org" : null) });
+    const app = new Hono();
+    app.route("/setup", makeSettingsRoutes(() => w.deps));
+    const html = await (await client(app).get("/setup/health", ASSERT.owner)).text();
+    expect(html).toContain("Sign-in is set up for a different address");
+    expect(html).toContain("kb.example.org");
+    expect(html).toContain("kbe access reopen --clipboard");
+
+    const quiet = createScreens({ renamedHost: async () => null });
+    const qApp = new Hono();
+    qApp.route("/setup", makeSettingsRoutes(() => quiet.deps));
+    expect(await (await client(qApp).get("/setup/health", ASSERT.owner)).text()).not.toContain("different address");
+  });
+
   it("shows a failing embed check without breaking the page", async () => {
     const w = createScreens({ embedCheck: async () => { throw new Error("down"); } });
     const app = new Hono();

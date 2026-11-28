@@ -666,11 +666,26 @@ How it is held down:
 
 - It is an encrypted DigitalOcean secret (`type: SECRET`) declared on the
   `migrate-db` job component only, never on the web service and never at
-  app level. The web service never reads it (a test checks no service code
-  names it), so a flaw in the internet-facing service does not reach it.
+  app level. The web service never reads it from its environment (a test
+  checks which code names it), so a flaw in the internet-facing service
+  does not reach it, except during a "Set it up for me" request, below.
   `DB_AUTO_UPDATE` is app-level, but it is only a plain on/off for the
   screens.
-- The owner types the value into DigitalOcean's App Spec editor, in place
+- "Set it up for me" (Database screen, administrators, the screen's form
+  token): the administrator types a DigitalOcean API token and the database
+  password. The Engine uses them for that one request: it logs in to the
+  session pooler once to check the password, then reads and writes this
+  app's spec (`GET`/`PUT /v2/apps/{APP_ID}`, `api.digitalocean.com` joins
+  the outbound allowlist only then). Neither is stored, logged, shown or
+  put back into a form; DigitalOcean's error text is cut short with both
+  (and the built connection string) removed. The spec goes back with every
+  other field and every `EV[...]` value unchanged. The service holds the
+  connection string only in memory during that request, never afterwards.
+  The token's narrowest scopes are `app:read` and `app:update`, which
+  DigitalOcean cannot limit to one app, so the screen tells the person to
+  delete it afterwards. The pooler host (not a secret) is kept in
+  `engine_settings.pooler_host` (0083).
+- By hand, the owner types the value into DigitalOcean's App Spec editor, in place
   of a placeholder. DigitalOcean encrypts a `SECRET` value when the spec is
   saved, and shows it as `EV[...]` from then on.
 - The job runs only during a deploy, for seconds, with no inbound network

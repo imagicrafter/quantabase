@@ -9,6 +9,26 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## 1.0.0-rc.6 - 2026-11-28
+
+**Updating:** Force Rebuild and Deploy. If automatic database updates are on,
+the new update (migration 0083) is applied by the deploy; otherwise apply it
+on the Database screen, or turn automatic updates on there.
+
+- **Turn on automatic database updates from the Database screen.** "Set it
+  up for me": paste a DigitalOcean token (app read and update) and your
+  Supabase database password once. The Engine checks the password, adds the
+  `migrate-db` update job to your app (every other setting kept exactly as
+  it was), and DigitalOcean encrypts the password and redeploys. Nothing you
+  paste is stored. Delete the token afterwards. Or copy the ready-made block
+  for your app and paste it into the App Spec yourself.
+- **First deploy without crashing.** The Deploy button fills in placeholder
+  values; until the three Supabase values are set, the Engine shows an
+  "Almost there" page saying exactly what to add, instead of failing.
+- **Clearer sign-in messages:** a warning when the Engine's address no longer
+  matches its sign-in, a "try a private window" hint on the no-access page,
+  and a next step after "already claimed".
+
 ## 1.0.0-rc.5 - 2026-11-28
 
 **Updating:** after Force Rebuild and Deploy, apply the pending update

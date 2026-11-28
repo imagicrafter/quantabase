@@ -65,15 +65,26 @@ def test_asks_only_for_what_boot_needs_and_holds_no_secret_value():
     envs = _envs(_spec()["services"][0])
     for env in envs.values():
         assert set(env) <= ENV_KEYS and env["scope"] == "RUN_TIME"
-    assert "value" not in envs["SUPABASE_URL"]
     for key in ("SUPABASE_ANON_KEY", "SUPABASE_JWT_SECRET"):
-        assert envs[key]["type"] == "SECRET" and "value" not in envs[key]
+        assert envs[key]["type"] == "SECRET"
     # The app makes its own one-time code; the embed token lives in Vault.
     for key in ("SETUP_CODE", "EMBED_TOKEN", "KB_SCHEMA", "DO_INFERENCE_KEY", "GITHUB_TOKEN"):
         assert key not in envs
-    asked = {k for k, e in envs.items() if "value" not in e}
+    asked = {k for k, e in envs.items() if str(e.get("value", "")).startswith("PASTE_")}
     assert asked == {"SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_JWT_SECRET"}
     assert envs["PORT"]["value"] == "8080"
+
+
+def test_the_three_asked_values_carry_the_placeholders_the_engine_knows():
+    # DigitalOcean's Deploy form shows no input box for a variable without a
+    # value, so each carries an obvious placeholder; the Engine recognises it
+    # and serves the "Almost there" page instead of crashing (boot/env-gaps.ts).
+    envs = _envs(_spec()["services"][0])
+    gaps_ts = (ROOT / "engine" / "src" / "boot" / "env-gaps.ts").read_text(encoding="utf-8")
+    for key in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_JWT_SECRET"):
+        value = envs[key]["value"]
+        assert re.fullmatch(r"PASTE_[A-Z_]+_HERE", value), key
+        assert f'{key}: "{value}"' in gaps_ts, key
 
 
 def test_every_variable_the_service_requires_is_there():
@@ -90,7 +101,7 @@ def test_the_image_carries_what_the_database_screen_needs():
                  "engine/public", "engine/package.json"):
         assert re.search(rf"^COPY .*\b{re.escape(path)} ", text, re.M), path
     assert re.search(r"^WORKDIR /app$", text, re.M)
-    assert 'CMD ["node", "engine/dist/index.js"]' in text
+    assert 'CMD ["node", "engine/dist/boot.js"]' in text
     assert re.search(r"^USER node$", text, re.M)
     # db-setup.ts findRepoDir looks three folders above engine/dist/app/.
     db_setup = (ROOT / "engine" / "src" / "app" / "db-setup.ts").read_text(encoding="utf-8")
@@ -183,7 +194,7 @@ def test_the_migrate_job_asks_for_one_optional_secret_scoped_to_itself():
 def test_the_button_template_still_deploys_one_service_and_asks_nothing_new():
     spec = _spec()
     assert "jobs" not in spec
-    asked = {k for k, e in _envs(spec["services"][0]).items() if "value" not in e}
+    asked = {k for k, e in _envs(spec["services"][0]).items() if str(e.get("value", "")).startswith("PASTE_")}
     assert asked == {"SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_JWT_SECRET"}
 
 

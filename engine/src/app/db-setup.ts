@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_KB_SCHEMA } from "../kb-schema.js";
 import { MgmtError, type Mgmt } from "./mgmt.js";
+import { poolerStep } from "./pooler.js";
 
 /**
  * The Database setup screen's work, in order (test A2's steps):
@@ -21,6 +22,9 @@ import { MgmtError, type Mgmt } from "./mgmt.js";
  *   owner        the claimant stored as the first administrator
  *   setup_code   the first-run code's hash stored, so the sign-in step that
  *                follows accepts this claim (engine_setup_reopen)
+ *   pooler       the session pooler's host kept (0083), for setting up
+ *                automatic database updates later (pooler.ts); a warning,
+ *                not a stop, if Supabase does not give it
  *
  * Safe to run again: every step checks before it changes anything. Values go
  * to SQL as bound parameters, never pasted into the text, except file names
@@ -47,6 +51,7 @@ export const DB_STEPS: ReadonlyArray<{ readonly id: string; readonly title: stri
   { id: "embed_token", title: "Make the embed token and keep it in Vault" },
   { id: "owner", title: "Store you as the owner" },
   { id: "setup_code", title: "Open the sign-in step for this claim" },
+  { id: "pooler", title: "Note the database's connection address (for automatic updates)" },
 ];
 
 export const SCHEMA = DEFAULT_KB_SCHEMA;
@@ -289,6 +294,7 @@ const setupCode: Step = async ({ mgmt, bootCode }) => {
 
 const RUNNERS: Readonly<Record<string, Step>> = {
   project: projectStep, keys, extensions, migrations: migrationsStep, schema: schemaStep, embed, embed_token: embedToken, owner, setup_code: setupCode,
+  pooler: poolerStep,
 };
 
 /** Run every step in order; stop at the first failure. */

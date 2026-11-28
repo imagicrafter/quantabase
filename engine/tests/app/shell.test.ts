@@ -128,6 +128,15 @@ describe("Cloudflare email obfuscation is switched off", () => {
     expect(html.indexOf("<!--email_off-->")).toBeLessThan(html.indexOf("admin<span>&#64;</span>example.com"));
   });
 
+  it("the closed sign-in page warns when the Engine is reached on another hostname", () => {
+    const base = { host: "kb.example.com", level: "owner", source: "database", reason: "complete", email: "admin@example.com" } as const;
+    expect(infoPage(base, "v")).not.toContain("different address");
+    const html = infoPage({ ...base, renamedTo: "kb.example.org" }, "v");
+    expect(html).toContain("Sign-in is set up for a different address");
+    expect(html).toContain("kb.example.org");
+    expect(html).toContain("kbe access setup --host kb.example.org");
+  });
+
   it("the closed sign-in page shows both lengths: the sign-in and the connector's approval", () => {
     const html = infoPage({ host: "kb.example.com", level: "owner", session: "8760h", source: "database", reason: "complete", email: "admin@example.com" }, "v");
     expect(html).toContain("You stay signed in for 1 year; Claude&#39;s connector re-approves every 1 year.");

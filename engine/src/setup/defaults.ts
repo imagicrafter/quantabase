@@ -17,6 +17,7 @@ import {
 import type { SetupDeps } from "./gate.js";
 import { currentMode } from "./mode.js";
 import { bootCode } from "../app/first-run.js";
+import { hostLog } from "../app/host-rename.js";
 import { CLAIM_COOKIE, readCookie } from "../app/boot-code.js";
 
 /** The setup routes' real dependencies: the database, Cloudflare, the clock. */
@@ -60,6 +61,7 @@ const live: SetupDeps = {
   ownerEmail: async () =>
     (await currentSettings()).config?.engine.owner.email ??
     bootCode().claimedOwner(),
+  seenHosts: () => hostLog.recent(),
   configuredHost: async () =>
     hostOfConnector(
       (await currentSettings()).config?.dashboard?.connect?.connector_url,

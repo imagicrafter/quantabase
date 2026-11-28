@@ -1,5 +1,7 @@
 import { doDomainCard } from "../setup/page-plan.js";
 import type { HostReach } from "./host-check.js";
+import { renameWarning } from "./host-rename.js";
+import type { AccessSettings } from "../config/settings.js";
 import { Hono, type Context } from "hono";
 import { loadTemplates, TEMPLATE_NAMES } from "../entities/templates.js";
 import { logger } from "../log/logger.js";
@@ -9,7 +11,7 @@ import { readForm, requireAdmin, storeFailure, type Allowed, type ScreenDeps } f
 import { appLayout, card, esc, hidden, notice, postForm, sendMessage, sendPage, when } from "./html.js";
 import { AppMissingFunctionError, type Row } from "./store.js";
 import { roleLabel, setChrome } from "./chrome.js";
-import { adminMigrationState, autoUpdateStatus, updateBanner, type DatabaseDeps } from "./db-update.js";
+import { adminMigrationState, autoUpdateStatus, TURN_ON_LINK, updateBanner, type DatabaseDeps } from "./db-update.js";
 import type { UpdatesDeps } from "./updates-routes.js";
 import { sessionSentence } from "../setup/inputs.js";
 import { curatorHealthCard, timerBrokenBanner } from "./curator-health.js";
@@ -42,6 +44,8 @@ export type SettingsDeps = ScreenDeps & {
   readonly embedCheck: () => Promise<boolean>;
   /** The search embedding of a text (the Index clerk's try-a-search box). Absent: search is not ready. */
   readonly embed?: (text: string) => Promise<number[]>;
+  /** Another hostname the Engine is reached on than sign-in's (host-rename.ts), or null. Absent: not checked. */
+  readonly renamedHost?: (access: AccessSettings) => Promise<string | null>;
   /** Whether https://<host> reaches this app (host-check.ts). Absent: not checked. */
   readonly hostCheck?: (host: string) => Promise<HostReach>;
   /** Migrations shipped vs applied, and the update. Absent: this app cannot tell. */
@@ -396,7 +400,7 @@ const health: Handler = async (c, me, deps) => {
   const auto = autoUpdateStatus(deps.database, state);
   const checks: Array<[string, boolean, string]> = [
     ["Database tables", Number(migrations["count"] ?? 0) > 0 && !behind, `${esc(migrations["count"] ?? 0)} migrations, latest ${esc(migrations["latest"] ?? "none")}${behind ? ` · <a href="/setup/database">${esc(state.pending.length)} pending</a>` : ""}`],
-    ["Automatic database updates", auto.ok, esc(auto.text)],
+    ["Automatic database updates", auto.ok, `${esc(auto.text)}${auto.on ? "" : ` · ${TURN_ON_LINK}`}`],
     ["An owner", Number(h["administrators"] ?? 0) > 0, `${esc(h["administrators"] ?? 0)} administrator(s), ${esc(h["people"] ?? 0)} people`],
     ["Sign-in", true, `Cloudflare sign-in for ${esc(me.access.host)}. ${esc(sessionSentence(me.access.session))}`],
     ["Hostname reaches the app", reach.ok, esc(reach.detail)],
@@ -408,7 +412,8 @@ const health: Handler = async (c, me, deps) => {
   ];
   const rows = checks.map(([name, ok, text]) => `<tr><td>${ok ? "OK" : "Needs work"}</td><td>${esc(name)}</td><td>${text}</td></tr>`).join("");
   const curatorHealth = await deps.store.curatorHealth(me.email).catch(() => null);
-  const body = updateBanner(state) + timerBrokenBanner(curatorHealth) + card(`<table><thead><tr><th></th><th>Check</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table>
+  const renamedTo = deps.renamedHost ? await deps.renamedHost(me.access).catch(() => null) : null;
+  const body = (renamedTo ? renameWarning(me.access.host, renamedTo) : "") + updateBanner(state) + timerBrokenBanner(curatorHealth) + card(`<table><thead><tr><th></th><th>Check</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table>
 <p>Waiting for a yes: ${esc(h["pending_reviews"] ?? 0)} · flagged: ${esc(h["flagged"] ?? 0)}</p>`) +
     (reach.ok ? "" : doDomainCard(me.access.host)) +
     card(`<h2>Connect Claude</h2><p>Add a custom connector in Claude with this address:</p><pre>${esc(me.access.resourceUrl)}</pre><p>People open their own pages, changes waiting for a yes and flagged items at <a href="/app">/app</a>.</p>`);

@@ -5,6 +5,7 @@ import { isMcpAppError } from "../mcp/errors.js";
 import { db } from "../db.js";
 import { verifyAccessAssertion } from "../auth/access/verify-access-assertion.js";
 import { assertEmailDomainAllowed } from "../auth/principal.js";
+import { noAccessText } from "../auth/access/hint.js";
 import {
   currentAccess,
   currentSettings,
@@ -223,7 +224,7 @@ export function makeStatusRoute(deps: StatusDeps = defaultDeps) {
           c,
           403,
           "No access",
-          "This dashboard is only for the Engine's administrators.",
+          noAccessText("This dashboard is only for the Engine's administrators.", access.teamDomain, email),
         );
       }
       logger.error(

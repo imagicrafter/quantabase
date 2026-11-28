@@ -4,9 +4,11 @@ import { projectLink, tokenLinkHint } from "./supabase-links.js";
 import { readForm } from "./guard.js";
 import { adminMigrationState, autoUpdateCard, runDbUpdate, updateBanner, UPDATE_STEPS, type MigrationState } from "./db-update.js";
 import type { StepReport } from "./db-setup.js";
-import { card, esc, notice, postForm, sendMessage } from "./html.js";
+import { appLayout, card, COPY_SCRIPT, esc, notice, postForm, sendMessage, sendPage, type PageStatus } from "./html.js";
+import { autoUpdateSetup, autoUpdateSetupCard } from "./auto-update-routes.js";
+import type { Context } from "hono";
 import { createMgmt, MgmtError } from "./mgmt.js";
-import { admin, page, type Handler, type SettingsDeps } from "./settings-routes.js";
+import { admin, type Handler, type SettingsDeps } from "./settings-routes.js";
 import type { Allowed } from "./guard.js";
 
 /**
@@ -63,8 +65,13 @@ const cannot = card("<p>This app was built without the repository's SQL files, s
 async function view(deps: SettingsDeps, me: Allowed, before = ""): Promise<string> {
   const state = await adminMigrationState(deps.database, () => deps.store.health(me.email));
   const usable = deps.database && deps.database.files() !== null;
-  return before + updateBanner(state) + stateCard(state) + autoUpdateCard(deps.database, state) + (usable ? form(deps, me) : cannot);
+  const setup = await autoUpdateSetupCard(deps, me);
+  return before + updateBanner(state) + stateCard(state) + autoUpdateCard(deps.database, state) + setup + (usable ? form(deps, me) : cannot);
 }
+
+/** The Database screen: the copy button's same-origin script, no inline script. */
+const page = (c: Context, _here: string, title: string, body: string, status: PageStatus = 200) =>
+  sendPage(c, status, appLayout("setup", HERE, title, body + COPY_SCRIPT), { script: true });
 
 const show: Handler = async (c, me, deps) => page(c, HERE, "Database", await view(deps, me));
 
@@ -108,5 +115,6 @@ export function makeDatabaseRoutes(use: () => SettingsDeps): Hono {
   const app = new Hono();
   app.get("/database", admin(use, show));
   app.post("/database", admin(use, update));
+  app.post("/database/auto-update", admin(use, autoUpdateSetup));
   return app;
 }

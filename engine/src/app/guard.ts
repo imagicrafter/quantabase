@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { isMcpAppError } from "../mcp/errors.js";
+import { noAccessText } from "../auth/access/hint.js";
 import type { AccessSettings } from "../config/settings.js";
 import { requireAdministrator, type GuardDeps } from "../setup/guard.js";
 import type { EngineMode } from "../setup/mode.js";
@@ -86,7 +87,7 @@ export async function requirePerson(c: Context, deps: ScreenDeps): Promise<Allow
     return { ok: false, response: sendMessage(c, "app", 503, "Unavailable", "The Engine's database did not answer. Try again in a minute.") };
   }
   if (!who) {
-    return { ok: false, response: sendMessage(c, "app", 403, "No access", "Your account is not active on this Engine. Ask its owner.") };
+    return { ok: false, response: sendMessage(c, "app", 403, "No access", noAccessText("Your account is not active on this Engine. Ask its owner.", access.teamDomain, email)) };
   }
   return { ok: true, email, access, who };
 }

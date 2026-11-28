@@ -2,6 +2,8 @@ import type { Context } from "hono";
 import { esc } from "../status/page.js";
 import { SETUP_CSP } from "../setup/page.js";
 import { setupMenu, shell } from "./shell.js";
+import { hostLog, isPlatformHost, renameWarning } from "./host-rename.js";
+import { isHostname } from "../setup/inputs.js";
 
 /**
  * Friendly answers for two dead ends a person can hit in a browser:
@@ -35,12 +37,22 @@ export function notFoundPage(c: Context): Response {
   return c.html(shell(area, "", "Not found", body), 404);
 }
 
-/** A request on any hostname other than the Engine's own. */
-export function wrongHost(c: Context, realHost: string): Response {
+/**
+ * A request on any hostname other than the Engine's own. On the platform's
+ * hostname: "this Engine has moved". On another real hostname, most likely
+ * the Engine was renamed after sign-in was set up: say how to move sign-in
+ * (host-rename.ts), and remember the hostname for the Health screen.
+ */
+export function wrongHost(c: Context, realHost: string, requestedHost = ""): Response {
+  const renamed = requestedHost !== "" && !isPlatformHost(requestedHost) && isHostname(requestedHost.toLowerCase());
+  if (renamed) hostLog.note(requestedHost);
   if (!wantsHtml(c)) {
     return c.json({ error: { code: "forbidden", message: "Invalid host" } }, 421);
   }
   htmlHeaders(c);
+  if (renamed) {
+    return c.html(shell("app", "", "Sign-in is on another address", renameWarning(realHost, requestedHost.toLowerCase()), false), 421);
+  }
   const path = c.req.path.startsWith("/") ? c.req.path : "/";
   const target = `https://${realHost}${path}`;
   const body = `<div class="card"><p>This Engine now answers only on its own address. This one (the hosting platform's) is no longer used.</p>

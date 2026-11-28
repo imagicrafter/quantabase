@@ -18,6 +18,8 @@ export type FakeSupabaseOptions = {
   readonly failSqlMatching?: RegExp;
   readonly projects?: number;
   readonly admins?: string[];
+  /** The pooler config answer; default one PRIMARY entry. null: answer 404. */
+  readonly pooler?: unknown[] | null;
 };
 
 export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
@@ -33,6 +35,7 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
       names: new Map<string, { display: string; page: string | null }>(),
     },
     reopenedWith: null as string | null,
+    poolerHost: null as string | null,
     sql: [] as Array<{ query: string; parameters?: unknown[] }>,
     requests: [] as Array<{ method: string; url: string; auth: string | null; body: string }>,
   };
@@ -78,6 +81,10 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
       state.principals.names.set(email, { display, page: String(parameters[1]) });
       return json([]);
     }
+    if (/set pooler_host = \$1 where id/.test(query)) {
+      state.poolerHost = String(parameters[0]);
+      return json([]);
+    }
     if (/engine_setup_reopen\(\$1\)/.test(query)) {
       state.reopenedWith = String(parameters[0]);
       return json([]);
@@ -107,6 +114,12 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
     if (rest === "/database/query") {
       const parsed = JSON.parse(body) as { query: string; parameters?: unknown[] };
       return runSql(parsed.query, parsed.parameters);
+    }
+    if (rest === "/config/database/pooler") {
+      if (options.pooler === null) return json({ message: "not found" }, 404);
+      return json(options.pooler ?? [
+        { database_type: "PRIMARY", db_host: "aws-0-us-east-1.pooler.supabase.com", db_port: 6543, db_name: "postgres", pool_mode: "transaction" },
+      ]);
     }
     if (rest === "/functions/deploy") {
       state.deployed.push(u.searchParams.get("slug") ?? "");

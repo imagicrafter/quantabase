@@ -213,7 +213,15 @@ describe("claiming over HTTP", () => {
     expect(w.cookie()).not.toBe("");
     // Spent: a second claim, even with the right code, is refused.
     w.setCookie("");
-    expect((await w.req(`/setup?code=${CODE}`)).status).toBe(409);
+    const spent = await w.req(`/setup?code=${CODE}`);
+    expect(spent.status).toBe(409);
+    // The next step, not a dead end: sign in as the owner, or reopen setup.
+    const html = await spent.text();
+    expect(html).toMatch(/already been claimed/);
+    expect(html).toContain('href="/setup"');
+    expect(html).toMatch(/owner/);
+    expect(html).toContain("kbe access reopen");
+    expect(html).not.toContain('action="/setup/claim"');
   });
 
   it("the first-run Database screen links the token page and the project", async () => {
