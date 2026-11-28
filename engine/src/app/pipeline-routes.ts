@@ -6,6 +6,7 @@ import { admin, page, type Handler, type SettingsDeps } from "./settings-routes.
 import { parseSearchQuery, redoConfirmHtml, searchResultsHtml, TRY_SEARCH_COUNT } from "./cataloguer-view.js";
 import { AppMissingFunctionError, type Row } from "./store.js";
 import { indexingBody } from "./indexing-routes.js";
+import { curatorBanner, turnedOnNotice } from "./curator-off-view.js";
 import { SETTING_IDS, changedMarker, introHtml, lineHtml } from "./pipeline-view.js";
 import { budgetForm, budgetState, chartSvg, monthProgress, parseChanges, parseDays, projected, settingName, usd } from "./ledger-view.js";
 import { LEDGER_HREF, PIPELINE_HREF } from "./shell.js";
@@ -19,6 +20,7 @@ import { LEDGER_HREF, PIPELINE_HREF } from "./shell.js";
  *
  *   GET  /pipeline       the publishing line (each safe choice on its step), the details
  *   POST /pipeline/set   one setting (setting, value); back to its screen
+ *   POST /pipeline/curator-on turn the curator on (the owner), as Timer's Save does
  *   POST /pipeline/search the Index clerk's try-a-search box (any administrator, read only)
  *   GET  /pipeline/redo  redo summaries and index: pages and estimated cost (the owner)
  *   POST /pipeline/redo  the same, after the confirm click: re-queue every page (the owner)
@@ -55,7 +57,8 @@ async function screen(c: Context, me: Allowed, deps: SettingsDeps, found?: { rea
   const tickets = deps.store.tickets ? await deps.store.tickets(me.email, "open").catch(() => []) : [];
   const search = { csrf: deps.csrf.token(me.email, SEARCH_SCOPE), ...(found ? { query: found.query } : {}) };
   const results = found ? searchResultsHtml(found.query, found.rows) : "";
-  return page(c, PIPELINE_HREF, "Pipeline", `${introHtml()}${who}${lineHtml(p, csrf, tickets, search)}${results}<h2 class="section">Engine room details</h2>${details}`);
+  const done = c.req.query("curator") === "on" ? turnedOnNotice() : "";
+  return page(c, PIPELINE_HREF, "Pipeline", `${done}${curatorBanner(p, csrf)}${introHtml()}${who}${lineHtml(p, csrf, tickets, search)}${results}<h2 class="section">Engine room details</h2>${details}`);
 }
 
 const pipeline: Handler = (c, me, deps) => screen(c, me, deps);
@@ -75,6 +78,22 @@ const trySearch: Handler = async (c, me, deps) => {
   const rows = await deps.store.indexSearch(me.email, query, await deps.embed(query), TRY_SEARCH_COUNT);
   logger.info({ query_length: query.length, results: rows.length }, "app: try a search");
   return screen(c, me, deps, { query, rows });
+};
+
+/**
+ * Turn the curator on from the Pipeline screen: the owner only (checked on
+ * the pipeline read, and the database checks the caller again), with the
+ * form token. The same store call as the Timer screen's Save, for this
+ * Engine's own host.
+ */
+const curatorOn: Handler = async (c, me, deps) => {
+  const sent = await readForm(c, deps, "setup", me.email, SCOPE);
+  if (!sent.ok) return sent.response;
+  const p = await read(deps.store.pipeline, me.email);
+  if (p?.["is_owner"] !== true) return sendMessage(c, "setup", 403, "No access", "Only the Engine owner can turn the curator on.");
+  await deps.store.setTimer(me.email, me.access.host, true);
+  logger.info({ enabled: true }, "app: curator turned on from the pipeline");
+  return c.redirect(`${PIPELINE_HREF}?curator=on`, 303);
 };
 
 /** The owner's redo preview, or null (with the reason as a response) for anyone else. */
@@ -170,6 +189,7 @@ export function makePipelineRoutes(use: () => SettingsDeps): Hono {
   const app = new Hono();
   app.get("/pipeline", admin(use, pipeline));
   app.post("/pipeline/set", admin(use, set));
+  app.post("/pipeline/curator-on", admin(use, curatorOn));
   app.post("/pipeline/search", admin(use, trySearch));
   app.get("/pipeline/redo", admin(use, redoPreview));
   app.post("/pipeline/redo", admin(use, redo));

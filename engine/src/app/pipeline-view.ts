@@ -3,6 +3,7 @@ import { icon, type IconName } from "./icons.js";
 import type { Row } from "./store.js";
 import { ticketHref } from "./tickets-routes.js";
 import { cataloguerState, indexClerkState, searchBoxHtml } from "./cataloguer-view.js";
+import { curatorIsOff, curatorOffBox } from "./curator-off-view.js";
 
 /**
  * The Pipeline screen's HTML (pipeline-routes.ts): the curator drawn as a
@@ -160,8 +161,9 @@ export function settingHtml(def: SettingDef, current: string, changes: Row, csrf
   return `<div class="tune">${head}${setForm(csrf, def.id, `<div class="seg" role="group" aria-label="${esc(def.title)}">${buttons}</div>`)}${effect}</div>`;
 }
 
-/** The pause switch, on the New mail alert card: a 24-hour pause, or resume. */
+/** The pause switch, on the New mail alert card: a 24-hour pause, or resume. Off says Off. */
 export function pauseHtml(p: Row, csrf: string | null): string {
+  if (curatorIsOff(p)) return curatorOffBox(csrf);
   const s = object(p["settings"]);
   const paused = typeof s["paused_until"] === "string";
   const marker = changedMarker(object(p["changes"]), "pause");
