@@ -51,6 +51,14 @@ describe("runTick: chores on every tick", () => {
     expect(makeModel).not.toHaveBeenCalled();
   });
 
+  it("closes a run that stopped on a setup error as failed, not ok", async () => {
+    const { f, deps } = setup();
+    f.store.settings.mockResolvedValueOnce({ enabled: true, model: "openai-gpt-oss-120b", templates: [], batchSize: 10, hasModelKey: false });
+    await runTick("tick", deps);
+    expect(f.store.runFinish).toHaveBeenCalledWith("run-1", false, expect.objectContaining({ error: expect.stringMatching(/no model key/) }));
+    expect(f.store.runFinish).not.toHaveBeenCalledWith("run-1", true, expect.anything());
+  });
+
   it("closes the run as failed when a chore throws", async () => {
     const { f, deps } = setup();
     f.store.pruneHistory.mockRejectedValueOnce(new Error("db down"));

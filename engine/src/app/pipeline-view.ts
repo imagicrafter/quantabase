@@ -4,6 +4,7 @@ import type { Row } from "./store.js";
 import { ticketHref } from "./tickets-routes.js";
 import { cataloguerState, indexClerkState, searchBoxHtml } from "./cataloguer-view.js";
 import { curatorIsOff, curatorOffBox } from "./curator-off-view.js";
+import { lastRunText, runStop, shortReason } from "./run-error-view.js";
 
 /**
  * The Pipeline screen's HTML (pipeline-routes.ts): the curator drawn as a
@@ -167,7 +168,10 @@ export function pauseHtml(p: Row, csrf: string | null): string {
   const s = object(p["settings"]);
   const paused = typeof s["paused_until"] === "string";
   const marker = changedMarker(object(p["changes"]), "pause");
-  const state = paused ? `Paused until ${esc(when(s["paused_until"]))}.` : "Running.";
+  const stop = runStop(p);
+  const state = paused
+    ? `Paused until ${esc(when(s["paused_until"]))}.`
+    : stop ? `On, but stopped: ${esc(shortReason(stop))} <span class="needs-you">Needs you</span>` : "Running.";
   const note = `<p class="effect">Ends by itself after a day. Mail waits; nothing is lost.</p>${marker}`;
   const head = `<span class="tune-label">Curator</span>`;
   if (csrf === null) return `<div class="tune">${head}<p class="tune-value"><strong>${state}</strong></p>${note}</div>`;
@@ -191,8 +195,8 @@ export function lineHtml(p: Row, csrf: string | null, tickets: readonly Row[] = 
   const run = object(p["last_run"]);
   const paused = typeof s["paused_until"] === "string";
   const on = p["curator_on"] === true;
-  const runLight: Light = paused || !on ? "off" : run["status"] === "failed" ? "bad" : "ok";
-  const lastRun = run["started_at"] ? `${when(run["started_at"])} (${String(run["status"] ?? "")})` : "never";
+  const runLight: Light = paused || !on ? "off" : runStop(p) ? "bad" : "ok";
+  const lastRun = lastRunText(run);
   const waiting = count(p["items_waiting"]);
   const reviews = count(p["reviews_pending"]);
   const dups = count(p["duplicates_open"]);

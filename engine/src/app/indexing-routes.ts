@@ -75,8 +75,8 @@ function lastRun(run: Row): string {
  * timer health, settings, uncertain decisions, actions). They now sit under
  * the publishing line on the Pipeline screen (pipeline-routes.ts).
  */
-export async function indexingBody(me: { readonly email: string }, deps: SettingsDeps, pipeline: Row | null = null): Promise<string> {
-  const s = await deps.store.indexing(me.email);
+export async function indexingBody(me: { readonly email: string }, deps: SettingsDeps, pipeline: Row | null = null, state?: Row): Promise<string> {
+  const s = state ?? await deps.store.indexing(me.email);
   const banner = updateBanner(await adminMigrationState(deps.database, () => deps.store.health(me.email)).catch(() => ({ known: false, exact: false, shipped: 0, applied: 0, pending: [] })));
   const cur = object(s["curator"]);
   const backup = object(s["backup"]);

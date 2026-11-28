@@ -15,6 +15,7 @@ import { adminMigrationState, autoUpdateStatus, TURN_ON_LINK, updateBanner, type
 import type { UpdatesDeps } from "./updates-routes.js";
 import { sessionSentence } from "../setup/inputs.js";
 import { curatorHealthCard, timerBrokenBanner } from "./curator-health.js";
+import { lastRunText, runStop, runStopBanner, shortReason } from "./run-error-view.js";
 import { cleanDisplayName, cleanPageName, defaultPageName, DISPLAY_NAME_MAX, PAGE_NAME_MAX } from "./page-name.js";
 
 /**
@@ -339,7 +340,7 @@ const timer: Handler = async (c, me, deps) => {
   const test = testId && /^\d{1,18}$/.test(testId) ? notice("ok", testVerdict(await deps.store.timerResult(me.email, Number(testId)))) : "";
   const curatorHealth = await deps.store.curatorHealth(me.email).catch(() => null);
   const health = curatorHealthCard(curatorHealth);
-  const body = timerBrokenBanner(curatorHealth) + test + card(`<p>The curator wakes when new items arrive (at most once every 2 minutes), and runs once every hour as a safety net for retries, summaries and the nightly backup. An hour with nothing waiting costs no model tokens.</p>
+  const body = runStopBanner({ curator_on: t["enabled"], last_run: last }) + timerBrokenBanner(curatorHealth) + test + card(`<p>The curator wakes when new items arrive (at most once every 2 minutes), and runs once every hour as a safety net for retries, summaries and the nightly backup. An hour with nothing waiting costs no model tokens.</p>
 <p>Supabase pokes the service at this address; the poke carries a secret that is made inside the database and never leaves it:</p>
 <p><code class="address">${esc(url)}</code></p>
 <table><tbody>
@@ -348,7 +349,7 @@ const timer: Handler = async (c, me, deps) => {
 <tr><td>Last woken by new items</td><td>${esc(when(t["last_wake_at"])) || "not yet"}</td></tr>
 <tr><td>Curator on</td><td>${yes(t["enabled"])}</td></tr>
 <tr><td>Timer secret made</td><td>${yes(t["tick_secret_set"])}</td></tr>
-<tr><td>Last run</td><td>${last["status"] ? `${esc(last["status"])}, ${esc(when(last["started_at"]))}` : "never"}</td></tr>
+<tr><td>Last run</td><td>${last["started_at"] ? esc(lastRunText(last)) : "never"}</td></tr>
 </tbody></table>`) +
     health +
     card(postForm("/setup/timer", csrf, `<label><input type="checkbox" name="enabled" value="yes"${t["enabled"] ? " checked" : ""}> Curator on</label>`, "Save")) +
@@ -383,8 +384,9 @@ const testTimer: Handler = async (c, me, deps) => {
 // ── health ──────────────────────────────────────────────────────────────────
 
 /** The Health screen's Timer detail: Off whenever the curator is off, even if a job still exists. */
-function timerText(timer: Row): string {
+function timerText(timer: Row, stopped: string | null): string {
   if (timer["enabled"] !== true) return 'off: the curator is off. Turn it on at <a href="/setup/timer">Timer</a>';
+  if (stopped !== null) return `on, but stopped: ${esc(stopped)}`;
   return object(timer["job"])["schedule"] ? "on: new items and every hour" : "on, but the hourly job is missing: save the timer again";
 }
 
@@ -400,6 +402,8 @@ const health: Handler = async (c, me, deps) => {
     ? await deps.hostCheck(me.access.host).catch(() => ({ ok: false, detail: "The check failed." }))
     : { ok: true, detail: "not checked" };
   const timer = object(h["timer"]);
+  const runView: Row = { curator_on: timer["enabled"], last_run: object(timer["last_run"]), has_model_key: h["has_model_key"] === true };
+  const stop = runStop(runView);
   const migrations = object(h["migrations"]);
   const state = await adminMigrationState(deps.database, async () => h);
   const behind = state.known && state.pending.length > 0;
@@ -414,12 +418,12 @@ const health: Handler = async (c, me, deps) => {
     ["Template", true, `base${list(h["templates"]).map((t) => `, ${esc(t)}`).join("")}`],
     ["Embedding", embedOk, embedOk ? "the embed function answers" : "the embed function did not answer"],
     ["Model key", h["has_model_key"] === true, h["has_model_key"] ? "stored in Vault" : "not set: the curator cannot run"],
-    ["Timer", !!object(timer["job"])["schedule"] && timer["enabled"] === true, timerText(timer)],
+    ["Timer", !!object(timer["job"])["schedule"] && timer["enabled"] === true && stop === null, timerText(timer, stop ? shortReason(stop) : null)],
   ];
   const rows = checks.map(([name, ok, text]) => `<tr><td>${ok ? "OK" : "Needs work"}</td><td>${esc(name)}</td><td>${text}</td></tr>`).join("");
   const curatorHealth = await deps.store.curatorHealth(me.email).catch(() => null);
   const renamedTo = deps.renamedHost ? await deps.renamedHost(me.access).catch(() => null) : null;
-  const body = (renamedTo ? renameWarning(me.access.host, renamedTo) : "") + updateBanner(state) + timerBrokenBanner(curatorHealth) + card(`<table><thead><tr><th></th><th>Check</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table>
+  const body = (renamedTo ? renameWarning(me.access.host, renamedTo) : "") + updateBanner(state) + runStopBanner(runView) + timerBrokenBanner(curatorHealth) + card(`<table><thead><tr><th></th><th>Check</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table>
 <p>Waiting for a yes: ${esc(h["pending_reviews"] ?? 0)} · flagged: ${esc(h["flagged"] ?? 0)}</p>`) +
     (reach.ok ? "" : doDomainCard(me.access.host)) +
     card(`<h2>Connect Claude</h2><p>Add a custom connector in Claude with this address:</p><pre>${esc(me.access.resourceUrl)}</pre><p>People open their own pages, changes waiting for a yes and flagged items at <a href="/app">/app</a>.</p>`);

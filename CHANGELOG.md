@@ -9,6 +9,17 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## 1.0.0-rc.8 - 2026-11-28
+
+**Updating:** Force Rebuild and Deploy. No database update in this release.
+
+- **The screens say when the curator cannot run.** A run that stopped because
+  no model key was saved was recorded as "ok", so every Pipeline card said
+  "(ok)" and nothing seemed wrong. Such a run is now recorded as failed. The
+  Pipeline, Timer and Health screens show a red banner ("The curator cannot
+  run: no model key is saved") with a link to the Model screen, card footers
+  say "stopped", and the curator's failed-run ticket is raised.
+
 ## 1.0.0-rc.7 - 2026-11-28
 
 **Updating:** Force Rebuild and Deploy. No database update in this release.
