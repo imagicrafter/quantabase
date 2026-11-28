@@ -29,8 +29,10 @@ describe("the Database screen's steps", () => {
     expect(result.ok).toBe(true);
     expect(statuses(result)).toEqual({
       project: "done", keys: "done", extensions: "done", migrations: "done", schema: "done",
-      embed: "done", embed_token: "done", owner: "done", setup_code: "done",
+      embed: "done", embed_token: "done", owner: "done", setup_code: "done", pooler: "done",
     });
+    // The pooler host is kept for automatic updates' setup (not a secret).
+    expect(fake.state.poolerHost).toBe("aws-0-us-east-1.pooler.supabase.com");
     expect([...fake.state.applied.keys()]).toEqual(["0000_prelude.sql", "0001_documents_table.sql"]);
     expect(fake.state.dbSchema).toBe("public,graphql_public,workspace");
     expect(fake.state.deployed).toEqual(["embed"]);

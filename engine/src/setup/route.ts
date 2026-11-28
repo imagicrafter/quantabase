@@ -30,6 +30,7 @@ import {
   type SetupInputs,
 } from "./inputs.js";
 import { formPage, infoPage, type FormView } from "./page.js";
+import { hostMismatch } from "../app/host-rename.js";
 import { previewPage, resultPage } from "./page-plan.js";
 import { buildPlan, type Plan } from "./plan.js";
 import { previewBody, refusalBody, resultBody, wantsJson } from "./reply.js";
@@ -135,6 +136,17 @@ async function startValues(
   return { ...EMPTY, host: isHostname(host) ? host : "" };
 }
 
+/** Another hostname the Engine is reached on than sign-in's, or null (app/host-rename.ts). */
+async function renamedHost(deps: SetupDeps, access: AccessSettings): Promise<string | null> {
+  let configured: string | null = null;
+  try {
+    configured = (await deps.configuredHost?.()) ?? null;
+  } catch {
+    configured = null; // a hint only: the page works without it
+  }
+  return hostMismatch(access.host, { configured, resourceUrl: access.resourceUrl, seen: deps.seenHosts?.() ?? [] });
+}
+
 function getRoute(use: () => SetupDeps) {
   return async (c: Context) => {
     const deps = use();
@@ -149,6 +161,7 @@ function getRoute(use: () => SetupDeps) {
         source: at.access.source,
         reason: at.reason,
         email: at.email,
+        renamedTo: await renamedHost(deps, at.access),
       };
       return page(c, 200, infoPage(view, version));
     }

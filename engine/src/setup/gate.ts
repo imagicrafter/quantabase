@@ -41,6 +41,8 @@ export type SetupDeps = {
    * to fill in the form's hostname box; the form's own value is what counts.
    */
   readonly configuredHost?: () => Promise<string | null>;
+  /** Hostnames other than sign-in's that requests arrived on lately (app/host-rename.ts). Absent: none known. */
+  readonly seenHosts?: () => readonly string[];
   readonly lockout: Omit<SetupCodeDeps, "expected">;
   readonly complete: (code: string, access: StoredAccess) => Promise<boolean>;
   readonly cloudflareFetch: FetchLike;

@@ -1,5 +1,6 @@
 import type { AccessSettings } from "../config/settings.js";
 import { isMcpAppError } from "../mcp/errors.js";
+import { noAccessText } from "../auth/access/hint.js";
 
 /**
  * Who may open /setup once the Engine has sign-in settings: the same people
@@ -111,6 +112,6 @@ export async function requireAdministrator(
     : refuse(
         403,
         "No access",
-        "This page is only for the Engine's administrators.",
+        noAccessText("This page is only for the Engine's administrators.", access.teamDomain, email),
       );
 }

@@ -94,6 +94,7 @@ describe("the update itself", () => {
       ["project", "done"],
       ["migrations", "done"],
       ["schema", "done"],
+      ["pooler", "done"],
     ]);
     for (const s of result.steps) expect(s.ms).toBe(5);
     expect([...fake.state.applied.keys()]).toEqual(["0000_prelude.sql", ...SHIPPED.slice(1).map((f) => f.name)]);
@@ -108,7 +109,7 @@ describe("the update itself", () => {
     const fake = createFakeSupabase({ failSqlMatching: /select 58/ });
     const result = await runDbUpdate({ mgmt: createMgmt(MGMT_TOKEN, REF, fake.fetch), files: FILES, kbSchema: "workspace" });
     expect(result.ok).toBe(false);
-    expect(result.steps.map((s) => s.status)).toEqual(["done", "failed", "not_run"]);
+    expect(result.steps.map((s) => s.status)).toEqual(["done", "failed", "not_run", "not_run"]);
     expect(result.steps[1]?.note).toContain("0058_knowledge_ui.sql");
     expect(JSON.stringify(result)).not.toContain(MGMT_TOKEN);
   });
@@ -196,7 +197,8 @@ describe("/setup/database after sign-in", () => {
     expect(html).toContain("0058_knowledge_ui.sql");
     expect(html).toContain('name="access_token"');
     expect(html).toContain("Update the database");
-    expect(html).not.toMatch(/<script/i);
+    // Only the same-origin copy-button script; never an inline one.
+    expect(html.match(/<script[^>]*>/gi) ?? []).toEqual(['<script src="/app/assets/copy.js" defer>']);
     // The token box links to Supabase's token page; the project ID links to the project.
     expect(html).toContain('href="https://supabase.com/dashboard/account/tokens"');
     expect(html).toContain(`href="https://supabase.com/dashboard/project/${REF}"`);

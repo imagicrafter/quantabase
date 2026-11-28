@@ -2,8 +2,11 @@
 # update's database changes are applied by the deploy itself. Full steps:
 # docs/operations.md, "Automatic database updates".
 #
-# The "Deploy to DigitalOcean" button cannot add this for you, so you add
-# it once:
+# The "Deploy to DigitalOcean" button cannot add this for you. The easy way:
+# in the Engine, Staff & settings -> Database -> "Set it up for me" (a
+# one-time DigitalOcean token and your database password; the Engine adds
+# this block to your App Spec itself). The same screen also shows this block
+# filled in for your app. Or add it once by hand:
 #
 #   1. Supabase: open your project, click Connect (top of the page), pick
 #      "Session pooler" (port 5432) and copy the URI. Put your database

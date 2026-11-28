@@ -163,6 +163,12 @@ export async function migrationsApplied(): Promise<readonly string[]> {
   return Array.isArray(data) ? data.map(String) : [];
 }
 
+/** The session pooler's host the Database screen kept (0083), or null. */
+export async function poolerHost(): Promise<string | null> {
+  const data = await rpc("engine_pooler_host", {});
+  return typeof data === "string" && data.length > 0 ? data : null;
+}
+
 export const liveStore: AppStore = {
   whoami: async (email) => obj(await rpc("app_whoami", { p_email: email })),
   reviews: async (email, status) => list(await rpc("app_review_list", { p_email: email, p_status: status })),

@@ -9,7 +9,10 @@
 # It builds the Dockerfile at the repository root, so the running app carries
 # supabase/migrations and the embed function for the Database setup screen.
 #
-# The button asks for the three values below and nothing more. There is no
+# The button asks for the three values below and nothing more. Each carries a
+# PASTE_..._HERE placeholder because DigitalOcean's form shows no input box for
+# a variable without a value; replace each one. An app left with a placeholder
+# starts anyway and shows an "Almost there" page naming what to add. There is no
 # SETUP_CODE: on first boot the app writes a one-time code to its own run log
 # (Runtime Logs in the DigitalOcean dashboard); open the app's address with
 # that code to claim it.
@@ -46,13 +49,16 @@ spec:
         # Supabase dashboard -> Project Settings -> API -> Project URL
         - key: SUPABASE_URL
           scope: RUN_TIME
+          value: PASTE_SUPABASE_PROJECT_URL_HERE
         # Supabase dashboard -> Project Settings -> API -> anon (public) key
         - key: SUPABASE_ANON_KEY
           scope: RUN_TIME
+          value: PASTE_SUPABASE_ANON_KEY_HERE
           type: SECRET
         # Supabase dashboard -> Project Settings -> API -> JWT secret (legacy)
         - key: SUPABASE_JWT_SECRET
           scope: RUN_TIME
+          value: PASTE_SUPABASE_JWT_SECRET_HERE
           type: SECRET
         - key: PORT
           scope: RUN_TIME

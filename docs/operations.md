@@ -334,6 +334,50 @@ posts to the timer path without a secret and expects this app's own 401.
 Setup does not do this itself: it would need a DigitalOcean token with
 rights over every app on the account, one more secret to ask for and keep.
 
+### Renaming the Engine's hostname
+
+Sign-in does not follow a rename: the Cloudflare applications, the stored
+hostname and the app's Host check all still name the old address, so on the
+new one nobody can sign in. The app notices a different hostname (a request
+on it, the config's connector address, or the stored connector address) and
+says so: the new address shows "Sign-in is on another address", and Health
+and `/setup` show "Sign-in is set up for a different address", each with
+these steps:
+
+1. `python -m kbe access reopen --clipboard` on the machine with the
+   Engine's tooling (a new one-time code, to the clipboard).
+2. DigitalOcean: the app, **Settings → Environment Variables**: set
+   `SETUP_CODE` to that code and save (the app redeploys).
+3. A fresh Cloudflare API token, then `https://<old host>/setup` (sign-in
+   stays on the old address until the new setup finishes) with the new
+   hostname. Or in one command: `python -m kbe access setup --host <new host>`.
+4. DigitalOcean: **Settings → Domains** lists the new hostname (above); Health
+   says "Hostname reaches the app".
+5. In Claude, change the connector address to `https://<new host>/mcp`.
+
+### "Almost there" after the Deploy button
+
+DigitalOcean's Deploy form shows an input box only for a variable that has a
+value, so `.do/deploy.template.yaml` gives `SUPABASE_URL`,
+`SUPABASE_ANON_KEY` and `SUPABASE_JWT_SECRET` the placeholders
+`PASTE_..._HERE`. An app started with one of them missing, still a
+placeholder or plainly wrong does not crash: it serves an "Almost there" page
+naming each value and where it is in Supabase, and `/health` answers 200 so
+DigitalOcean does not restart it in a loop. Add the values under **Settings →
+Environment Variables** and redeploy.
+
+### "No access" and "Already claimed"
+
+- **No access** on `/setup`, `/app` or `/status` names the email Cloudflare
+  signed you in as. Usually it is another account or an old session: try a
+  private window, or sign out at
+  `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` and sign in
+  again.
+- **Already claimed** (the first-run code was used, for example before a
+  redeploy): open `/setup` and sign in with the owner account, the email the
+  Engine was claimed with. Locked out: `python -m kbe access reopen
+  --clipboard`, set the code as `SETUP_CODE` on the app, then `/setup`.
+
 ## The issue log
 
 The Engine keeps one table of its own problems.
@@ -435,9 +479,38 @@ never edit a migration), then deploy again; applied files are not repeated.
 `another database update is running` means a second deploy started while
 one was still updating: wait, then deploy again.
 
-**Turn it on (once, about five minutes).** It needs your database's
-connection string. DigitalOcean keeps it encrypted, and only the update job
-gets it (docs/security.md, "The database update job").
+**Turn it on: Set it up for me (once, two minutes).** In the Engine open
+**Staff & settings > Database** (Health's "Turn them on" link goes there).
+Under **Turn on automatic updates**:
+
+1. Make a DigitalOcean API token: **API > Tokens > Generate New Token**,
+   the shortest expiry, **Custom Scopes**, then under **app** tick **read**
+   and **update** only. (DigitalOcean cannot limit a token to one app:
+   these let it read and change every app in your team, so delete it
+   afterwards.)
+2. Paste it, and your Supabase database password, and press **Set it up
+   for me**.
+
+The Engine builds the Session pooler connection string itself (the project
+from `SUPABASE_URL`, the pooler address the Database screen noted when it
+last ran with an access token; if it never did, the screen asks for the
+host), logs in with it once to check the password, reads this app's App
+Spec from DigitalOcean (`APP_ID`), adds the `migrate-db` job with the
+connection string as an encrypted `SECRET` and `DB_AUTO_UPDATE` set to
+`on`, and saves the spec. Everything else in the spec, encrypted values
+included, goes back exactly as it was. DigitalOcean encrypts the new value
+and deploys. Neither the token nor the password is stored, logged or shown.
+A wrong password changes nothing. If the spec already has a different job
+named `migrate-db`, nothing changes until you tick **Replace**. The page
+then shows how to check it worked (step 5 below) and reminds you to delete
+the token. Run it again after you reset the database password.
+
+**Or by hand (once, about five minutes).** The Database screen's **Or do it
+by hand** shows the block below, filled in for your app (repository,
+project and pooler host), with only the password left for you, and a Copy
+button. It needs your database's connection string. DigitalOcean keeps it
+encrypted, and only the update job gets it (docs/security.md, "The
+database update job").
 
 1. **Copy the connection string from Supabase.** Open your project in the
    Supabase dashboard and click **Connect** at the top of the page. Under

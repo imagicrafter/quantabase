@@ -109,13 +109,21 @@ function claimPage(c: Context, status: 200 | 401 | 409 | 429, problem?: string):
   return page(c, status, "Claim this Engine", body);
 }
 
+/** The code is spent: say what to do next instead of offering the form again. */
+function claimedPage(c: Context): Response {
+  const body = notice("error", "This Engine has already been claimed.") +
+    card(`<p><strong>Next step:</strong> if you claimed it (or set it up before a redeploy), <a href="/setup">open /setup</a> and sign in with the owner account, the email the Engine was claimed with.</p>
+<p class="hint">Locked out, or that was not you? On the machine that holds the Engine's tooling run <code>kbe access reopen</code>. It opens setup again and gives a new one-time code: set it as <code>SETUP_CODE</code> on the app (DigitalOcean: Settings → Environment Variables), then open /setup. If the Database screen has not run yet, restarting the app (DigitalOcean: <strong>Actions → Restart</strong>) also makes a new code in Runtime Logs.</p>`);
+  return page(c, 409, "Already claimed", body);
+}
+
 function claimRefusal(c: Context, reason: "none" | "spent" | "locked" | "wrong", retry: number): Response {
   switch (reason) {
     case "locked":
       c.header("Retry-After", String(Math.max(1, retry)));
       return claimPage(c, 429, "Too many wrong codes from here. Claiming is locked for an hour; restarting the app resets the lock and makes a new code.");
     case "spent":
-      return claimPage(c, 409, "This Engine has already been claimed. Restart the app for a new code if that was not you.");
+      return claimedPage(c);
     default:
       return claimPage(c, 401, "That is not the code.");
   }

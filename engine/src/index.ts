@@ -95,7 +95,7 @@ app.use("*", async (c, next) => {
     host !== "localhost" &&
     !host.startsWith("127.")
   ) {
-    return wrongHost(c, mode.access.host);
+    return wrongHost(c, mode.access.host, host);
   }
   return next();
 });

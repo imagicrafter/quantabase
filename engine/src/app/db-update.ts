@@ -12,6 +12,8 @@ import {
   type StepStatus,
 } from "./db-setup.js";
 import { card, esc } from "./html.js";
+import { poolerStep } from "./pooler.js";
+import type { AutoSetupDeps } from "./auto-update-routes.js";
 import type { FetchLike, Mgmt } from "./mgmt.js";
 import { AppMissingFunctionError } from "./store.js";
 
@@ -52,6 +54,8 @@ export type DatabaseDeps = {
    * or its secret; this is what the owner said when adding it.
    */
   readonly autoUpdate?: boolean;
+  /** "Set it up for me" and the by-hand block (auto-update-routes.ts); absent: not offered. */
+  readonly autoSetup?: AutoSetupDeps;
 };
 
 export type MigrationState = {
@@ -158,11 +162,14 @@ export function autoUpdateStatus(deps: DatabaseDeps | undefined, state: Migratio
   return { on: true, ok: true, text: `on: the migrate-db job applies them before each deploy${tail}` };
 }
 
+/** Where an administrator turns automatic updates on. */
+export const TURN_ON_LINK = '<a href="/setup/database#auto-update">Turn them on</a>';
+
 /** One card for the Updates and Database screens. */
 export function autoUpdateCard(deps: DatabaseDeps | undefined, state: MigrationState): string {
   const s = autoUpdateStatus(deps, state);
-  const how = s.on ? "" : ' To turn them on, see docs/operations.md, "Automatic database updates".';
-  return card(`<p><strong>Automatic database updates: ${esc(s.text)}</strong>.${esc(how)}</p>`);
+  const how = s.on ? "" : ` ${TURN_ON_LINK}`;
+  return card(`<p><strong>Automatic database updates: ${esc(s.text)}</strong>.${how}</p>`);
 }
 
 /** For a screen with no administrator context (the owner screens): no count. */
@@ -175,6 +182,7 @@ export const UPDATE_STEPS: ReadonlyArray<{ readonly id: string; readonly title: 
   { id: "project", title: "Check the Supabase project" },
   { id: "migrations", title: "Apply the pending migrations" },
   { id: "schema", title: "Re-expose the Engine's schema to the Data API" },
+  { id: "pooler", title: "Note the database's connection address (for automatic updates)" },
 ];
 
 type Runner = (inputs: CoreInputs) => Promise<{ readonly status: StepStatus; readonly note?: string }>;
@@ -192,6 +200,7 @@ const UPDATE_RUNNERS: Readonly<Record<string, Runner>> = {
   project: projectStep,
   migrations: migrationsStep,
   schema: exposeAndReload,
+  pooler: poolerStep,
 };
 
 export type DbUpdateInputs = {

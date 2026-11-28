@@ -46,6 +46,9 @@ describe("the Updates screen's variables at boot", () => {
     const readers = walk(new URL("../src", import.meta.url).pathname)
       .filter((f) => f.endsWith(".ts") && readFileSync(f, "utf8").includes("SUPABASE_DB_URL"))
       .map((f) => f.replace(/^.*\/src\//, ""));
-    expect(readers.sort()).toEqual(["app/db-auto-update.ts", "app/migrate-job.ts"]);
+    // auto-update-spec.ts only writes the name into the job's part of the App
+    // Spec ("Set it up for me"); it reads no environment at all.
+    expect(readers.sort()).toEqual(["app/auto-update-spec.ts", "app/db-auto-update.ts", "app/migrate-job.ts"]);
+    expect(readFileSync(new URL("../src/app/auto-update-spec.ts", import.meta.url), "utf8")).not.toMatch(/process\.env|from "\.\.\/env\.js"/);
   });
 });
