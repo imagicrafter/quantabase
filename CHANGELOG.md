@@ -9,6 +9,17 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## 1.0.0-rc.7 - 2026-11-28
+
+**Updating:** Force Rebuild and Deploy. No database update in this release.
+
+- **The Pipeline screen says when the curator is off.** The New mail alert
+  card used to say "Running" even when the curator was switched off, so new
+  items and page summaries waited with no warning. It now says "Curator: Off"
+  with a red "Needs you" badge and a "Turn the curator on" button (the Engine
+  owner), and a red banner at the top counts what is waiting. The Health
+  screen's Timer row says off too.
+
 ## 1.0.0-rc.6 - 2026-11-28
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,

@@ -382,6 +382,12 @@ const testTimer: Handler = async (c, me, deps) => {
 
 // ── health ──────────────────────────────────────────────────────────────────
 
+/** The Health screen's Timer detail: Off whenever the curator is off, even if a job still exists. */
+function timerText(timer: Row): string {
+  if (timer["enabled"] !== true) return 'off: the curator is off. Turn it on at <a href="/setup/timer">Timer</a>';
+  return object(timer["job"])["schedule"] ? "on: new items and every hour" : "on, but the hourly job is missing: save the timer again";
+}
+
 const health: Handler = async (c, me, deps) => {
   const h = await deps.store.health(me.email);
   let embedOk = false;
@@ -408,7 +414,7 @@ const health: Handler = async (c, me, deps) => {
     ["Template", true, `base${list(h["templates"]).map((t) => `, ${esc(t)}`).join("")}`],
     ["Embedding", embedOk, embedOk ? "the embed function answers" : "the embed function did not answer"],
     ["Model key", h["has_model_key"] === true, h["has_model_key"] ? "stored in Vault" : "not set: the curator cannot run"],
-    ["Timer", !!object(timer["job"])["schedule"] && timer["enabled"] === true, object(timer["job"])["schedule"] ? "on: new items and every hour" : "off"],
+    ["Timer", !!object(timer["job"])["schedule"] && timer["enabled"] === true, timerText(timer)],
   ];
   const rows = checks.map(([name, ok, text]) => `<tr><td>${ok ? "OK" : "Needs work"}</td><td>${esc(name)}</td><td>${text}</td></tr>`).join("");
   const curatorHealth = await deps.store.curatorHealth(me.email).catch(() => null);
