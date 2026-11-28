@@ -327,7 +327,9 @@ export async function runTick(mode: TickMode, deps: TickDeps): Promise<TickStats
   const { stats, add } = counter();
   try {
     await withDeadline(chores(full, mode, clock, stats, add), deps.hardCapMs ?? HARD_CAP_MS, "curator run");
-    await deps.store.runFinish(run, true, stats);
+    // A run that stopped on a setup error (no model key) did nothing: it is
+    // closed as failed, so the screens and the curator_failed ticket show it.
+    await deps.store.runFinish(run, stats["error"] === undefined, stats);
     logger.info({ mode, ...stats }, "curator run finished");
     return stats;
   } catch (err) {

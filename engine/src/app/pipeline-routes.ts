@@ -7,6 +7,7 @@ import { parseSearchQuery, redoConfirmHtml, searchResultsHtml, TRY_SEARCH_COUNT 
 import { AppMissingFunctionError, type Row } from "./store.js";
 import { indexingBody } from "./indexing-routes.js";
 import { curatorBanner, turnedOnNotice } from "./curator-off-view.js";
+import { runStopBanner } from "./run-error-view.js";
 import { SETTING_IDS, changedMarker, introHtml, lineHtml } from "./pipeline-view.js";
 import { budgetForm, budgetState, chartSvg, monthProgress, parseChanges, parseDays, projected, settingName, usd } from "./ledger-view.js";
 import { LEDGER_HREF, PIPELINE_HREF } from "./shell.js";
@@ -27,6 +28,7 @@ import { LEDGER_HREF, PIPELINE_HREF } from "./shell.js";
  *   GET  /ledger         spend, projection, budget, daily chart, items
  */
 
+const asRow = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
 const num = (v: unknown): number => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const SCOPE = "pipeline";
 const SEARCH_SCOPE = "pipeline-search";
@@ -44,11 +46,28 @@ async function read(fn: ((email: string) => Promise<Row>) | undefined, email: st
   }
 }
 
+/**
+ * The pipeline read's last run has no stats (0071/0075), so the error a run
+ * stopped on comes from the indexing read (0066), which the screen reads
+ * anyway, when it names the same run; with whether a model key is saved.
+ */
+export function withRunDetail(p: Row, indexing: Row): Row {
+  const run = asRow(indexing["last_run"]);
+  const same = run["started_at"] !== undefined && run["started_at"] === asRow(p["last_run"])["started_at"];
+  return {
+    ...p,
+    ...(same ? { last_run: { ...asRow(p["last_run"]), stats: run["stats"] } } : {}),
+    ...(typeof indexing["has_model_key"] === "boolean" ? { has_model_key: indexing["has_model_key"] } : {}),
+  };
+}
+
 /** The screen, with the try-a-search results under the line when there are some. */
 async function screen(c: Context, me: Allowed, deps: SettingsDeps, found?: { readonly query: string; readonly rows: readonly Row[] }) {
-  const p = await read(deps.store.pipeline, me.email);
-  const details = await indexingBody(me, deps, p);
-  if (!p) return page(c, PIPELINE_HREF, "Pipeline", UPDATE_NEEDED + details);
+  const pipelineRow = await read(deps.store.pipeline, me.email);
+  const indexing = await deps.store.indexing(me.email);
+  const details = await indexingBody(me, deps, pipelineRow, indexing);
+  if (!pipelineRow) return page(c, PIPELINE_HREF, "Pipeline", UPDATE_NEEDED + details);
+  const p = withRunDetail(pipelineRow, indexing);
   const owner = p["is_owner"] === true;
   const csrf = owner ? deps.csrf.token(me.email, SCOPE) : null;
   const who = owner
@@ -58,7 +77,7 @@ async function screen(c: Context, me: Allowed, deps: SettingsDeps, found?: { rea
   const search = { csrf: deps.csrf.token(me.email, SEARCH_SCOPE), ...(found ? { query: found.query } : {}) };
   const results = found ? searchResultsHtml(found.query, found.rows) : "";
   const done = c.req.query("curator") === "on" ? turnedOnNotice() : "";
-  return page(c, PIPELINE_HREF, "Pipeline", `${done}${curatorBanner(p, csrf)}${introHtml()}${who}${lineHtml(p, csrf, tickets, search)}${results}<h2 class="section">Engine room details</h2>${details}`);
+  return page(c, PIPELINE_HREF, "Pipeline", `${done}${runStopBanner(p) || curatorBanner(p, csrf)}${introHtml()}${who}${lineHtml(p, csrf, tickets, search)}${results}<h2 class="section">Engine room details</h2>${details}`);
 }
 
 const pipeline: Handler = (c, me, deps) => screen(c, me, deps);
