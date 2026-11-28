@@ -526,7 +526,13 @@ also stops working by itself).
   does running `python -m kbe access setup` again.
 - **Changing it later.** `kbe access reopen`, a new `SETUP_CODE`, a fresh
   token, and the page again. The settings in force stay until the new setup
-  finishes.
+  finishes. Reopened by mistake, or done without the page?
+  `python -m kbe access close` ends the reopened setup and keeps every
+  stored setting (the session length included; migration 0082).
+- **Missing bypass applications.** An Engine set up before the curator
+  timer or the Fireflies webhook bypass existed:
+  `python -m kbe access add-bypass --dry-run`, then without `--dry-run`. It adds only those two
+  rules and applications, with a one-time token, and changes nothing else.
 - **Applications made by hand.** A deployment whose Cloudflare applications
   already exist skips the page:
   `python -m kbe access adopt --team-domain https://<team>.cloudflareaccess.com --aud <AUD> --status-aud <AUD> --host engine.example.com`.

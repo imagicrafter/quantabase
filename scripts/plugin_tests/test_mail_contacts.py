@@ -126,6 +126,39 @@ def test_sent_is_known_by_the_sent_label_or_the_from_address():
     assert by(out["addresses"], "address")["bob@acme.example"]["sent_to"] == 1
 
 
+def test_people_the_owner_only_sent_to_are_candidates():
+    # Nobody wrote back: they are still in the report, and can be picked.
+    out = run([sent("t1", ["quiet@acme.example"]), sent("t2", ["solo@gmail.com"])])
+    people = by(out["addresses"], "address")
+    assert people["quiet@acme.example"] == {**people["quiet@acme.example"], "sent_to": 1, "received_from": 0, "replied": 0}
+    assert "solo@gmail.com" in people
+    assert "acme.example" in by(out["domains"], "domain")
+    chosen = mc.choose(out, ["quiet@acme.example", "solo@gmail.com"])
+    assert {r["address"] for r in chosen["addresses"] if r["chosen"]} == {"quiet@acme.example", "solo@gmail.com"}
+
+
+def test_a_line_marked_sent_counts_as_sent_whatever_its_labels_or_from():
+    # From the in:sent search: sent from an alias the skill did not pass with --me, no labels.
+    out = run([{**msg("t1", "Ann <alias@other.example>", ["quiet@acme.example"], labels=()), "sent": True}])
+    people = by(out["addresses"], "address")
+    assert people["quiet@acme.example"]["sent_to"] == 1
+    assert "alias@other.example" not in people
+
+
+def test_the_from_of_a_sent_line_is_the_owners_own_and_never_suggested():
+    out = run([
+        {**msg("t1", "Ann <alias@other.example>", ["quiet@acme.example"], labels=()), "sent": True},
+        msg("t2", "Ann <alias@other.example>", [ME]),
+        sent("t3", ["alias@other.example", "bob@acme.example"]),
+    ])
+    assert "alias@other.example" not in by(out["addresses"], "address")
+
+
+def test_a_sent_line_is_never_dropped_as_a_bulk_category():
+    out = run([{**msg("t1", f"Ann <{ME}>", ["quiet@acme.example"], labels=("CATEGORY_UPDATES",)), "sent": True}])
+    assert by(out["addresses"], "address")["quiet@acme.example"]["sent_to"] == 1
+
+
 def test_ranked_strongest_first_and_capped():
     messages = [sent(f"t{i}", [f"p{i}@acme.example"] * 1) for i in range(5)] + [sent("x", ["top@beta.example"])] * 4
     out = run(messages, max_addresses=3, max_domains=1)

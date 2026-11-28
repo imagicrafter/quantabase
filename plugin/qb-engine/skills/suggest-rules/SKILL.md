@@ -44,6 +44,15 @@ never reaches the network.
 
 ## Steps
 
+### Step 0. Check the Quantabase connector
+
+Before you read any mail or ask the person anything, check that the
+Quantabase tool `report_mail_contacts` is in your tool list (a Quantabase or
+Engine connector shows it). Do not call it yet. If it is not there, stop at
+once and reply with exactly:
+`suggest-rules: connect your Quantabase connector, then run again`.
+Reading the mail first would waste the person's time: nothing could be sent.
+
 ### Step 1. Pick the account and its connector
 
 The account is the email address the person named (it may come with a
@@ -71,6 +80,10 @@ following pages until the cap:
   fields. Never the subject, snippet or text.
 - If your Gmail tool lists threads only, take each message in each listed
   thread as its own line, up to the cap.
+- Mark every message from the sent-mail search with `"sent": true` (and
+  every received one with `"sent": false`). A sent message counts as sent
+  whatever its labels or From say, so the people the person only wrote to
+  (who never wrote back) are candidates too.
 - Stop at the cap even if more mail is waiting: the counts only need to be
   roughly right.
 - If the connector is not available, stop and reply:
@@ -82,7 +95,7 @@ Write `DIR/headers.jsonl` with your file-writing tool: one line per message,
 exactly these keys and nothing else:
 
 ```json
-{"thread_id": "...", "from": "...", "to": ["..."], "cc": ["..."], "date": "...", "label_ids": ["..."]}
+{"thread_id": "...", "from": "...", "to": ["..."], "cc": ["..."], "date": "...", "label_ids": ["..."], "sent": true}
 ```
 
 Display names may stay inside the address text ("Bob <bob@acme.example>");
@@ -116,11 +129,12 @@ numbers.
    counts. Ask: "Which of these should your library keep everything from?
    Each one you pick becomes its own rule."
 2. **People.** List the top 15 people whose domain they did not pick, with
-   their counts (free-mail people such as gmail.com addresses belong here).
+   their counts (free-mail people such as gmail.com addresses belong here,
+   and so do people they only wrote to: received 0 is fine).
    Ask: "Which of these people should your library keep mail from?"
 3. **Anyone missing?** Ask if there is a domain or person in the report you
-   did not show that they want too. Take only values that are in the
-   report.
+   did not show that they want too, including someone they only wrote to
+   and who never wrote back. Take only values that are in the report.
 4. **Check.** Read back the picks in one short list and ask: "Send these to
    your Quantabase? Nothing is saved until you save it there."
 

@@ -371,3 +371,67 @@ def test_server_mode_is_off_by_default_and_then_there_are_no_jobs():
     assert [s["name"] for s in spec["services"]] == ["kb-engine"]
     assert dr.skipped_sources(inputs) == ["wiki", "fireflies"]
     assert dr.skipped_sources(_inputs(config=_config(wiki=True))) == []
+
+
+# ── automatic database updates (--db-auto-update) ───────────────────────────
+
+MIGRATE_JOB = ROOT / ".do" / "migrate-job.yaml"
+
+
+def _migrate(spec):
+    return [j for j in spec.get("jobs", []) if j["name"] == "migrate-db"]
+
+
+def test_db_auto_update_is_off_by_default():
+    spec = dr.render(_inputs())
+    assert _migrate(spec) == []
+    assert "DB_AUTO_UPDATE" not in _envs(spec["services"][0])
+
+
+def test_db_auto_update_adds_the_pre_deploy_job_from_the_button_snippet():
+    snippet = yaml.safe_load(MIGRATE_JOB.read_text(encoding="utf-8"))["jobs"][0]
+    for server_mode in (False, True):
+        spec = dr.render(_inputs(db_auto_update=True, server_mode=server_mode))
+        (job,) = _migrate(spec)
+        assert spec["jobs"][0] is job or spec["jobs"][0] == job
+        assert job["kind"] == "PRE_DEPLOY"
+        assert job["run_command"] == snippet["run_command"]
+        assert job["dockerfile_path"] == "Dockerfile" and job["source_dir"] == "/"
+        assert job["git"] == spec["services"][0]["git"]
+        assert job["envs"] == [{"key": "SUPABASE_DB_URL", "scope": "RUN_TIME", "type": "SECRET"}]
+        assert _envs(spec["services"][0])["DB_AUTO_UPDATE"]["value"] == "on"
+        assert "SUPABASE_DB_URL" not in _envs(spec["services"][0])
+    assert len(dr.render(_inputs(db_auto_update=True, server_mode=False))["jobs"]) == 1
+
+
+def test_db_auto_update_follows_a_github_source():
+    spec = dr.render(_inputs(db_auto_update=True, source=dr.parse_source("github:acme/engine-fork@main")))
+    (job,) = _migrate(spec)
+    assert "git" not in job
+    assert job["github"] == spec["services"][0]["github"]
+
+
+def test_db_auto_update_is_refused_for_another_schema():
+    with pytest.raises(UsageError, match="kbe db migrate"):
+        dr.render(_inputs(db_auto_update=True, schema="kb_acme"))
+
+
+def test_the_job_secret_says_where_to_find_it():
+    names = dr.secret_names(dr.render(_inputs(db_auto_update=True)))
+    assert ("migrate-db", "SUPABASE_DB_URL") in names
+    assert "Session pooler" in dr.secret_source("SUPABASE_DB_URL")
+
+
+def test_doctl_accepts_the_spec_with_the_migrate_job(tmp_path):
+    doctl = shutil.which("doctl")
+    if not doctl:
+        pytest.skip("doctl is not installed")
+    path = tmp_path / "spec.yaml"
+    path.write_text(dr.dump(dr.render(_inputs(db_auto_update=True))), encoding="utf-8")
+    done = subprocess.run(
+        [doctl, "apps", "spec", "validate", "--schema-only", str(path)],
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    if done.returncode != 0 and "unknown flag" in done.stderr:
+        pytest.skip("this doctl has no offline schema check")
+    assert done.returncode == 0, done.stderr

@@ -11,7 +11,7 @@ import {
   type StepReport,
   type StepStatus,
 } from "./db-setup.js";
-import { esc } from "./html.js";
+import { card, esc } from "./html.js";
 import type { FetchLike, Mgmt } from "./mgmt.js";
 import { AppMissingFunctionError } from "./store.js";
 
@@ -46,6 +46,12 @@ export type DatabaseDeps = {
   readonly fetch: FetchLike;
   /** The applied file names (engine_migrations_applied). */
   readonly applied: () => Promise<readonly string[]>;
+  /**
+   * DB_AUTO_UPDATE=on: the app spec has the migrate-db PRE_DEPLOY job
+   * (.do/migrate-job.yaml, db-auto-update.ts). The service cannot see the job
+   * or its secret; this is what the owner said when adding it.
+   */
+  readonly autoUpdate?: boolean;
 };
 
 export type MigrationState = {
@@ -120,6 +126,43 @@ export function updateBanner(state: MigrationState): string {
   const n = state.pending.length;
   const count = state.exact ? `${n}` : `at least ${n}`;
   return `<div class="card errors" role="alert"><p><strong>Database update needed: ${esc(count)} pending.</strong> This app was updated and its database was not. <a href="/setup/database">Update the database</a></p></div>`;
+}
+
+// ── automatic updates (the PRE_DEPLOY job) ──────────────────────────────────
+
+export type AutoUpdateStatus = {
+  readonly on: boolean;
+  /** False only when it is on and did not keep the database up to date. */
+  readonly ok: boolean;
+  /** Plain text, to be escaped: "on: ..." or "off: ...". */
+  readonly text: string;
+};
+
+/**
+ * What the screens say about automatic database updates. "Last result" is
+ * read from what is pending now: with the job on, nothing pending means the
+ * last deploy's job applied everything; anything pending means it did not.
+ */
+export function autoUpdateStatus(deps: DatabaseDeps | undefined, state: MigrationState): AutoUpdateStatus {
+  if (deps?.autoUpdate !== true) {
+    return { on: false, ok: true, text: "off: apply updates on the Database screen after each app update" };
+  }
+  if (state.known && state.pending.length > 0) {
+    return {
+      on: true,
+      ok: false,
+      text: `on, but ${state.pending.length} update(s) are pending: the migrate-db job did not apply them. Read its log in DigitalOcean (the deploy, then migrate-db), or apply them on the Database screen.`,
+    };
+  }
+  const tail = state.known ? "; nothing is pending" : "";
+  return { on: true, ok: true, text: `on: the migrate-db job applies them before each deploy${tail}` };
+}
+
+/** One card for the Updates and Database screens. */
+export function autoUpdateCard(deps: DatabaseDeps | undefined, state: MigrationState): string {
+  const s = autoUpdateStatus(deps, state);
+  const how = s.on ? "" : ' To turn them on, see docs/operations.md, "Automatic database updates".';
+  return card(`<p><strong>Automatic database updates: ${esc(s.text)}</strong>.${esc(how)}</p>`);
 }
 
 /** For a screen with no administrator context (the owner screens): no count. */

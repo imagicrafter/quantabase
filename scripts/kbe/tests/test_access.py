@@ -38,6 +38,9 @@ class Store:
         if function == "engine_setup_reopen":
             self.status = {**self.status, "setup_state": "open", "setup_code_set": True}
             return None
+        if function == "engine_access_close":
+            self.status = {**self.status, "setup_state": "complete", "setup_code_set": False}
+            return self.status
         if function == "engine_access_adopt":
             self.status = {**self.status, "setup_state": "complete", "setup_code_set": False,
                            "access": args["p_access"]}
@@ -379,3 +382,67 @@ def test_an_existing_out_file_stops_before_a_code_is_made(env, tmp_path, capsys)
     assert cli.main(["access", "init", "--out", str(target), "--yes"], ctx) == 2
     assert store.named("engine_setup_reopen") == [] and target.read_text() == "keep"
     assert "already exists" in capsys.readouterr().err
+
+
+# --- close --------------------------------------------------------------------
+
+REOPENED = {**OPEN, "setup_state": "open", "setup_code_set": True,
+            "access": {**STORED, "session": "8760h"}}
+
+
+def test_close_ends_a_reopened_setup_and_keeps_every_stored_setting(env):
+    store = Store(REOPENED)
+    asked = []
+    ctx, seen = env(store, confirm=lambda q: asked.append(q) or True)
+    assert cli.main(["access", "close"], ctx) == 0
+    assert len(asked) == 1
+    assert store.named("engine_access_close") == [{}]
+    # Nothing is sent that could replace the stored settings (8760h stays).
+    assert store.named("engine_access_adopt") == []
+    assert any("8760h" in line or "1 year" in line for line in seen)
+    assert state.load(ctx.state_file)["phases"]["access_setup"]["status"] == "done"
+
+
+def test_close_without_a_yes_changes_nothing(env, capsys):
+    store = Store(REOPENED)
+    ctx, _seen = env(store, confirm=lambda _q: False)
+    assert cli.main(["access", "close"], ctx) == 1
+    assert "Not changed" in capsys.readouterr().err
+    assert store.named("engine_access_close") == []
+
+
+def test_close_dry_run_changes_nothing(env):
+    store = Store(REOPENED)
+    ctx, seen = env(store)
+    assert cli.main(["access", "close", "--dry-run"], ctx) == 0
+    assert store.named("engine_access_close") == [] and "Dry run" in seen[-1]
+
+
+def test_close_is_a_no_op_when_setup_is_already_complete(env):
+    store = Store({**REOPENED, "setup_state": "complete", "setup_code_set": False})
+    ctx, seen = env(store)
+    assert cli.main(["access", "close", "--yes"], ctx) == 0
+    assert store.named("engine_access_close") == [] and "already complete" in seen[-1]
+
+
+def test_close_refuses_without_stored_sign_in_settings(env, capsys):
+    store = Store(OPEN)
+    ctx, _seen = env(store)
+    assert cli.main(["access", "close", "--yes"], ctx) == 1
+    assert "kbe access setup" in capsys.readouterr().err
+    assert store.named("engine_access_close") == []
+
+
+def test_close_says_to_migrate_when_the_database_is_too_old(env, capsys):
+    store = Store(REOPENED)
+    real = store.call
+
+    def call(function, args=None):
+        if function == "engine_access_close":
+            raise KbeError("function workspace.engine_access_close() does not exist")
+        return real(function, args)
+
+    store.call = call
+    ctx, _seen = env(store)
+    assert cli.main(["access", "close", "--yes"], ctx) == 1
+    assert "kbe db migrate" in capsys.readouterr().err

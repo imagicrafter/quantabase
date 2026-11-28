@@ -19,7 +19,11 @@ Call `get_ingest_plan` with `{"source": "drive"}`. It writes no source text.
     **Your Quantabase address (ends in /mcp)** to the address on their Engine's setup page
     (it ends in `/mcp`).
   - Claude app (Pro, Max, Team): **Settings > Connectors > Add custom
-    connector**, paste the same address, then sign in when asked.
+    connector**, paste the same address, then sign in when asked. That
+    custom connector is the one to use. If the plugin's own Quantabase
+    connector shows "Not connected" (or claude.ai said "A connector with
+    this URL already exists"), that is expected: leave it, keep the custom
+    connector connected.
   Then stop until they say it is done, and call it again.
 - It says the account is not active: the Engine's owner must add this
   person first. Stop.

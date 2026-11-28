@@ -149,6 +149,13 @@ type Step = (inputs: DbSetupInputs) => Promise<{ readonly status: StepStatus; re
 /** What the steps shared with the Database update screen (db-update.ts) need. */
 export type CoreInputs = Pick<DbSetupInputs, "mgmt" | "files">;
 type CoreStep = (inputs: CoreInputs) => Promise<{ readonly status: StepStatus; readonly note?: string }>;
+/**
+ * What the migrations step needs: SQL and the files. The Database screens
+ * hand it the Management API client (mgmt.ts); the pre-deploy job hands it a
+ * direct Postgres session (db-auto-update.ts). One implementation, both paths.
+ */
+export type SqlRunner = Pick<Mgmt, "sql">;
+export type MigrationsInputs = { readonly mgmt: SqlRunner; readonly files: SqlFiles };
 
 export const projectStep: CoreStep = async ({ mgmt }) => {
   const p = (await mgmt.get("")) as Record<string, unknown> | null;
@@ -192,7 +199,7 @@ const extensions: Step = async ({ mgmt }) => {
   }
 };
 
-export const migrationsStep: CoreStep = async ({ mgmt, files }) => {
+export const migrationsStep = async ({ mgmt, files }: MigrationsInputs): Promise<{ readonly status: StepStatus; readonly note?: string }> => {
   await mgmt.sql(TRACKING_SQL);
   const applied = new Map(
     rows(await mgmt.sql(`select filename, checksum from ${SCHEMA}.kbe_migrations`)).map((r) => [String(r["filename"]), String(r["checksum"])]),

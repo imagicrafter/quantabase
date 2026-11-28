@@ -355,7 +355,7 @@ starts a new deployment. The fallback is the DigitalOcean dashboard.
 | Secret | Make the new one | Used by | Check |
 |---|---|---|---|
 | `GITHUB_TOKEN` | GitHub: a new fine-grained token for the knowledge repository (Contents: read and write); delete the old one | `puller-wiki`, `puller-fireflies` | `python -m kbe sources wiki check` |
-| `FIREFLIES_API_KEY` | Fireflies, Developer settings | `puller-fireflies` | `python -m kbe sources fireflies check` |
+| `FIREFLIES_API_KEY` | Fireflies, Settings > MCP & API > Developer Settings > API Key (never regenerate) | `puller-fireflies` | `python -m kbe sources fireflies check` |
 | `DRIVE_TOKEN_JSON_B64`, `DRIVE_TOKEN_CLIENT_JSON_B64` | The person runs `kbe sources drive auth` again | `puller-drive` | `python -m kbe sources drive check` |
 | `DO_INFERENCE_KEY` | DigitalOcean, serverless inference | every job | The next job run |
 | `GMAIL_TOKEN_JSON_B64` | The person runs `kbe sources gmail auth` again, signed in as the mailbox the config names | `puller-gmail` | `python -m kbe sources gmail check` |

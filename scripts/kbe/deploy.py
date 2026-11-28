@@ -75,6 +75,7 @@ def _inputs(args: argparse.Namespace, ctx: Context) -> deploy_render.Inputs:
         schema=schema.chosen(secrets.load_optional(ctx.env_file)),
         access_env=deploy_render.access_env(args.cf_team_domain, args.cf_aud, args.cf_status_aud),
         server_mode=_server_mode(args, answers),
+        db_auto_update=_db_auto_update(args, answers),
     )
 
 
@@ -83,6 +84,13 @@ def _server_mode(args: argparse.Namespace, answers: Mapping[str, Any]) -> bool:
     if args.server_mode is not None:
         return bool(args.server_mode)
     return answers.get("server_mode") is True
+
+
+def _db_auto_update(args: argparse.Namespace, answers: Mapping[str, Any]) -> bool:
+    """The flag wins; else what the last render chose; else off."""
+    if getattr(args, "db_auto_update", None) is not None:
+        return bool(args.db_auto_update)
+    return answers.get("db_auto_update") is True
 
 
 def _write_private(path: Path, text: str) -> None:
@@ -158,6 +166,7 @@ def _cmd_render(args: argparse.Namespace, ctx: Context) -> int:
         "app_name": inputs.app_name, "region": inputs.region, "engine_host": inputs.host,
         "engine_source": deploy_render.source_text(inputs.source),
         "server_mode": inputs.server_mode,
+        "db_auto_update": inputs.db_auto_update,
     })
     names = ", ".join(str(c.get("name")) for _kind, c in deploy_render.components(spec))
     ctx.out(f"Wrote {target}")
@@ -353,6 +362,14 @@ def _add_render(commands: argparse._SubParsersAction) -> None:
                         "pullers; off by default, remembered for the next render)")
     render.add_argument("--no-server-mode", dest="server_mode", action="store_false",
                         help="the service alone, with no puller jobs (the default)")
+    render.add_argument("--db-auto-update", dest="db_auto_update", action="store_true",
+                        default=None,
+                        help="add the migrate-db job that applies pending database updates "
+                        "before each deploy (its SUPABASE_DB_URL secret is optional; "
+                        "remembered for the next render)")
+    render.add_argument("--no-db-auto-update", dest="db_auto_update", action="store_false",
+                        help="no migrate-db job: apply updates on the Database screen "
+                        "(the default)")
     render.add_argument("--skip-source-check", action="store_true",
                         help="do not check that the branch to build from exists on the remote")
     render.add_argument("--stdout", action="store_true",

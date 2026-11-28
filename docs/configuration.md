@@ -369,6 +369,7 @@ Read from the process environment and checked at boot by `engine/src/env.ts`. A 
 | `SOURCE_COMMIT` | optional | no | `unknown` | The deployed commit, shown by `/health`. An empty value, or one that still holds an unexpanded `${...}` template, reads as `unknown`. |
 | `QB_RELEASE_REPO` | optional | no | `imagicrafter/quantabase` | The public GitHub repository (`owner/name`) whose `stable` branch the Updates screen compares this Engine with. Read over HTTPS from `raw.githubusercontent.com`, no token. Empty means the default; anything that is not `owner/name` stops the boot. |
 | `APP_ID` | optional | no | none | DigitalOcean's id for this app. The app spec binds it as `${APP_ID}`; the Updates screen uses it to link straight to the app. Empty, an unexpanded `${...}` or anything but a UUID reads as unset, and the link goes to the apps list. |
+| `DB_AUTO_UPDATE` | optional | no | off | `on` when the app spec has the `migrate-db` job that applies database updates before each deploy (`.do/migrate-job.yaml`); Health, Updates and Database then say "Automatic database updates: on". Anything else is off. It changes only what the screens say; the job's own secret, `SUPABASE_DB_URL`, is set on the job and never on the service (docs/operations.md, "Automatic database updates"). |
 | `SUPABASE_URL` | required | no | none | The Supabase project URL. Selects the project. |
 | `KB_SCHEMA` | optional | no | `workspace` | The database schema that holds the knowledge index. See [`KB_SCHEMA` rules](#kb_schema-rules). |
 | `SUPABASE_JWT_SECRET` | required | yes | none | Project JWT secret, at least 32 characters. Signs short-lived tokens for the read-only `kb_engine` role. The service never holds the service-role key. |
@@ -388,6 +389,15 @@ Rules for the sign-in variables:
 - Leave all four out on a new Engine. Setup stores the same settings in the database and the service reads them from there.
 - When all four are set, they win over the stored settings.
 - With neither source, every protected route answers 503.
+
+### The database update job (`migrate-db`)
+
+The optional `PRE_DEPLOY` job (`.do/migrate-job.yaml`, `engine/src/app/migrate-job.ts`) reads two variables from its process environment and nothing else. It does not load the service's `env.ts`.
+
+| Variable | Required | Secret | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `SUPABASE_DB_URL` | optional | yes | none | The database owner's Supabase **Session pooler** connection string (port 5432, with the database password). Set on the job component only, encrypted. Unset or empty: the job logs `auto-update off` and exits 0. The transaction pooler (port 6543) is refused. |
+| `KB_SCHEMA` | optional | no | `workspace` | Only the default schema is updated automatically; any other value fails the job (use `kbe db migrate`). |
 
 ### The scheduled jobs and `scripts/knowledge`
 

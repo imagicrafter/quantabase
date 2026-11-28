@@ -102,7 +102,8 @@ def test_render_writes_a_private_file_and_remembers_the_answers(repo):
     assert spec["name"] == "acme-kb-engine" and spec["region"] == "nyc"
     answers = state.load(ctx.state_file)["answers"]
     assert answers == {"app_name": "acme-kb-engine", "region": "nyc", "engine_host": HOST,
-                       "engine_source": "public@stable", "server_mode": True}
+                       "engine_source": "public@stable", "server_mode": True,
+                       "db_auto_update": False}
     text = "\n".join(seen)
     assert "SETUP_CODE" in text and "kbe access init" in text and "puller-wiki" in text
     assert "deploy apply" in text
@@ -129,6 +130,26 @@ def test_server_mode_is_remembered_until_turned_off(repo):
     assert "jobs" not in yaml.safe_load(deploy.spec_path(ctx).read_text(encoding="utf-8"))
     assert cli.main(["deploy", "render", *config], ctx) == 0
     assert "jobs" not in yaml.safe_load(deploy.spec_path(ctx).read_text(encoding="utf-8"))
+
+
+def test_db_auto_update_adds_the_migrate_job_and_is_remembered_until_turned_off(repo):
+    ctx, seen, _ = _ctx(repo)
+    config = ["--config", str(repo / "vault" / ".kb-engine" / "engine.yaml"), "--host", HOST]
+
+    def migrate_jobs():
+        spec = yaml.safe_load(deploy.spec_path(ctx).read_text(encoding="utf-8"))
+        return [j for j in spec.get("jobs", []) if j["name"] == "migrate-db"]
+
+    assert cli.main(["deploy", "render", *config], ctx) == 0
+    assert migrate_jobs() == []
+    assert cli.main(["deploy", "render", "--db-auto-update", *config], ctx) == 0
+    (job,) = migrate_jobs()
+    assert job["kind"] == "PRE_DEPLOY"
+    assert "SUPABASE_DB_URL" in "\n".join(seen)
+    assert cli.main(["deploy", "render", *config], ctx) == 0
+    assert len(migrate_jobs()) == 1
+    assert cli.main(["deploy", "render", "--no-db-auto-update", *config], ctx) == 0
+    assert migrate_jobs() == []
 
 
 def test_render_reuses_remembered_answers_and_flags_win(repo):

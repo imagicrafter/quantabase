@@ -49,7 +49,19 @@ def test_the_queries_cover_sent_mail_and_drop_bulk_categories():
 
 def test_the_headers_file_has_exactly_the_keys_the_script_reads():
     line = re.search(r'```json\n(\{"thread_id".*\})\n```', SKILL).group(1)
-    assert set(json.loads(line)) == {"thread_id", "from", "to", "cc", "date", "label_ids"}
+    assert set(json.loads(line)) == {"thread_id", "from", "to", "cc", "date", "label_ids", "sent"}
+
+
+def test_sent_mail_lines_are_marked_sent_and_sent_only_people_are_offered():
+    assert '`"sent": true`' in SKILL
+    assert "only wrote to" in SKILL
+
+
+def test_the_engine_tool_is_checked_before_any_mail_is_read():
+    check = SKILL.index("### Step 0. Check the Quantabase connector")
+    assert check < SKILL.index("### Step 1.") < SKILL.index("### Step 2. List the mail")
+    assert "`report_mail_contacts`" in SKILL[check:SKILL.index("### Step 1.")]
+    assert "suggest-rules: connect your Quantabase connector, then run again" in SKILL
 
 
 def test_the_reply_and_the_free_mail_rule_are_spelled_out():
@@ -60,7 +72,7 @@ def test_the_reply_and_the_free_mail_rule_are_spelled_out():
 
 def test_the_plugin_version_is_bumped():
     manifest = json.loads((ROOT / "plugin" / "qb-engine" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-    assert manifest["version"] == "0.6.0"
+    assert manifest["version"] == "0.6.1"
     assert "suggest" in manifest["description"]
 
 

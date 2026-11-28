@@ -307,8 +307,9 @@ claiming items until none are left or about 12 minutes have passed:
 same kind of bypass; see "After 0081" under Updates.) The tick path carries no Cloudflare
 Access sign-in. The sign-in setup (the `/setup` page or `kbe access setup`)
 now adds a bypass application for `/internal/curator/tick` only. An Engine
-whose sign-in was set up earlier needs the sign-in setup run once more, or
-the pokes are stopped at the edge (the Timer screen's test shows 302 or 403).
+whose sign-in was set up earlier needs it added once
+(`python -m kbe access add-bypass`, see "After 0081" under Updates), or the
+pokes are stopped at the edge (the Timer screen's test shows 302 or 403).
 
 **Stopping it.** `update workspace.curator_settings set enabled = false;`
 stops curation at the next run and stops the wakes; the chores go on. `select
@@ -394,8 +395,9 @@ dashboard (straight to it when the app spec passes `APP_ID`, else the apps
 list) with **Actions → Force Rebuild and Deploy**, then `/setup/database`.
 It also says "Database update needed: N pending" when migrations are
 waiting. When GitHub cannot be reached it says "Could not check for updates
-just now" and the rest of the screen still works. A one-click update (app
-and database together) is a future requirement; today it is these two steps.
+just now" and the rest of the screen still works. With automatic database
+updates on (below) the deploy does both steps; the screen says "Automatic
+database updates: on" or "off", and so do Health and Database.
 
 **An Engine made with the "Deploy to DigitalOcean" button** (README) does
 not update itself: a new release on `stable` changes nothing until the
@@ -407,6 +409,84 @@ access token used once and never kept (or run `python -m kbe db migrate`).
 Until then the app logs `database update needed` at boot with the pending
 file names, and Health, Pipeline and any screen whose database function is
 missing show "Database update needed: N pending". Read `CHANGELOG.md` first.
+
+### Automatic database updates
+
+Off unless you turn it on. When on, a job named `migrate-db` runs **before
+every deploy** (a DigitalOcean `PRE_DEPLOY` job) and applies the pending
+migrations, so **Force Rebuild and Deploy** is the whole update. It uses the
+Database screen's own rules: only files not yet applied, in order, each file
+and its record in one transaction; files reworded under
+`supabase/migrations/reworded.json` count as applied; a file applied with
+other contents stops it. It holds a database lock for the whole run, so two
+runs never overlap, and tells the Data API to reload so new functions answer
+at once. It does not set up a new Engine (the first-run Database screen does
+that) and it covers the default schema only (`KB_SCHEMA` unset).
+
+**If it fails, the deploy stops** and the old version keeps running with the
+old database (each file is one transaction, so nothing half-applied is
+kept). DigitalOcean marks the deploy failed and, with the
+`DEPLOYMENT_FAILED` alert in the spec, emails you. To read why: the app's
+**Activity** tab, the failed deployment, then the `migrate-db` step's log.
+Its last line names the file and the database's own error, for example
+`database update failed at 0082_example.sql: ...`. The connection string
+and password are never written to the log. Fix the cause (or ask for help:
+never edit a migration), then deploy again; applied files are not repeated.
+`another database update is running` means a second deploy started while
+one was still updating: wait, then deploy again.
+
+**Turn it on (once, about five minutes).** It needs your database's
+connection string. DigitalOcean keeps it encrypted, and only the update job
+gets it (docs/security.md, "The database update job").
+
+1. **Copy the connection string from Supabase.** Open your project in the
+   Supabase dashboard and click **Connect** at the top of the page. Under
+   **Session pooler** (port **5432**) copy the URI. It looks like
+   `postgresql://postgres.<project-ref>:[YOUR-PASSWORD]@aws-0-<region>.pooler.supabase.com:5432/postgres`.
+   Put your database password in place of `[YOUR-PASSWORD]` (no brackets).
+   Forgot the password? **Project Settings > Database > Reset database
+   password**, then come back. Do not use the **Transaction pooler** (port
+   6543): the job refuses it.
+2. **Open the App Spec in DigitalOcean.** Go to **Apps**, click your
+   Engine's app, then the **Settings** tab, then **App Spec**, then **Edit**.
+3. **Paste the snippet.** Open
+   [`.do/migrate-job.yaml`](../.do/migrate-job.yaml) and copy everything
+   below its line of dashes (from `envs:` to the end). In the App Spec
+   editor, go to the very end, start a new line at the left edge (no spaces
+   before it) and paste.
+4. **Put in your connection string.** In what you pasted, replace
+   `PASTE_YOUR_SESSION_POOLER_URI_HERE` with the URI from step 1. Keep the
+   quotes around it. Click **Save**. DigitalOcean encrypts the value when it
+   saves (it then shows as `EV[...]`) and starts a deploy.
+5. **Check it worked.**
+   - In DigitalOcean: the **Activity** tab, the newest deployment, then the
+     **migrate-db** log. It should say `database update: up to date`, or
+     `database update: applied N file(s)` with their names.
+   - In the Engine: **Staff & settings > Health** has the row
+     **Automatic database updates**, `OK`, "on: the migrate-db job applies
+     them before each deploy; nothing is pending". The Updates and Database
+     screens say "Automatic database updates: on".
+   - If the log says `auto-update off: SUPABASE_DB_URL still holds the
+     placeholder`, step 4 was missed: edit the App Spec again. If it says
+     `could not connect`, the password or URI is wrong; edit the value on the
+     **migrate-db** component (**Settings > Environment Variables**) and
+     save.
+
+The snippet adds two things: the `migrate-db` job, with `SUPABASE_DB_URL`
+on that job only, and an app-level `DB_AUTO_UPDATE` set to `on`. That flag
+is not a secret. It only makes the screens say "on". Never move
+`SUPABASE_DB_URL` to app-level environment variables, because those reach
+the web service too. An Engine deployed with `kbe deploy` adds the same job
+with `python -m kbe deploy render --db-auto-update`, then `deploy apply`. Set
+the value as in the last bullet of step 5.
+
+**Turn it off.** Either remove what you pasted from the App Spec, or clear
+`SUPABASE_DB_URL` on the migrate-db component. In the second case the job
+logs `auto-update off: SUPABASE_DB_URL not set; apply updates on the
+Database screen` and lets every deploy through. Also set `DB_AUTO_UPDATE` to
+`off`, or remove it. Then rotate the database password in Supabase if you no longer
+want DigitalOcean to hold one. Updates go back to the Database screen,
+which keeps working either way as the backup.
 
 **An Engine deployed with `kbe deploy`**:
 
@@ -432,19 +512,33 @@ python -m kbe deploy status
   migration files. If this happens after a `git pull`, stop and read the
   release notes.
 
-There is no automatic update. `deploy_on_push` is off: an Engine changes
-only when its owner deploys.
+There is no automatic app update. `deploy_on_push` is off: an Engine changes
+only when its owner deploys (automatic database updates, above, run only as
+part of a deploy).
 
 **After 0081 (Fireflies by webhook).** Fireflies must reach
 `/hooks/fireflies/...` without Cloudflare sign-in. A new Engine's sign-in
 setup adds a bypass application for that one path. An Engine whose sign-in
-was set up earlier needs the sign-in setup run once more: an administrator
-reopens setup (`kbe access reopen --clipboard`) and runs the `/setup` page
-again, or runs `kbe access setup`. It adds the rule `KB Engine Fireflies
-webhook bypass: <host>` and the application `KB Engine Fireflies webhook:
-<host>` and changes nothing else. Until then, Fireflies' **Send test** gets
-Cloudflare's sign-in page instead of the Engine, and the account page keeps
-saying "Waiting for the first delivery". The Engine calls
+was set up earlier adds it with one command, no full re-setup:
+
+1. Make a one-time Cloudflare token as for `kbe access setup` (the command
+   prints the link) and copy it, or save it in a file only you can read.
+2. `python -m kbe access add-bypass --dry-run` (add `--token-file PATH` for
+   a file). It reads Cloudflare and lists what it would do.
+3. `python -m kbe access add-bypass`, and say yes.
+
+It adds the rule `KB Engine Fireflies webhook bypass: <host>` and the
+application `KB Engine Fireflies webhook: <host>` (and the curator timer's
+pair, `KB Engine timer bypass: <host>` and `KB Engine timer: <host>`, if
+those are missing too), exactly as setup makes them, and changes nothing
+else: not the stored sign-in settings, not the other applications. Run
+again, it finds everything in place. Then delete the token in Cloudflare.
+If you had already reopened setup for this (`kbe access reopen`), end it
+with `python -m kbe access close`: it keeps the stored settings, the session
+length included (`kbe access adopt` would drop it). Until the bypass is in
+place, Fireflies' **Test Webhook** gets Cloudflare's sign-in page instead of
+the Engine, and the account page keeps saying "Waiting for the first
+delivery". The Engine calls
 `api.fireflies.ai` only when a person connects a key, a delivery arrives, or
 the person presses Fetch again or a backfill. A scheduled Fireflies ingest
 task in someone's Claude can be deleted once their account is connected; it

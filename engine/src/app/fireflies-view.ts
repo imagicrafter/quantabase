@@ -10,6 +10,16 @@ import type { Row } from "./store.js";
 
 const num = (v: unknown) => Number(v ?? 0);
 
+/** Where the API key and the webhook live in Fireflies (as of 2026-11). */
+export const FIREFLIES_KEY_PAGE = "https://app.fireflies.ai/settings/developer-settings";
+export const FIREFLIES_WEBHOOK_PAGE = "https://app.fireflies.ai/integrations/api/webhook";
+
+const link = (url: string) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`;
+
+/** The path to the API key, and the warning not to regenerate it. */
+const KEY_WHERE = `In Fireflies open <strong>Settings</strong>, then <strong>MCP &amp; API</strong>, then <strong>Developer Settings</strong>, and copy the <strong>API Key</strong> (${link(FIREFLIES_KEY_PAGE)}).`;
+const KEY_WARNING = "Do not press the regenerate button next to the key: that makes a new key and the old one stops working everywhere it is used.";
+
 /** Plain words for a delivery's reason code (fireflies_deliveries.reason). */
 const REASONS: Readonly<Record<string, string>> = {
   rate_limited: "Fireflies said too many calls for now",
@@ -43,7 +53,7 @@ export function connectCard(csrf: string): string {
   return card(`<h2>Connect Fireflies</h2>
 <p>Your meetings come in by themselves as soon as Fireflies finishes them: no scheduled task, nothing cut.</p>
 <ol>
-<li>In Fireflies, open <strong>Integrations</strong>, then <strong>Fireflies API</strong>, and copy your API key.</li>
+<li>${KEY_WHERE} ${KEY_WARNING}</li>
 <li>Paste it below and press <strong>Connect</strong>. The Engine checks it with Fireflies straight away.</li>
 <li>Then you get a webhook address and a signing secret to paste back into Fireflies.</li>
 </ol>
@@ -55,7 +65,7 @@ function statusLine(state: Row): string {
   if (state["first_delivery_at"]) {
     return `<p><strong>Webhook working.</strong> Last delivery ${esc(when(state["last_delivery_at"]))}. ${esc(num(state["done"]))} meetings fetched so far.</p>`;
   }
-  return "<p><strong>Waiting for the first delivery.</strong> Do the steps below, then press <strong>Send test</strong> in Fireflies and refresh this page.</p>";
+  return "<p><strong>Waiting for the first delivery.</strong> Do the steps below, then press <strong>Test Webhook</strong> in Fireflies and refresh this page.</p>";
 }
 
 function missedHtml(state: Row, csrf: string, base: string, running: boolean): string {
@@ -79,7 +89,7 @@ export function webhookCard(state: Row, csrf: string, host: string, base: string
   if (state["connected"] !== true) {
     return card(`<h2>Fireflies webhook</h2><p>Not connected. Meetings reach this account only through a scheduled ingest in your Claude.</p>
 ${keyForm(csrf, "Connect by webhook: your Fireflies API key", "Connect")}
-<p class="hint">In Fireflies: <strong>Integrations</strong>, then <strong>Fireflies API</strong>. The key is kept in Supabase Vault; only its last 4 characters are shown.</p>`);
+<p class="hint">${KEY_WHERE} ${KEY_WARNING} The key is kept in Supabase Vault; only its last 4 characters are shown.</p>`);
   }
   const url = hookUrl(host, String(state["hook_id"] ?? ""));
   const secret = String(state["secret"] ?? "");
@@ -91,11 +101,12 @@ ${copyRow("Webhook address", url)}
 ${secret ? copyRow("Signing secret", secret) : "<p>The signing secret could not be read. Disconnect and connect again.</p>"}
 <h3>In Fireflies</h3>
 <ol>
-<li>Open <strong>Integrations</strong>, then <strong>API</strong>, then <strong>Webhooks (V2)</strong>.</li>
-<li>Paste the <strong>webhook address</strong> above into the address box.</li>
-<li>Paste the <strong>signing secret</strong> above into the <strong>Signing Secret</strong> box.</li>
-<li>Choose the event <strong>meeting.summarized</strong>. If it is not offered, choose <strong>meeting.transcribed</strong>.</li>
-<li>Save, then press <strong>Send test</strong>. This page says <strong>Webhook working</strong> once the test arrives.</li>
+<li>Open the <strong>Webhooks</strong> card: ${link(FIREFLIES_WEBHOOK_PAGE)}. (The webhook under Developer Settings is the old one Fireflies marks deprecated; do not use it.)</li>
+<li><strong>Webhook URL</strong>: paste the <strong>webhook address</strong> above.</li>
+<li><strong>Signing Secret</strong>: paste the <strong>signing secret</strong> above. Fireflies marks it optional, but it is required for Quantabase: a delivery without it is refused.</li>
+<li><strong>Event Subscriptions</strong>: choose <strong>Meeting Summarized</strong>.</li>
+<li><strong>Resend when a meeting's notes change</strong>: leave it off.</li>
+<li>Press <strong>Continue</strong>, then <strong>Test Webhook</strong>, then <strong>Save</strong>. This page says <strong>Webhook working</strong> once the test arrives.</li>
 </ol>
 <p class="hint">Your rules on this page still decide what is kept: with no rule, nothing is. Turn off the scheduled Fireflies ingest in your Claude if you had one; it now skips this account on its own.</p>
 ${backfillHtml(csrf, base)}

@@ -40,7 +40,11 @@ secret. Then:
 
 **Updates need a click.** A new release does not redeploy the app by itself:
 open the app in DigitalOcean and choose **Actions -> Force Rebuild and
-Deploy** (see [`docs/operations.md`](docs/operations.md#updates)).
+Deploy** (see [`docs/operations.md`](docs/operations.md#updates)), then apply
+the database update on the **Database** screen. To have the deploy apply the
+database update itself, add the optional `migrate-db` job once
+([`.do/migrate-job.yaml`](.do/migrate-job.yaml); docs/operations.md,
+"Automatic database updates").
 
 ## Quick start with Claude Code
 
@@ -106,7 +110,8 @@ Its commands are `/qb-engine:ingest`, `/qb-engine:schedule-setup`,
 - **Optional support access.** You can let a support person read the issue
   log and nothing else, and turn it off at any time.
 - **A connector for Claude.** Add `https://<your hostname>/mcp` as a custom
-  connector. Tools: `search`, `get_document`, `get_wiki_page`, `who_knows`,
+  connector (once; the Claude plugin uses that same connector, see
+  [docs/plugin.md](docs/plugin.md#one-connector-not-two)). Tools: `search`, `get_document`, `get_wiki_page`, `who_knows`,
   `report_issue`, and administrator tools for people and grants.
 
 ## How it is built
@@ -180,7 +185,7 @@ cd engine && npm ci && npm test
 
 ## Status
 
-Version `1.0.0-rc.4`, a release candidate. Known limits are listed in
+Version `1.0.0-rc.5`, a release candidate. Known limits are listed in
 [`CHANGELOG.md`](CHANGELOG.md) and in
 [`docs/manual.md`](docs/manual.md#10-known-limits).
 

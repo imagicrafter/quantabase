@@ -17,6 +17,9 @@
 # UPDATES: a new release on the branch below does NOT redeploy the app on its
 # own. Open the app in the DigitalOcean dashboard and choose
 # Actions -> Force Rebuild and Deploy (docs/operations.md, "Updating").
+# Then apply the database update on the Database screen, or add the optional
+# migrate-db job once (.do/migrate-job.yaml) so each deploy applies it first.
+# It is not in this file because the button cannot create jobs.
 #
 # COST: one apps-s-1vcpu-0.5gb service. Check the estimate the button shows.
 spec:

@@ -33,6 +33,15 @@ const Env = z.object({
     .optional()
     .transform((v) => appIdOf(v) ?? undefined),
 
+  // "on" when the app spec has the migrate-db PRE_DEPLOY job
+  // (.do/migrate-job.yaml), so the Health, Updates and Database screens can
+  // say automatic database updates are on. Not a secret, and not the job's
+  // connection string: the service never holds that. Anything else is off.
+  DB_AUTO_UPDATE: z
+    .string()
+    .optional()
+    .transform((v) => v?.trim().toLowerCase() === "on"),
+
   // Supabase. The project is chosen by SUPABASE_URL and the keys below.
   SUPABASE_URL: z.string().url(),
   // The Postgres schema that holds the knowledge index. One setting, shared

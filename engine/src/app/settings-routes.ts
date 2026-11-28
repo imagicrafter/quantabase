@@ -9,7 +9,7 @@ import { readForm, requireAdmin, storeFailure, type Allowed, type ScreenDeps } f
 import { appLayout, card, esc, hidden, notice, postForm, sendMessage, sendPage, when } from "./html.js";
 import { AppMissingFunctionError, type Row } from "./store.js";
 import { roleLabel, setChrome } from "./chrome.js";
-import { adminMigrationState, updateBanner, type DatabaseDeps } from "./db-update.js";
+import { adminMigrationState, autoUpdateStatus, updateBanner, type DatabaseDeps } from "./db-update.js";
 import type { UpdatesDeps } from "./updates-routes.js";
 import { sessionSentence } from "../setup/inputs.js";
 import { curatorHealthCard, timerBrokenBanner } from "./curator-health.js";
@@ -393,8 +393,10 @@ const health: Handler = async (c, me, deps) => {
   const migrations = object(h["migrations"]);
   const state = await adminMigrationState(deps.database, async () => h);
   const behind = state.known && state.pending.length > 0;
+  const auto = autoUpdateStatus(deps.database, state);
   const checks: Array<[string, boolean, string]> = [
     ["Database tables", Number(migrations["count"] ?? 0) > 0 && !behind, `${esc(migrations["count"] ?? 0)} migrations, latest ${esc(migrations["latest"] ?? "none")}${behind ? ` · <a href="/setup/database">${esc(state.pending.length)} pending</a>` : ""}`],
+    ["Automatic database updates", auto.ok, esc(auto.text)],
     ["An owner", Number(h["administrators"] ?? 0) > 0, `${esc(h["administrators"] ?? 0)} administrator(s), ${esc(h["people"] ?? 0)} people`],
     ["Sign-in", true, `Cloudflare sign-in for ${esc(me.access.host)}. ${esc(sessionSentence(me.access.session))}`],
     ["Hostname reaches the app", reach.ok, esc(reach.detail)],

@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { logger } from "../log/logger.js";
 import { projectLink, tokenLinkHint } from "./supabase-links.js";
 import { readForm } from "./guard.js";
-import { adminMigrationState, runDbUpdate, updateBanner, UPDATE_STEPS, type MigrationState } from "./db-update.js";
+import { adminMigrationState, autoUpdateCard, runDbUpdate, updateBanner, UPDATE_STEPS, type MigrationState } from "./db-update.js";
 import type { StepReport } from "./db-setup.js";
 import { card, esc, notice, postForm, sendMessage } from "./html.js";
 import { createMgmt, MgmtError } from "./mgmt.js";
@@ -63,7 +63,7 @@ const cannot = card("<p>This app was built without the repository's SQL files, s
 async function view(deps: SettingsDeps, me: Allowed, before = ""): Promise<string> {
   const state = await adminMigrationState(deps.database, () => deps.store.health(me.email));
   const usable = deps.database && deps.database.files() !== null;
-  return before + updateBanner(state) + stateCard(state) + (usable ? form(deps, me) : cannot);
+  return before + updateBanner(state) + stateCard(state) + autoUpdateCard(deps.database, state) + (usable ? form(deps, me) : cannot);
 }
 
 const show: Handler = async (c, me, deps) => page(c, HERE, "Database", await view(deps, me));

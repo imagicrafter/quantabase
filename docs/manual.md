@@ -67,9 +67,14 @@ suggests the rules from who the person mails, with their picks ticked
 ([source-rules.md](source-rules.md#suggested-from-your-mail)).
 
 Fireflies can also come in with no Claude at all: on **Sources**, **Connect
-Fireflies**, paste the Fireflies API key, then paste the webhook address and
-signing secret the Engine shows into Fireflies (**Integrations > API >
-Webhooks (V2)**, event `meeting.summarized`). Each finished meeting is
+Fireflies**, paste the Fireflies API key (Fireflies: **Settings > MCP &
+API > Developer Settings > API Key**; do not press regenerate, it kills the
+old key), then paste the webhook address and signing secret the Engine shows
+into the Fireflies **Webhooks** card
+(<https://app.fireflies.ai/integrations/api/webhook>: **Webhook URL**,
+**Signing Secret** (required for Quantabase), event **Meeting Summarized**,
+"Resend when a meeting's notes change" off, then **Continue**, **Test
+Webhook**, **Save**). Each finished meeting is
 posted to the Engine, which fetches it in full (one call), never cuts it (a
 very long one is stored in linked parts) and keeps it only if the person's
 rules include it. Missed meetings show on the account page with a **Fetch
@@ -235,7 +240,10 @@ Two more statuses, `excluded` and `rejected`, remove a document from results.
 
 The connector is an MCP server at `https://<host>/mcp`, for example
 `https://engine.example.com/mcp`. A person adds that address as a custom
-connector in Claude and signs in with the one-time PIN.
+connector in Claude and signs in with the one-time PIN. Add it once: the
+Claude plugin's skills use that same connector, and the plugin's own copy
+may show "Not connected" in the Claude app, which is expected
+([plugin.md](plugin.md#one-connector-not-two)).
 
 On connect, Claude receives a short text built from the config: the Engine's
 name, the enabled sources, and the labels of the topics that are not

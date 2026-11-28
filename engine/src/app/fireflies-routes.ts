@@ -63,7 +63,7 @@ const connect: Handler = async (c, me, deps) => {
     const code = err instanceof FirefliesError ? err.code : "unreachable";
     logger.info({ reason: code }, "app: fireflies key not accepted");
     if (code === "unauthorized") {
-      return page(c, "Not connected", "Fireflies did not accept that key. Copy it again from Fireflies (Integrations, then Fireflies API) and paste it here.", 400);
+      return page(c, "Not connected", "Fireflies did not accept that key. Copy it again from Fireflies (Settings, then MCP & API, then Developer Settings, API Key) and paste it here. Do not press regenerate there.", 400);
     }
     return page(c, "Not connected", "Fireflies did not answer. Try again in a minute.", 502);
   }

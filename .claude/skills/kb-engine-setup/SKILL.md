@@ -650,7 +650,10 @@ python -m kbe sources wiki check
 ```
 
 **Fireflies.** The person copies their API key from Fireflies (Settings,
-Developer settings) into `.env` as `FIREFLIES_API_KEY`.
+MCP & API, Developer Settings, API Key:
+https://app.fireflies.ai/settings/developer-settings) into `.env` as
+`FIREFLIES_API_KEY`. Tell them not to press the regenerate button there: it
+makes a new key and the old one stops working.
 
 ```
 python -m kbe sources fireflies check
@@ -790,7 +793,9 @@ In Claude: Settings, Connectors, Add custom connector. The address is
 https://engine.example.com/mcp
 ```
 
-with their hostname, and it must end in `/mcp`. Claude opens a sign-in page;
+with their hostname, and it must end in `/mcp`. They add it once: the Claude
+plugin uses this same connector (docs/plugin.md, "One connector, not two").
+Claude opens a sign-in page;
 they enter their email and the code Cloudflare emails them. Then they ask
 Claude a question that their knowledge can answer.
 

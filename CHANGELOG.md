@@ -9,6 +9,31 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## 1.0.0-rc.5 - 2026-11-28
+
+**Updating:** after Force Rebuild and Deploy, apply the pending update
+(migration 0082) on the Database screen, or turn on automatic database
+updates (below) and let the next deploy apply it.
+
+- **Automatic database updates (optional).** A `migrate-db` job runs before
+  each deploy and applies pending database updates; if one fails, the deploy
+  stops and the running version stays. Turn it on once: paste the block from
+  `.do/migrate-job.yaml` into your app's App Spec (Settings, App Spec, Edit)
+  with your Supabase session pooler address in place of the placeholder.
+  The address is stored as an encrypted secret on the job only. Without it,
+  the Database screen works as before. See `docs/operations.md`.
+- **Fireflies:** the help text now points to the right places in Fireflies
+  (Settings, MCP & API for the key; Integrations, Webhooks for the webhook),
+  and meetings carry their id where the curator looks first.
+- **Gmail rule helper:** people you only wrote to can be picked too, and the
+  helper checks your Quantabase connector before it reads any mail.
+- **One connector, not two:** the docs now give one path for the Claude app
+  (your custom connector; the plugin brings the skills).
+- **Sign-in tools:** `kbe access close` ends a reopened setup without changing
+  settings; `kbe access add-bypass` adds a missing bypass (the curator timer,
+  the Fireflies webhook) to an Engine that is already set up.
+- **Plugin 0.6.1.**
+
 ## 1.0.0-rc.4 - 2026-11-28
 
 **Updating needs two extra steps:** after Force Rebuild and Deploy, open the

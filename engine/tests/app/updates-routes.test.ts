@@ -10,8 +10,9 @@ import { ASSERT, client, createScreens } from "./fakes.js";
 const APP_ID = "0f1e2d3c-4b5a-4968-8776-655443322110";
 const SHIPPED = ["0000_prelude.sql", "0058_knowledge_ui.sql", LIST_MIGRATION].map((name) => ({ name, sql: "select 1;" }));
 
-function database(applied: readonly string[]): DatabaseDeps {
+function database(applied: readonly string[], autoUpdate?: boolean): DatabaseDeps {
   return {
+    ...(autoUpdate === undefined ? {} : { autoUpdate }),
     projectRef: "abcdefghijklmnopqrst",
     kbSchema: "workspace",
     files: () => ({ migrations: () => SHIPPED, embedSource: () => "" }),
@@ -28,7 +29,7 @@ const newer: ReleaseCheck = {
   notes: [{ version: "1.2.0", text: "- Added <script>alert(1)</script> & [a link](javascript:x)" }],
 };
 
-function world(updates: Partial<UpdatesDeps> = {}, applied: readonly string[] = SHIPPED.map((f) => f.name)) {
+function world(updates: Partial<UpdatesDeps> = {}, applied: readonly string[] = SHIPPED.map((f) => f.name), autoUpdate?: boolean) {
   let checks = 0;
   const deps: UpdatesDeps = {
     running: "1.0.0",
@@ -39,7 +40,7 @@ function world(updates: Partial<UpdatesDeps> = {}, applied: readonly string[] = 
     },
     ...updates,
   };
-  const screens = createScreens({ database: database(applied), updates: deps });
+  const screens = createScreens({ database: database(applied, autoUpdate), updates: deps });
   const app = new Hono();
   app.route("/setup", makeUpdatesRoutes(() => screens.deps));
   return { http: client(app), checks: () => checks };
@@ -102,6 +103,27 @@ describe("/setup/updates", () => {
   it("says how many database updates are pending", async () => {
     const html = await (await world({}, ["0000_prelude.sql"]).http.get("/setup/updates", ASSERT.owner)).text();
     expect(html).toContain("Database update needed: 2");
+  });
+
+  it("says automatic database updates are off by default, and keeps the Database step", async () => {
+    const html = await (await world().http.get("/setup/updates", ASSERT.owner)).text();
+    expect(html).toContain("Automatic database updates: off");
+    expect(html).toContain('href="/setup/database"');
+  });
+
+  it("with automatic updates on, says the deploy applies them first and a failure keeps the old version", async () => {
+    const html = await (await world({}, undefined, true).http.get("/setup/updates", ASSERT.owner)).text();
+    expect(html).toContain("Automatic database updates: on");
+    expect(html).toContain("Actions → Force Rebuild and Deploy");
+    expect(html).toMatch(/migrate-db/);
+    expect(html).toMatch(/old version keeps running/);
+    expect(html).toContain('href="/setup/database"'); // still the backup
+  });
+
+  it("with automatic updates on but files pending, says the job did not apply them", async () => {
+    const html = await (await world({}, ["0000_prelude.sql"], true).http.get("/setup/updates", ASSERT.owner)).text();
+    expect(html).toContain("Automatic database updates: on");
+    expect(html).toMatch(/did not apply them/);
   });
 
   it("works without updates deps (says it could not check)", async () => {

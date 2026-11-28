@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { joinParts, ITEM_LIMIT, meetingBody, meetingItems, splitBody, joinChunks } from "../../src/fireflies/body.js";
 import { parseHookEvent } from "../../src/fireflies/event.js";
 import { newHookId, newSigningSecret, parseSignature, sign, verifySignature, HOOK_ID } from "../../src/fireflies/signature.js";
+import { meetingKey } from "../../src/curator/keys.js";
 import { transcript } from "./fakes.js";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
@@ -76,6 +77,12 @@ describe("the meeting body", () => {
       provider: { meeting_id: "M1", organizer_email: "ann@meet.example", channel_ids: ["chan-1"], date: "2026-11-20T10:00:00.000Z" },
     });
   });
+
+  it("puts the meeting id in metadata.meeting_id, so the curator's meeting key does not rest on source_id alone", () => {
+    const [item] = meetingItems(transcript("M1"));
+    expect(item?.metadata).toMatchObject({ via: "webhook", meeting_id: "M1" });
+    expect(meetingKey({ source: "fireflies", source_id: "other-id", metadata: item?.metadata ?? {} })).toBe("meeting:m1");
+  });
 });
 
 describe("a large transcript is never cut", () => {
@@ -94,6 +101,11 @@ describe("a large transcript is never cut", () => {
     expect(joinParts(items)).toBe(whole);
     expect(items.map((i) => i.source_id)).toEqual(["BIG1", ...items.slice(1).map((_, k) => `BIG1#part${k + 2}`)]);
     expect(items[1]?.metadata).toMatchObject({ meeting_id: "BIG1", part: 2, parts: items.length });
+    // Every part, part 1 included, keys to the base meeting id, never "<id>#part<k>".
+    for (const it of items) {
+      expect(it.metadata["meeting_id"]).toBe("BIG1");
+      expect(meetingKey({ source: "fireflies", source_id: it.source_id, metadata: it.metadata })).toBe("meeting:big1");
+    }
     expect(items[1]?.body.startsWith(`(Part 2 of ${items.length} of this meeting; Fireflies meeting BIG1.)\n`)).toBe(true);
     // Every part carries the meeting's provider metadata, so the rules decide each the same way.
     expect(new Set(items.map((i) => JSON.stringify(i.provider))).size).toBe(1);
