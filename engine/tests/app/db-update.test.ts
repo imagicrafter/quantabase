@@ -157,9 +157,13 @@ describe("the boot warning", () => {
 
 // ── the screen ───────────────────────────────────────────────────────────────
 
-function world(over: { applied?: () => Promise<readonly string[]>; fake?: ReturnType<typeof createFakeSupabase>; database?: false } = {}) {
+function world(over: { applied?: () => Promise<readonly string[]>; fake?: ReturnType<typeof createFakeSupabase>; database?: false; autoUpdate?: boolean } = {}) {
   const fake = over.fake ?? createFakeSupabase();
-  const database = over.database === false ? undefined : { ...dbDeps(fake), ...(over.applied ? { applied: over.applied } : {}) };
+  const database = over.database === false ? undefined : {
+    ...dbDeps(fake),
+    ...(over.applied ? { applied: over.applied } : {}),
+    ...(over.autoUpdate === undefined ? {} : { autoUpdate: over.autoUpdate }),
+  };
   const screens = createScreens(database ? { database } : {});
   const app = new Hono();
   app.route("/setup", makeDatabaseRoutes(() => screens.deps));
@@ -281,6 +285,25 @@ describe("Health and Indexing say when the database is behind", () => {
     w.mode.current = { kind: "ready", access: { ...ACCESS, session: "8760h" }, setupOpen: false };
     const html = await (await w.http.get("/setup/health", ASSERT.owner)).text();
     expect(html).toContain("You stay signed in for 1 year; Claude&#39;s connector re-approves every 1 year.");
+  });
+
+  it("Health says whether automatic database updates are on", async () => {
+    const off = await (await world({ applied: upToDate }).http.get("/setup/health", ASSERT.owner)).text();
+    expect(off).toContain("Automatic database updates");
+    expect(off).toMatch(/off: apply updates on the Database screen/);
+    const on = await (await world({ applied: upToDate, autoUpdate: true }).http.get("/setup/health", ASSERT.owner)).text();
+    expect(on).toMatch(/<td>OK<\/td><td>Automatic database updates<\/td><td>on: /);
+    const stuck = await (await world({ applied: behind, autoUpdate: true }).http.get("/setup/health", ASSERT.owner)).text();
+    expect(stuck).toMatch(/<td>Needs work<\/td><td>Automatic database updates<\/td>/);
+    expect(stuck).toMatch(/did not apply them/);
+  });
+
+  it("the Database screen says whether automatic updates are on and keeps the manual form", async () => {
+    const on = await (await world({ applied: behind, autoUpdate: true }).http.get("/setup/database", ASSERT.owner)).text();
+    expect(on).toContain("Automatic database updates: on");
+    expect(on).toContain('name="access_token"');
+    const off = await (await world({ applied: behind }).http.get("/setup/database", ASSERT.owner)).text();
+    expect(off).toContain("Automatic database updates: off");
   });
 
   it("Health shows no banner when up to date", async () => {

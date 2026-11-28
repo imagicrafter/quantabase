@@ -7,8 +7,11 @@ template to the parts of the app spec schema it uses, offline.
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 from kbe import deploy_render as dr
@@ -107,3 +110,105 @@ def test_readme_has_the_button_and_says_updates_need_a_redeploy():
     assert "deploytodo.com/do-btn-blue.svg" in readme
     ops = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
     assert "Force Rebuild and Deploy" in ops
+
+
+# ── automatic database updates: the PRE_DEPLOY job an owner adds ────────────
+
+MIGRATE_JOB = ROOT / ".do" / "migrate-job.yaml"
+JOB_KEYS = {
+    "name", "kind", "git", "github", "dockerfile_path", "source_dir", "run_command",
+    "instance_size_slug", "instance_count", "envs",
+}
+
+
+PLACEHOLDER = "PASTE_YOUR_SESSION_POOLER_URI_HERE"
+
+
+def _snippet() -> dict:
+    loaded = yaml.safe_load(MIGRATE_JOB.read_text(encoding="utf-8"))
+    assert set(loaded) == {"envs", "jobs"}, "one paste at the end of the App Spec: envs: and jobs:"
+    return loaded
+
+
+def _migrate_job() -> dict:
+    jobs = _snippet()["jobs"]
+    assert len(jobs) == 1
+    return jobs[0]
+
+
+def test_the_snippet_is_one_paste_at_the_top_level_of_the_spec():
+    text = MIGRATE_JOB.read_text(encoding="utf-8")
+    body = [line for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    tops = [line for line in body if not line.startswith(" ")]
+    assert tops == ["envs:", "jobs:"], "only two top-level keys, so it pastes at the end as is"
+    # The button template has no app-level envs or jobs of its own to clash with.
+    assert "envs" not in _spec() and "jobs" not in _spec()
+    # App-level: the screens' on/off flag only, plain, never a secret.
+    assert _snippet()["envs"] == [{"key": "DB_AUTO_UPDATE", "scope": "RUN_TIME", "value": "on"}]
+
+
+def test_the_migrate_job_snippet_is_a_pre_deploy_job_from_the_same_image():
+    job = _migrate_job()
+    service = _spec()["services"][0]
+    assert set(job) <= JOB_KEYS
+    assert job["name"] == "migrate-db"
+    assert job["kind"] == "PRE_DEPLOY"
+    assert job["git"] == service["git"]
+    assert job["dockerfile_path"] == service["dockerfile_path"] == "Dockerfile"
+    assert job["source_dir"] == "/"
+    assert job["instance_count"] == 1
+    assert job["run_command"] == "node engine/dist/app/migrate-job.js"
+    assert (ROOT / "engine" / "src" / "app" / "migrate-job.ts").is_file()
+    # The Dockerfile builds engine/src into engine/dist under /app.
+    assert re.search(r"^WORKDIR /app$", DOCKERFILE.read_text(encoding="utf-8"), re.M)
+
+
+def test_the_migrate_job_asks_for_one_optional_secret_scoped_to_itself():
+    envs = _envs(_migrate_job())
+    assert set(envs) == {"SUPABASE_DB_URL"}
+    entry = envs["SUPABASE_DB_URL"]
+    # The owner replaces the placeholder in place; DigitalOcean encrypts a
+    # SECRET value when the spec is saved.
+    assert entry == {"key": "SUPABASE_DB_URL", "scope": "RUN_TIME", "type": "SECRET",
+                     "value": PLACEHOLDER}
+    # Never given to the web service, never app-level, never asked for by the button.
+    assert "SUPABASE_DB_URL" not in _envs(_spec()["services"][0])
+    assert all(e["key"] != "SUPABASE_DB_URL" for e in _snippet()["envs"])
+    # Optional in the job: unset or the placeholder means "off", exit 0 (db-auto-update.ts).
+    code = (ROOT / "engine" / "src" / "app" / "db-auto-update.ts").read_text(encoding="utf-8")
+    assert "auto-update off: SUPABASE_DB_URL not set; apply updates on the Database screen" in code
+    assert f'"{PLACEHOLDER}"' in code
+
+
+def test_the_button_template_still_deploys_one_service_and_asks_nothing_new():
+    spec = _spec()
+    assert "jobs" not in spec
+    asked = {k for k, e in _envs(spec["services"][0]).items() if "value" not in e}
+    assert asked == {"SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_JWT_SECRET"}
+
+
+def test_doctl_accepts_the_button_spec_with_the_migrate_job(tmp_path):
+    """Schema check only: `--schema-only` makes no API call."""
+    doctl = shutil.which("doctl")
+    if not doctl:
+        pytest.skip("doctl is not installed")
+    spec = {**_spec(), **_snippet()}
+    path = tmp_path / "spec.yaml"
+    path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    done = subprocess.run(
+        [doctl, "apps", "spec", "validate", "--schema-only", str(path)],
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    if done.returncode != 0 and "unknown flag" in done.stderr:
+        pytest.skip("this doctl has no offline schema check")
+    assert done.returncode == 0, done.stderr
+
+
+def test_operations_doc_says_how_to_turn_automatic_updates_on_and_off():
+    ops = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
+    for text in (".do/migrate-job.yaml", "SUPABASE_DB_URL", "Session pooler", "5432",
+                 "PRE_DEPLOY", "DB_AUTO_UPDATE", "migrate-db", PLACEHOLDER,
+                 "database update: up to date", "Automatic database updates"):
+        assert text in ops, text
+    security = (ROOT / "docs" / "security.md").read_text(encoding="utf-8")
+    assert "SUPABASE_DB_URL" in security

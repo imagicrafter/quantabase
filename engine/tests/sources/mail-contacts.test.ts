@@ -29,6 +29,18 @@ describe("mail contacts: the report schema takes counts only", () => {
     expect(mailContactsSchema.parse(REPORT).addresses).toHaveLength(2);
   });
 
+  it("keeps a person the owner only wrote to (received 0) and their pick, and can tick them", () => {
+    const report = mailContactsSchema.parse({
+      ...REPORT,
+      addresses: [{ address: "quiet@beta.example", sent_to: 1, received_from: 0, threads: 1, replied: 0, last_seen: null, chosen: true }],
+      domains: [],
+    });
+    const { rows, dropped } = contactsForDb(report);
+    expect(dropped).toBe(0);
+    expect(rows).toEqual([expect.objectContaining({ kind: "address", value: "quiet@beta.example", sent_to: 1, received_from: 0, chosen: true })]);
+    expect(rows.filter(startsTicked(rows)).map((r) => r.value)).toEqual(["quiet@beta.example"]);
+  });
+
   it.each([
     ["a subject", { subject: "Q3 numbers" }],
     ["a snippet", { snippet: "hello" }],

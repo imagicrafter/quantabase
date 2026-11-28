@@ -653,6 +653,48 @@ their display name and name used on pages (1 to 60 characters, one line; the
 email when left out), and opens the sign-in step for this claim. A token that can reach more
 than one project gets a warning: prefer a token for this project only.
 
+**The database update job** (`migrate-db`, optional; docs/operations.md,
+"Automatic database updates"). To apply migrations before each deploy
+without a person pasting a token, the owner may give DigitalOcean the
+database owner's connection string, `SUPABASE_DB_URL` (the Supabase
+session pooler string with the database password). This is a real change:
+until now no long-lived database owner credential lived anywhere but the
+owner's own machine (`KBE_DATABASE_URL` in the local env file), and the
+Database screen's access token is used once and never kept.
+
+How it is held down:
+
+- It is an encrypted DigitalOcean secret (`type: SECRET`) declared on the
+  `migrate-db` job component only, never on the web service and never at
+  app level. The web service never reads it (a test checks no service code
+  names it), so a flaw in the internet-facing service does not reach it.
+  `DB_AUTO_UPDATE` is app-level, but it is only a plain on/off for the
+  screens.
+- The owner types the value into DigitalOcean's App Spec editor, in place
+  of a placeholder. DigitalOcean encrypts a `SECRET` value when the spec is
+  saved, and shows it as `EV[...]` from then on.
+- The job runs only during a deploy, for seconds, with no inbound network
+  port. Its command is fixed in the app spec and its code is the same image
+  as the service. It reads only `supabase/migrations` from that image.
+- It never logs the connection string or the password: every message has
+  both cut out, including the database driver's own errors.
+- TLS is on, but the job does not verify the server certificate (Supabase's
+  pooler certificate is signed by Supabase's own CA, which the image does
+  not carry), the same as `psql` with its default `sslmode`. Someone able
+  to intercept traffic between DigitalOcean and Supabase could see it.
+- Anyone who can edit the app in DigitalOcean can change the job's command
+  or read the job's environment from inside a container, so they can use
+  the credential. They could already change the service's code, which holds
+  the JWT secret; the new risk is direct owner access to the database
+  without going through the Engine's own functions.
+
+Why it is accepted: an Engine whose database is behind its code fails on
+its newest screens (PGRST202) until a person notices, and a person pasting
+a token after every update is the step most often missed. It is opt-in and
+optional: unset, the job does nothing and the manual Database screen stays.
+An owner who does not want DigitalOcean to hold the credential leaves it
+off; one who turns it off later should rotate the database password.
+
 **Your name** (`/setup/people`, 0077): an administrator changes only their
 OWN display name and name used on pages (`app_my_names_set` takes the row from
 the signed-in email, never from the form), with the screen's form token. The

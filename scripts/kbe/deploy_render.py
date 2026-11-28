@@ -7,6 +7,9 @@
     Engine config (the Python pullers). Server mode is off unless asked for
     (`kbe deploy render --server-mode`); without it the spec has the service
     alone, as the "Deploy to DigitalOcean" button does (.do/deploy.template.yaml);
+  * with `db_auto_update`, the PRE_DEPLOY job that applies pending database
+    migrations before each deploy (`.do/migrate-job.yaml`, the same snippet a
+    button-deployed Engine pastes in; docs/operations.md);
   * the Engine's hostname under `domains`.
 
 The template is `engine/deploy/do-app-spec.template.yaml`. Its single job is a
@@ -31,6 +34,8 @@ STABLE_BRANCH = "stable"
 TEMPLATE_PATH = Path(__file__).resolve().parents[2] / "engine" / "deploy" / (
     "do-app-spec.template.yaml"
 )
+MIGRATE_JOB_PATH = Path(__file__).resolve().parents[2] / ".do" / "migrate-job.yaml"
+DB_URL_KEY = "SUPABASE_DB_URL"
 SOURCE_ORDER = ("wiki", "drive", "fireflies", "gmail")
 FIRST_RUN_MINUTE = 11 * 60  # 11:00 UTC
 STAGGER_MINUTES = 20
@@ -62,8 +67,10 @@ _SECRET_SOURCES = {
                     "(contents: read and write)",
     "DRIVE_TOKEN_JSON_B64": "`python -m kbe sources drive auth` (the Drive token)",
     "DRIVE_TOKEN_CLIENT_JSON_B64": "`python -m kbe sources drive auth` (the OAuth client)",
-    "FIREFLIES_API_KEY": "Fireflies -> Settings -> Developer settings -> API key",
+    "FIREFLIES_API_KEY": "Fireflies -> Settings -> MCP & API -> Developer Settings -> API Key (do not regenerate)",
     "GMAIL_TOKEN_JSON_B64": "`python -m kbe sources gmail auth` (the Gmail sign-in, read-only)",
+    DB_URL_KEY: "Supabase dashboard -> Connect -> Session pooler (port 5432, with the database "
+                "password); optional: unset, the migrate-db job does nothing",
 }
 
 
@@ -100,7 +107,9 @@ class Inputs:
     # The Python pullers as scheduled jobs. Off by default: sources come in
     # through each person's Claude and the curator runs inside the service.
     server_mode: bool = False
-
+    # The PRE_DEPLOY job that applies pending migrations before each deploy.
+    # Off by default; its secret (SUPABASE_DB_URL) is optional even when on.
+    db_auto_update: bool = False
 
 def parse_source(text: str | None) -> Source:
     """`None` or `public@<branch>` is the public repo; else `github:<owner/repo>@<branch>`."""
@@ -155,6 +164,11 @@ def _check(inputs: Inputs) -> None:
         raise UsageError(
             "The hostname must be a bare lower-case name such as engine.example.com "
             "(no https://, no path)."
+        )
+    if inputs.db_auto_update and inputs.schema and inputs.schema != DEFAULT_SCHEMA:
+        raise UsageError(
+            "Automatic database updates cover the default schema only. For "
+            f"{SCHEMA_ENV_VAR}={inputs.schema} leave them off and use `kbe db migrate`."
         )
 
 
@@ -273,6 +287,25 @@ def _job(pattern: Mapping[str, Any], name: str, position: int, inputs: Inputs) -
     }
 
 
+def _migrate_job(inputs: Inputs, path: Path | None = None) -> dict[str, Any]:
+    """The PRE_DEPLOY job from the button snippet, built from this spec's source."""
+    import yaml
+
+    try:
+        loaded = yaml.safe_load((path or MIGRATE_JOB_PATH).read_text(encoding="utf-8"))
+        (job,) = loaded["jobs"]
+    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError) as error:
+        raise KbeError(f"The migrate job snippet {path or MIGRATE_JOB_PATH} is not usable.") from error
+    rest = {k: v for k, v in copy.deepcopy(dict(job)).items() if k not in ("git", "github")}
+    # The snippet carries a placeholder for the owner to replace; a rendered
+    # spec declares secrets with no value (`kbe deploy secrets push` sets them).
+    envs = [
+        {k: v for k, v in dict(e).items() if not (e.get("type") == "SECRET" and k == "value")}
+        for e in rest.get("envs", [])
+    ]
+    return {**rest, "envs": envs, **_source_block(inputs.source)}
+
+
 def _service(pattern: Mapping[str, Any], inputs: Inputs) -> dict[str, Any]:
     access = inputs.access_env
     sign_in = []
@@ -288,7 +321,10 @@ def _service(pattern: Mapping[str, Any], inputs: Inputs) -> dict[str, Any]:
     return {
         **service,
         **_source_block(inputs.source),
-        "envs": [*service.get("envs", []), *sign_in, *_schema_envs(inputs.schema)],
+        "envs": [
+            *service.get("envs", []), *sign_in, *_schema_envs(inputs.schema),
+            *([_plain("DB_AUTO_UPDATE", "on")] if inputs.db_auto_update else []),
+        ],
     }
 
 
@@ -296,10 +332,11 @@ def render(inputs: Inputs, template: Path | None = None) -> dict[str, Any]:
     """The spec for one deployment. Raises for inputs that cannot be deployed."""
     _check(inputs)
     loaded = _load_template(template or TEMPLATE_PATH)
-    jobs = [
+    pullers = [
         _job(loaded["jobs"][0], name, position, inputs)
         for position, name in enumerate(_enabled_sources(inputs.config))
     ] if inputs.server_mode else []
+    jobs = [*([_migrate_job(inputs)] if inputs.db_auto_update else []), *pullers]
     domain = {**copy.deepcopy(dict(loaded["domains"][0])), "domain": inputs.host}
     rest = {k: v for k, v in loaded.items() if k not in ("services", "jobs", "domains")}
     spec = {

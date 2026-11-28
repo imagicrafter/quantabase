@@ -4,8 +4,11 @@
     python3 mail_contacts.py choose --report REPORT.json [--pick DOMAIN_OR_ADDRESS ...]
 
 HEADERS.jsonl holds one message per line, header metadata only:
-{"thread_id", "from", "to", "cc", "date", "label_ids"}. Anything else on a
-line (a subject, a snippet, a message id) is ignored and never printed.
+{"thread_id", "from", "to", "cc", "date", "label_ids", "sent"}. `sent` is
+true on every line from the person's sent-mail search: such a line counts as
+mail they sent whatever its labels or From say, so the people they only
+wrote to (who never wrote back) are candidates too. Anything else on a line
+(a subject, a snippet, a message id) is ignored and never printed.
 
 The output is exactly what the Engine's `report_mail_contacts` tool takes:
 the account, the window in days, how many messages were read, and counts per
@@ -127,7 +130,7 @@ def _one(message: dict, mine: frozenset, people: dict, dropped: dict, index: int
         dropped["skipped"] += 1
         return
     sender = addresses(message.get("from"))
-    is_sent = "SENT" in labels or bool(sender and sender[0] in mine)
+    is_sent = message.get("sent") is True or "SENT" in labels or bool(sender and sender[0] in mine)
     if not is_sent and labels & BULK_CATEGORIES:
         dropped["category"] += 1
         return
@@ -166,7 +169,10 @@ def _domains(people: dict) -> list:
 def aggregate(messages: Iterable[dict], account: str, me: Iterable[str] = (), days: int = 90,
               max_addresses: int = MAX_ADDRESSES, max_domains: int = MAX_DOMAINS, unreadable: int = 0) -> dict:
     """The report for `report_mail_contacts`: counts only, strongest first."""
-    mine = frozenset([account.lower()] + [a for m in me for a in addresses(m)])
+    messages = list(messages)
+    # The From of a line marked sent is the owner's own (an alias at worst): never a contact.
+    sent_from = [a for m in messages if isinstance(m, dict) and m.get("sent") is True for a in addresses(m.get("from"))[:1]]
+    mine = frozenset([account.lower()] + [a for m in me for a in addresses(m)] + sent_from)
     people: dict = {}
     dropped = {"bulk": 0, "category": 0, "skipped": 0, "unreadable": unreadable}
     read = 0

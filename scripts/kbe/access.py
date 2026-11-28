@@ -6,7 +6,9 @@
     kbe access adopt   --team-domain URL --aud AUD --host HOST
                        [--status-aud AUD] [--level owner|people|domain]
                        [--dry-run] [--yes] [--via auto|api|db]
+    kbe access close   [--dry-run] [--yes] [--via auto|api|db]
     kbe access setup   (access_setup.py: sign-in set up with one command)
+    kbe access add-bypass (access_bypass.py: the timer and Fireflies bypasses)
 
 `setup` is the usual way: it makes the code, sets it on the app and uses it
 itself, so nobody handles it. `init` and `reopen` are for the setup page in a
@@ -23,7 +25,10 @@ state file or a log.
 
 The sign-in settings are not secret (a team domain, application AUD tags, a
 hostname, the chosen level). `adopt` stores them for a deployment whose
-Cloudflare applications were made by hand.
+Cloudflare applications were made by hand. `close` ends a setup that
+`reopen` opened, without the setup page, and keeps every stored setting as it
+is (adopt would replace them, dropping what it does not take, such as the
+session length).
 """
 
 from __future__ import annotations
@@ -46,7 +51,7 @@ _CODE_BYTES = 32
 _TEAM_DOMAIN = re.compile(r"https://[a-z0-9-]+\.cloudflareaccess\.com/?")
 _HOSTNAME = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 _AUD = re.compile(r"[A-Za-z0-9_-]{8,128}")
-_SHOWN = ("team_domain", "host", "resource_url", "level")
+_SHOWN = ("team_domain", "host", "resource_url", "level", "session")
 _MISSING_FUNCTION = ("does not exist", "Could not find the function")
 
 
@@ -268,6 +273,54 @@ def _cmd_adopt(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cmd_close(args: argparse.Namespace, ctx: Context) -> int:
+    store = _store(args, ctx)
+    ctx.out(f"Using {store.describe()}.")
+    status = read_status(store)
+    if not has_sign_in(status):
+        raise KbeError(
+            "No sign-in settings are stored, so there is nothing to keep. Set sign-in up "
+            "with: python -m kbe access setup"
+        )
+    if status.get("setup_state") == "complete" and not status.get("setup_code_set"):
+        ctx.out("No changes: setup is already complete.")
+        return 0
+    ctx.out("Setup will be closed. These stored sign-in settings stay exactly as they are:")
+    for key, value in sorted(status["access"].items()):
+        ctx.out(f"  {key}: {value}")
+    if args.dry_run:
+        ctx.out("Dry run: nothing was changed.")
+        return 0
+    question = "Close setup? The setup code stops working; the sign-in settings are kept."
+    if not args.yes and not ctx.confirm(question):
+        raise KbeError("Not changed. Re-run with --yes to go ahead without being asked.")
+    try:
+        store.call("engine_access_close")
+    except KbeError as error:
+        if any(text in str(error) for text in _MISSING_FUNCTION):
+            raise KbeError(
+                "This database cannot close setup yet (migration 0082). "
+                "Run: python -m kbe db migrate"
+            ) from error
+        raise
+    current = state.load(ctx.state_file)
+    state.save(ctx.state_file, state.with_phase(current, PHASE, "done"))
+    ctx.out(f"Closed. Setup is complete; remove {SECRET_NAME} from the app if it is still set.")
+    return 0
+
+
+def _add_close(commands: argparse._SubParsersAction) -> None:
+    close = commands.add_parser(
+        "close",
+        help="end a reopened setup and keep the stored sign-in settings",
+        description="After `kbe access reopen`: marks setup complete and erases the setup "
+        "code without the setup page, keeping every stored sign-in setting exactly as it "
+        "is (the session length included). Takes no secret. Needs migration 0082.",
+    )
+    _common(close, changes=True)
+    close.set_defaults(func=_cmd_close)
+
+
 def _common(parser: argparse.ArgumentParser, *, changes: bool) -> None:
     parser.add_argument(
         "--via", choices=("auto", "api", "db"), default="auto",
@@ -309,9 +362,10 @@ def register(groups: argparse._SubParsersAction) -> None:
     commands = parser.add_subparsers(dest="command", required=True, metavar="<command>")
 
     # Imported here: access_setup uses this module's helpers.
-    from . import access_setup
+    from . import access_bypass, access_setup
 
     access_setup.add_parser(commands, _common)
+    access_bypass.add_parser(commands, _common)
 
     init = commands.add_parser(
         "init",
@@ -348,3 +402,4 @@ def register(groups: argparse._SubParsersAction) -> None:
     status.set_defaults(func=_cmd_status)
 
     _add_adopt(commands)
+    _add_close(commands)

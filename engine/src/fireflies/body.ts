@@ -10,6 +10,9 @@ import type { Transcript } from "./client.js";
  * 0052-0076) is stored in linked parts instead of being truncated: part 1
  * keeps the meeting id as its source id, part k is "<id>#part<k>", each says
  * which part it is and carries {meeting_id, part, parts} in its metadata.
+ * Every item, one part or many, has metadata.meeting_id = the base meeting
+ * id (never "#part<k>"), so the curator's meeting key (curator/keys.ts reads
+ * metadata.meeting_id first) does not rest on the source id alone.
  * Joining the parts' text (without their one-line part header) gives back
  * the whole body, character for character.
  */
@@ -161,7 +164,7 @@ export function meetingItems(t: Transcript): readonly MeetingItem[] {
     ...(date ? { date } : {}),
   };
   const when = date ? { source_created_at: date, cursor: date } : {};
-  const base = { metadata: { via: "webhook" } };
+  const base = { metadata: { via: "webhook", meeting_id: t.id } };
 
   if (body.length <= ITEM_LIMIT) {
     return [{ source_id: t.id, title, body, ...when, provider, ...base }];

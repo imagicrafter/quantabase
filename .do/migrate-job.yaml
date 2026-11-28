@@ -1,0 +1,50 @@
+# AUTOMATIC DATABASE UPDATES (optional). After you turn this on, each
+# update's database changes are applied by the deploy itself. Full steps:
+# docs/operations.md, "Automatic database updates".
+#
+# The "Deploy to DigitalOcean" button cannot add this for you, so you add
+# it once:
+#
+#   1. Supabase: open your project, click Connect (top of the page), pick
+#      "Session pooler" (port 5432) and copy the URI. Put your database
+#      password in place of [YOUR-PASSWORD].
+#   2. DigitalOcean: Apps -> your Engine -> Settings -> App Spec -> Edit.
+#      Go to the very end of the spec, start a new line at the left edge
+#      (no spaces before it), and paste everything below the line of dashes.
+#   3. In what you pasted, replace PASTE_YOUR_SESSION_POOLER_URI_HERE with
+#      the URI from step 1 (keep the quotes). Click Save.
+#      DigitalOcean encrypts it when you save and then deploys.
+#   4. Check it worked: in the Engine, Staff & settings -> Health says
+#      "Automatic database updates: on". In DigitalOcean, Activity -> the
+#      newest deployment -> the migrate-db log says
+#      "database update: up to date" (or which files it applied).
+#
+# If an update ever fails, the deploy stops and the old version keeps
+# running; the migrate-db log names the file. To turn it off, delete what you
+# pasted (or empty the value) and save.
+#
+# The connection string is given to the migrate-db job only, never to the web
+# service. DB_AUTO_UPDATE is not a secret: it only tells the screens it is on.
+#
+# COST: one apps-s-1vcpu-0.5gb job that runs for a few seconds per deploy.
+# ---------------------------------------------------------------------------
+envs:
+  - key: DB_AUTO_UPDATE
+    scope: RUN_TIME
+    value: "on"
+jobs:
+  - name: migrate-db
+    kind: PRE_DEPLOY
+    git:
+      repo_clone_url: https://github.com/imagicrafter/quantabase.git
+      branch: stable
+    dockerfile_path: Dockerfile
+    source_dir: /
+    run_command: node engine/dist/app/migrate-job.js
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
+    envs:
+      - key: SUPABASE_DB_URL
+        scope: RUN_TIME
+        type: SECRET
+        value: "PASTE_YOUR_SESSION_POOLER_URI_HERE"

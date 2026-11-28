@@ -9,7 +9,7 @@ skills and the Engine connector:
 | `send-session` skill | At the end of a Claude Code session, Claude writes a short session note (labelled items with exact quotes and the pages they concern), shows it, and on a yes sends it to the Engine in one call. Hints, not page edits. See [Sending a Claude Code session](#sending-a-claude-code-session). |
 | `suggest-rules` skill | Reads only the header metadata of one Gmail account's last 90 days (who the person sent mail to, who writes to them, which mail they answered), counts it on their machine, asks them a few questions about who to keep, and sends the Engine counts per address and per domain with their picks. The Sources screen shows the picks ticked; the person saves the rules there. See [Suggesting Gmail rules](#suggesting-gmail-rules). |
 | `schedule-setup` skill | Walks the person through tool permissions, a first run by hand, and one scheduled task per source on the smallest model. |
-| Engine connector (`.mcp.json`) | Points at the person's Engine (`https://<host>/mcp`), set once at install. |
+| Engine connector (`.mcp.json`) | Points at the person's Engine (`https://<host>/mcp`), set once at install. In Claude Code it is THE connector. In the Claude app the custom connector is the one to use and this copy may show "Not connected": see [One connector, not two](#one-connector-not-two). |
 
 The plugin lives in [`../plugin/qb-engine/`](../plugin/qb-engine/); the
 marketplace file is [`../.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json),
@@ -206,14 +206,23 @@ Paste the address from your Engine's setup page (it ends in `/mcp`). To
 change it later: `/plugin`, open **qb-engine**, and edit the option. Then
 sign in to the Engine when the connector asks.
 
+Do not also add the Engine with `claude mcp add`: the plugin's connector
+is the one.
+
 ### Claude app on a Pro or Max plan
 
+One path, in this order:
+
 1. **Settings > Connectors > Add custom connector.** Name it `Quantabase`,
-   paste your Engine address (ending in `/mcp`), and sign in.
+   paste your Engine address (ending in `/mcp`), and sign in. This custom
+   connector is the one Claude uses for the Engine, with or without the
+   plugin.
 2. Add the plugin: in the Claude app's plugin settings choose **Add
    marketplace**, enter `imagicrafter/quantabase` (or
    `https://github.com/imagicrafter/quantabase`), then install **qb-engine**.
-   Menu names differ between app versions.
+   Menu names differ between app versions. When it asks for the address,
+   paste the same Engine address (see below). The plugin brings skills only;
+   it does not need a second connector.
 3. Connect the sources you want to feed: Gmail, Google Drive, Fireflies,
    Google Calendar.
 4. Say "set up ingest". The `schedule-setup` skill does the rest.
@@ -222,8 +231,28 @@ sign in to the Engine when the connector asks.
 URL box may show the raw text `${user_config.engine_url}`: that is the
 plugin's placeholder, not an address. Clear the whole box and paste your
 Engine address, for example `https://kb.example.com/mcp` (the sign-in setup
-page and the Health screen show it). If you already added the connector in
-step 1, the plugin's copy is the same Engine; keep one of them on.
+page and the Health screen show it).
+
+### One connector, not two
+
+The plugin declares its own Engine connector (`.mcp.json`), and the Claude
+app also has the custom connector from step 1. Both point at the same
+address, so claude.ai may say **"A connector with this URL already
+exists"** and show the plugin's Quantabase connector as **Not connected**.
+
+That is expected and harmless:
+
+- **Keep the custom connector connected** (Settings > Connectors). The
+  plugin's skills call the Engine's tools (`get_ingest_plan`,
+  `record_source_item`, `report_mail_contacts` and the rest) through it.
+- **Ignore the plugin's "Not connected".** Do not try to connect it, and do
+  not delete the custom connector to make room for it.
+- Already have both and something is off? Remove nothing: open the custom
+  connector, sign in again if it asks, and start a new chat.
+
+The plugin's connector cannot be switched off on its own: claude.ai asks
+for its address at install. In Claude Code there is no custom connector, so
+the plugin's connector is the one there.
 
 **No email prompt when you connect?** Expected when this browser is already
 signed in to the Engine's Cloudflare sign-in (for example from opening
@@ -235,7 +264,16 @@ An owner adds the custom connector once for the organisation (**Organisation
 settings > Connectors**) and adds this marketplace to the organisation's
 plugins. Each member then signs in to the connector with their own account
 (the Engine only accepts people its owner has added) and runs "set up
-ingest" in their own Claude. Each person's items are stored as theirs.
+ingest" in their own Claude. Each person's items are stored as theirs. The
+organisation's custom connector is the one connector; the plugin's own
+copy may show "Not connected" ([One connector, not two](#one-connector-not-two)).
+
+### Getting a new plugin version
+
+claude.ai picks up a new plugin version from the marketplace on its own
+sync after a release. To get it at once: **Plugins > Add > Manage
+marketplaces**, then the marketplace's **⋯** menu, **Check for updates**.
+In Claude Code: `/plugin marketplace update quantabase`.
 
 ## Test A4: first install on a Pro plan (about 10 minutes)
 

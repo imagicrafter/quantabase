@@ -36,6 +36,15 @@ describe("Connect Fireflies", () => {
     expect(html).toContain('type="password" id="api_key"');
   });
 
+  it("points to the real API key page in Fireflies and warns not to regenerate", async () => {
+    const w = world();
+    const text = shown(await (await w.http.get("/app/sources", ASSERT.reader)).text());
+    for (const step of ["Settings", "MCP &amp; API", "Developer Settings", "API Key", "https://app.fireflies.ai/settings/developer-settings", "regenerate"]) {
+      expect(text).toContain(step);
+    }
+    expect(text).not.toContain("Fireflies API, and copy");
+  });
+
   it("checks the key with Fireflies at once, then connects the fireflies:<email> account", async () => {
     const info = vi.spyOn(logger, "info");
     const w = world();
@@ -77,8 +86,24 @@ describe("a connected account's page", () => {
     expect(shown(html)).toContain("Connected as ann@meet.example");
     expect(html).toContain("<code>LAST</code>");
     expect(html).not.toContain(API_KEY);
-    for (const step of ["Webhooks (V2)", "meeting.summarized", "meeting.transcribed", "Send test", "Waiting for the first delivery"]) {
+    for (const step of [
+      "https://app.fireflies.ai/integrations/api/webhook",
+      "Webhooks",
+      "Webhook URL",
+      "Signing Secret",
+      "required for Quantabase",
+      "Event Subscriptions",
+      "Meeting Summarized",
+      "Resend when a meeting's notes change",
+      "Continue",
+      "Test Webhook",
+      "Save",
+      "Waiting for the first delivery",
+    ]) {
       expect(shown(html)).toContain(step);
+    }
+    for (const old of ["Webhooks (V2)", "meeting.transcribed", "Send test"]) {
+      expect(shown(html)).not.toContain(old);
     }
     expect(html).toContain("/app/assets/copy.js");
   });

@@ -39,6 +39,7 @@ export const liveDatabase = (): DatabaseDeps => ({
     return fetch(url, init);
   },
   applied: migrationsApplied,
+  autoUpdate: env.DB_AUTO_UPDATE,
 });
 
 /** The Updates screen: one checker for the process, so its hour-long cache holds. */

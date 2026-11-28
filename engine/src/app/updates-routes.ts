@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { adminMigrationState, updateBanner } from "./db-update.js";
+import { adminMigrationState, autoUpdateCard, updateBanner, type DatabaseDeps } from "./db-update.js";
 import { card, esc } from "./html.js";
 import type { ReleaseCheck } from "./release-check.js";
 import { admin, page, type Handler } from "./settings-routes.js";
@@ -8,8 +8,9 @@ import { admin, page, type Handler } from "./settings-routes.js";
  * /setup/updates, administrators only: the running version, the newest
  * release on the public repository's `stable` branch (release-check.ts), what
  * is new since, and how to update: Force Rebuild and Deploy in DigitalOcean,
- * then the Database screen. A one-click update (app and database together) is
- * a future requirement; today it is these two steps.
+ * then the Database screen. With automatic database updates on (the
+ * migrate-db PRE_DEPLOY job, db-auto-update.ts) the deploy applies the
+ * database update first and the Database screen is only the backup.
  *
  * Release notes come from the internet: they are shown as escaped plain text
  * and never as HTML or links.
@@ -51,13 +52,14 @@ function versionCard(running: string, r: ReleaseCheck): string {
   return card(`<h2>Version</h2>${now}${latest}${verdict}${notes}`);
 }
 
-function howCard(appId: string | null): string {
+function howCard(appId: string | null, database: DatabaseDeps | undefined): string {
   const href = appId ? `${DO_APPS}/${appId}` : DO_APPS;
   const where = appId ? "your app in DigitalOcean" : "your apps in DigitalOcean, then this Engine's app";
-  return card(`<h2>How to update</h2><ol>
-<li>Open <a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${where}</a> and choose <strong>Actions → Force Rebuild and Deploy</strong>. It takes a few minutes.</li>
-<li>When the deploy is done, open <a href="/setup/database">Database</a> and apply any pending update.</li>
-</ol>`);
+  const deploy = `<li>Open <a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${where}</a> and choose <strong>Actions → Force Rebuild and Deploy</strong>. It takes a few minutes.</li>`;
+  const db = database?.autoUpdate === true
+    ? `<li>The migrate-db job applies the database update before the new version goes live. If it fails, the deploy stops and the old version keeps running; its log names the file. Open <a href="/setup/database">Database</a> only if anything is still pending.</li>`
+    : `<li>When the deploy is done, open <a href="/setup/database">Database</a> and apply any pending update.</li>`;
+  return card(`<h2>How to update</h2><ol>${deploy}${db}</ol>`);
 }
 
 const show: Handler = async (c, me, deps) => {
@@ -67,7 +69,8 @@ const show: Handler = async (c, me, deps) => {
     adminMigrationState(deps.database, () => deps.store.health(me.email)).catch(() => null),
   ]);
   const banner = state ? updateBanner(state) : "";
-  const body = banner + versionCard(updates?.running ?? "unknown", release) + howCard(updates?.appId ?? null);
+  const auto = state ? autoUpdateCard(deps.database, state) : "";
+  const body = banner + versionCard(updates?.running ?? "unknown", release) + howCard(updates?.appId ?? null, deps.database) + auto;
   return page(c, HERE, "Updates", body);
 };
 

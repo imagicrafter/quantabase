@@ -56,7 +56,11 @@ Working out who matters no longer means digging through Gmail.
 2. Claude reads only header metadata (from, to, cc, date, labels) of the
    last 90 days, counts it on the person's machine, and asks up to four
    short questions: which domains to keep, which people, anyone missing,
-   and a final check.
+   and a final check. People the person only wrote to (who never wrote
+   back) are candidates too. Before it reads any mail it checks that the
+   Quantabase connector (`report_mail_contacts`) is attached, and stops
+   with "connect your Quantabase connector, then run again" if not
+   (plugin 0.6.1).
 3. Claude sends counts and the person's picks only (`report_mail_contacts`,
    migration 0080; each row's `chosen` is true or false). The Engine never
    holds a mailbox token, and Claude never makes a rule.
@@ -181,8 +185,11 @@ A Fireflies account can feed the Engine by itself, with no scheduled task in
 Claude and nothing cut (migration 0081, plugin 0.6.0).
 
 **Connect.** On **Sources**, card **Connect Fireflies**, the person pastes
-their Fireflies API key (Fireflies: **Integrations**, then **Fireflies
-API**). The Engine checks it at once with one GraphQL call
+their Fireflies API key (Fireflies: **Settings**, then **MCP & API**, then
+**Developer Settings**, **API Key**;
+<https://app.fireflies.ai/settings/developer-settings>). Do not press the
+regenerate button there: it makes a new key and the old one stops working
+everywhere it is used. The Engine checks it at once with one GraphQL call
 (`user { email name }`), then makes or reuses the `fireflies:<that email>`
 account and shows on its page:
 
@@ -190,10 +197,14 @@ account and shows on its page:
 - the **webhook address** (`https://<host>/hooks/fireflies/<id>`, an
   unguessable id) and a 32-character **signing secret**, each with a Copy
   button;
-- the steps: in Fireflies open **Integrations**, then **API**, then
-  **Webhooks (V2)**; paste the address and the secret; choose the event
-  `meeting.summarized` (or `meeting.transcribed` if that one is not
-  offered); save, then **Send test**;
+- the steps, on the Fireflies **Webhooks** card
+  (<https://app.fireflies.ai/integrations/api/webhook>; the webhook under
+  Developer Settings is the old one Fireflies marks deprecated):
+  **Webhook URL** = the address; **Signing Secret** = the secret (Fireflies
+  marks it optional, but it is required for Quantabase: an unsigned
+  delivery is refused); **Event Subscriptions** = **Meeting Summarized**;
+  **Resend when a meeting's notes change** = off; then **Continue**,
+  **Test Webhook**, **Save**;
 - **Webhook working** once the first delivery with a good signature arrives
   (the test or a real meeting), or "Waiting for the first delivery".
 
@@ -211,7 +222,9 @@ item goes through the same database path as `record_source_item`, so **these
 rules decide** exactly as for the plugin: kept under the rule's topic or
 private, or left out (nothing stored) when no rule includes it. Source id =
 the Fireflies meeting id: the same meeting delivered twice is stored once, a
-changed meeting is a new version. A bot joining, an unknown event, or a test
+changed meeting is a new version. The item's metadata also carries
+`meeting_id` (the base id, on every part too), which the curator matches
+meeting pages by. A bot joining, an unknown event, or a test
 id Fireflies does not know stores nothing.
 
 **Nothing cut.** A body over the 500,000-character item limit is stored in
