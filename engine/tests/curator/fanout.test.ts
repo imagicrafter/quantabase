@@ -125,7 +125,7 @@ describe("curator fan-out: the Northwind email", () => {
   it("tells the model to write from the owner's point of view, naming who did what", () => {
     const prompt = buildPrompt({ ...NORTHWIND_EMAIL, owner_email: "owner@example.com" }, [], schema, "0123456789abcdef");
     expect(prompt).toContain("The owner of this wiki is owner@example.com");
-    expect(prompt).toMatch(/Pat Rivera emailed/);
+    expect(prompt).toMatch(/Pat Rivera asked/);
     expect(prompt).toMatch(/never write "Sent/i);
   });
 });

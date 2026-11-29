@@ -49,7 +49,7 @@ export type EventsRule = {
 };
 
 /** Headings that mean "a dated log" whatever the page calls its own. */
-const LOG_HEADINGS = new Set(["timeline", "history", "log", "events", "key events", "updates", "recent updates", "key interactions", "interactions", "activity", "changelog", "key dates"]);
+const LOG_HEADINGS = new Set(["timeline", "history", "log", "events", "key events", "updates", "recent updates", "major updates", "key interactions", "interactions", "activity", "changelog", "key dates"]);
 
 /** The page's own events section, if it has one. */
 export function eventsSection(body: string, rule: EventsRule | undefined): string | null {
@@ -62,7 +62,8 @@ export function eventsSection(body: string, rule: EventsRule | undefined): strin
   return null;
 }
 
-const isLog = (name: string, rule: EventsRule | undefined): boolean =>
+/** A heading that names a dated list (a Timeline, Key Interactions, the Engine's updates list). */
+export const isLog = (name: string, rule: EventsRule | undefined): boolean =>
   LOG_HEADINGS.has(norm(name)) || (rule?.sections ?? []).some((s) => norm(s) === norm(name)) ||
   (rule?.updatesHeading !== undefined && norm(rule.updatesHeading) === norm(name));
 

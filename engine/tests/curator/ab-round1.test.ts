@@ -138,7 +138,7 @@ describe("2. a new page key the model wrote loosely", () => {
 
   it("a key that still breaks the rule drops that page only, with the reason", () => {
     const reply = {
-      updates: [{ key: IMPORTED_PERSON.key, patches: [bullet("Summary", "2026-11-19: Dana confirmed.")] }],
+      updates: [{ key: IMPORTED_PERSON.key, patches: [bullet("Summary", "Dana confirmed phase two.")] }],
       new_pages: [{ drawer: "deals", key: "Price List", title: "Price list", sections: [] }],
     };
     const r = checkReply(JSON.stringify(reply), { shortlist: [IMPORTED_PERSON], schema, sourceText: "Dana confirmed." });
@@ -247,7 +247,7 @@ describe("5. routing to the strong model", () => {
 
   it("the item result records the routing", async () => {
     const f = fakeStore([CONCEPT]);
-    const reply = { updates: [{ key: CONCEPT.key, patches: [bullet("Summary", "2026-11-19: dense routes cut fuel 18%.")] }], new_pages: [] };
+    const reply = { updates: [{ key: CONCEPT.key, patches: [bullet("Summary", "Dense routes cut fuel 18%.")] }], new_pages: [] };
     const strong = backend(stop(reply));
     const r = await curateItem(item({ body: "From: dana@harbor.example\n\nDense routes cut fuel 18%." }),
       deps({ store: f.store, model: backend(stop(reply)), strong: { model: strong, name: "strong-model" } }));

@@ -92,12 +92,20 @@ describe("checkReply accepts only the contract", () => {
     expect(r.ok).toBe(true);
   });
 
-  it("drops empty updates and accepts a dated new section", () => {
+  it("drops empty updates and accepts a new prose section under a plain heading", () => {
     const r = checkReply(JSON.stringify({ updates: [
       { key: INVOICES.key, patches: [] },
-      { key: PILOT.key, patches: [{ op: "new-section-after", after: "Timeline", heading: "2026-11-19 launch plan", text: "Launch moves." }] },
+      { key: PILOT.key, patches: [{ op: "new-section-after", after: "Timeline", heading: "Launch plan", text: "Launch moves to 2026-11-30 once the map pack is on every tablet." }] },
     ], new_pages: [] }), ctx);
     expect(r.ok && r.plan.updates.map((u) => u.key)).toEqual([PILOT.key]);
+  });
+
+  it("leaves out a new section with a date in its heading (narrative pages): no change, not a failure", () => {
+    const r = checkReply(JSON.stringify({ updates: [
+      { key: PILOT.key, patches: [{ op: "new-section-after", after: "Timeline", heading: "2026-11-19 launch plan", text: "Launch moves." }] },
+    ], new_pages: [] }), ctx);
+    expect(r.ok && r.plan.updates).toEqual([]);
+    expect(r.ok && r.plan.notes).toMatch(/date in its heading/);
   });
 
   it("extracts the object from prose", () => {

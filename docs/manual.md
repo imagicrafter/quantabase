@@ -309,14 +309,22 @@ For each item not yet curated, oldest first:
    `new-section-after`), field values, links (`related`) and new pages.
    One item is filed on every entity it is really about, not just one: the
    person (key = email), their organisation (key = domain), and the project
-   and/or deal, each matched by key first, updated with dated lines and
-   linked to each other (at most 6 updates and 4 new pages per item). A link
-   may only point at a page on the shortlist or one made in the same reply.
-   Every added line starts with the item's date and says why.
+   and/or deal, each matched by key first, updated and linked to each other
+   (at most 6 updates and 4 new pages per item). A link may only point at a
+   page on the shortlist or one made in the same reply. Only durable facts
+   are written (decisions and why, lasting rules, prices, results,
+   agreements), never an activity log of who emailed whom, an
+   out-of-office or scheduling. Pages stay narratives: a new fact is woven
+   into the section it belongs in as full sentences, with dates inside the
+   sentence where they matter; only a line in the page's own dated list
+   (Key Interactions, Timeline) starts with its date.
 4. **Check.** Anything outside that shape is refused and the item is tried
    again later (three tries by default): an unknown page or field, a value
-   not allowed by the drawer, an undated line, a patch that does not apply,
-   text copied from another page, a cut-off reply.
+   not allowed by the drawer, an undated line in a dated list, a patch that
+   does not apply, text copied from another page, a cut-off reply. A patch
+   that would turn a page into a log (a section with a date in its heading,
+   dated entries in a prose section, a rewrite of text it is not changing) is
+   left out alone, with the reason (see [templates.md](templates.md)).
 5. **Apply or queue.** Changes are saved on their own, including new deal,
    offer, program and property pages and stage or value changes; every save
    is a version in the page's history, so any of it can be undone there. A

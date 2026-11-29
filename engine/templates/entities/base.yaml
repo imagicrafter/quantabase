@@ -11,12 +11,18 @@ curator:
   durability:
     - "Durable: still relevant six months from now"
     - "Reusable: informs future decisions, not only today's"
-    - "Not derivable: not obvious from the source system itself (a calendar, a ticket, a commit)"
-    - "Specific: concrete enough to write a whole dated sentence with names, numbers or reasons"
+    - "Not derivable: not obvious from the source system itself (a calendar, a ticket, a commit, the codebase)"
+    - "Not findable: not easily found by searching the one email, meeting or file it came from"
+    - "Specific: concrete enough to write a whole sentence with names, numbers or reasons"
+    # What counts: decisions and their reasons, lasting rules, lasting facts
+    # (prices, results, agreements).
   skip:
     - Operational chatter and status that changes daily
     - Pleasantries, thanks, greetings and sign-offs
     - Routine logistics (scheduling, rescheduling, links, confirmations, read receipts)
+    - Who sent, forwarded, shared or emailed what to whom, and when (an activity log)
+    - Out-of-office and auto-replies; who is away or available
+    - Announcements of a step done, unless they record a lasting decision or rule
     - Anything already on the page, even reworded
   # Name or embedding score at which a new page without a strong key is
   # filed on an existing page instead (a drawer may set its own).
@@ -26,11 +32,14 @@ curator:
   duplicate_threshold: 0.92
   # Token budget of the page index shown to the curator.
   index_tokens: 1500
-  # Page shape: every page the curator changes gets a dated one-line entry
-  # at the top under this heading (newest first, at most updates_max), and a
-  # new page's title is at most title_max characters. "" turns the list off.
+  # Page shape: a new page's title is at most title_max characters. With an
+  # updates_heading, every page the curator changes also gets a dated
+  # one-line entry at the top under it (newest first, at most updates_max).
+  # "" (the default) turns that list off: pages stay narratives, and the
+  # page's history still records every change. A "Major updates" section a
+  # page already has is left as it is.
   page_shape:
-    updates_heading: Major updates
+    updates_heading: ""
     updates_max: 5
     title_max: 60
     # Where dated events go: the first of these the page already has. A

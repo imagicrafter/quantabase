@@ -134,7 +134,8 @@ const Rules = z
     index_tokens: z.number().int().min(0).max(20000).optional(),
     low_agreement: z.number().min(0).max(1).optional(),
     // A dated "updates" list at the top of every changed page, and the
-    // longest title a new page may have. updates_heading "" turns it off.
+    // longest title a new page may have. updates_heading "" turns the list
+    // off (the default since rc.10); the other page_shape rules still apply.
     page_shape: z
       .object({
         updates_heading: z.string().max(60),
@@ -180,6 +181,7 @@ export type CuratorRules = {
 };
 
 export type PageShape = {
+  /** "" when the updates list is off. */
   readonly updatesHeading: string;
   readonly updatesMax: number;
   readonly titleMax: number;
@@ -194,12 +196,15 @@ export const DEFAULT_RULES: CuratorRules = {
   durability: [], skip: [], matchThreshold: 0.9, duplicateThreshold: 0.92, indexTokens: 1500, lowAgreement: 0.5,
 };
 
+/** The heading of the updates list the Engine wrote before it was off by default: never a patch target. */
+export const LEGACY_UPDATES_HEADING = "Major updates";
+
+/** The page shape; updates_heading "" turns only the updates list off (title and events rules stay). */
 function shapeOf(
   raw: { updates_heading: string; updates_max: number; title_max: number; events_sections?: string[] | undefined } | undefined,
 ): PageShape | undefined {
-  const heading = raw?.updates_heading.trim() ?? "";
-  return raw && heading
-    ? { updatesHeading: heading, updatesMax: raw.updates_max, titleMax: raw.title_max, eventsSections: raw.events_sections ?? DEFAULT_EVENTS_SECTIONS }
+  return raw
+    ? { updatesHeading: raw.updates_heading.trim(), updatesMax: raw.updates_max, titleMax: raw.title_max, eventsSections: raw.events_sections ?? DEFAULT_EVENTS_SECTIONS }
     : undefined;
 }
 

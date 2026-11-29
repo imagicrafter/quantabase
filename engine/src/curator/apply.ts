@@ -76,7 +76,7 @@ const DATED = /^\d{4}-\d{2}-\d{2}\b/;
  */
 export function withUpdateLine(body: string, u: UpdateLine): string {
   const text = u.text.replace(/\s+/g, " ").trim().replace(/^[-*]\s*/, "");
-  if (!text) return body;
+  if (!text || !u.heading.trim()) return body;
   const line = `- ${DATED.test(text) ? text : `${u.date}: ${text}`}`;
   const lines = body.split("\n");
   const heading = `## ${u.heading}`;

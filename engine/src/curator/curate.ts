@@ -87,6 +87,8 @@ export type ItemResult = {
   readonly usd?: number;
   /** Triage stopped the item: nothing durable. */
   readonly triaged?: boolean;
+  /** The narrative check left out everything as content judgements (narrative.ts): no change. */
+  readonly narrative?: boolean;
 };
 
 const SHORTLIST_SIZE = 8;
@@ -140,10 +142,10 @@ function identityFor(item: ClaimedItem, u: PlannedUpdate, page: PageRow, deps: C
   return field && got.add.length > 0 ? { field, add: got.add } : undefined;
 }
 
-/** The page with its dated updates line (rules.page_shape), when the reply gave one. */
+/** The page with its dated updates line (rules.page_shape), when the list is on and the reply gave one. */
 function shaped(page: Record<string, unknown>, line: string | undefined, item: ClaimedItem, deps: CurateDeps): Record<string, unknown> {
   const shape = rulesOf(deps.schema).pageShape;
-  if (!shape || !line || typeof page["body"] !== "string") return page;
+  if (!shape?.updatesHeading || !line || typeof page["body"] !== "string") return page;
   return { ...page, body: withUpdateLine(page["body"], { heading: shape.updatesHeading, max: shape.updatesMax, date: itemDate(item), text: line }) };
 }
 
@@ -344,11 +346,16 @@ async function applyPlan(
     logger.info({ item: item.id, dropped: how.dropped?.length ?? 0, repaired: how.repaired?.length ?? 0 }, "curator: parts of the reply left out or repaired");
   }
   const outcome = outcomeOf(pages.length, queued);
-  await deps.store.done(item.id, outcome, pages);
   // Nothing durable in the item: the model's reason is kept on the result.
+  // A no change the narrative check decided also keeps its reason on the
+  // item (source_items.curator_error; migration 0085 stores it for
+  // no_change; readers that list failures filter on curator_outcome).
   const notes = d.checked.plan.notes;
+  const narrative = outcome === "no_change" && d.checked.plan.judged === true;
+  await (narrative ? deps.store.done(item.id, outcome, pages, notes.slice(0, 500)) : deps.store.done(item.id, outcome, pages));
+  if (narrative) logger.info({ item: item.id }, "curator: narrative check left nothing to write; no change");
   const reason = outcome === "no_change" && notes ? { reason: notes.slice(0, 300) } : {};
-  return { outcome, pages, queued, ...how, ...reason };
+  return { outcome, pages, queued, ...how, ...reason, ...(narrative ? { narrative: true } : {}) };
 }
 
 export async function curateItem(item: ClaimedItem, deps: CurateDeps): Promise<ItemResult> {
