@@ -47,6 +47,71 @@ drawers:
       - { name: pipeline, filter: stage, sort: value, desc: true }
 ```
 
+## List views
+
+`list_views` name ready-made lists of a drawer. Each has a `name`, an
+optional `sort` field (with `desc`) and an optional `filter` field. They run
+in two places:
+
+- **The app.** A drawer screen shows them as tabs after "All pages" (the
+  name in plain words: `follow_up` is "Follow up"). They list the person's
+  own pages, like the drawer list, up to 500. The database returns at most
+  2000 pages per list; a due list (Follow up) and the To do card ask only
+  for pages that hold the date, oldest first, so the most overdue are never
+  the ones cut. When the cap is hit the list says so.
+- **Claude.** `list_entities` takes `view: "<name>"`.
+
+The rules, the same in both:
+
+- Sorting by a field puts pages without a value last, in either direction.
+  Date and number fields are parsed first: a date counts only as
+  `YYYY-MM-DD` (or a timestamp starting with one, with a real time after the `T`), and a number written as
+  text (`"12000"`, `"$12,000"`) sorts as a number. A value that does not
+  parse (`12/05/2026`, `Dec 5`) is shown as it is, sorts last and is never
+  due or overdue.
+- "Today" is the Engine owner's time zone, `ENGINE_TIME_ZONE` (UTC when
+  unset or not a real zone; see [configuration.md](configuration.md)). The
+  Health screen shows it, and flags a value that is not a real zone.
+- A view with a `filter` field groups by it: an enum in its value order,
+  other values next, pages with no value after them, and the values that
+  close a page (`key_rule.anchor.single_open.closed`, such as `won` and
+  `lost` on deals) at the end, collapsed in the app.
+- A view with no `filter` that sorts a date field oldest first (base
+  `people.follow_up`) is a due list: only pages with that date are listed,
+  and a date before today is flagged overdue.
+- A view sorting a date oldest first also flags overdue dates inside its
+  groups (deals `pipeline`), except in closed groups.
+
+The app's **To do** page also has a **Follow up** card: the person's pages
+in drawers with a `next_date` date field whose `next_date` is within the
+next 7 days or has passed (closed deals left out), soonest first, top 10.
+
+`list_entities` also takes range filters on date and number fields:
+`{"next_date": {"lte": "today+7"}}`, `{"value": {"gte": 10000}}`. A range has
+`lt`, `lte`, `gt`, `gte` and `exists` (true or false); dates are
+`YYYY-MM-DD`, or `today`, `today+N`, `today-N`. A date range compares
+dates, never text, so a value that is not a real date never matches. Exact
+filters (`{"stage": "proposal"}`) work as before.
+
+`save_page` and `update_page` refuse a declared header field that does not
+fit its kind (a date not `YYYY-MM-DD`, a number that is not a number, an
+enum value not in its list), with the same check as the app's properties
+form, except that a date may also be a timestamp starting with
+`YYYY-MM-DD` (a meeting's date). Only values that differ from what the page
+already stores are checked, so re-sending a page with an odd stored value
+(an imported timestamp, an empty value, two lines) is not refused. Fields a
+drawer does not declare are kept as they are.
+
+`list_entities` reads at most 2000 pages (the pages you may see, as before)
+and says `rows_truncated: true` when more matched. A due view, or a range
+filter on a date field, asks only for pages holding that date, and the cap
+keeps the end the query wants: oldest first for a due view or a range with
+an upper bound (`lt`, `lte`), newest first for a range with only a lower
+bound (`gt`, `gte`). Known edge: when two people hold pages on one key and
+only one page has that date, the entity's fields come from that page alone. A number range reads
+numbers written as text (`"$12,000"` is at least 10000); hex such as
+`0x10` and exponents are not numbers.
+
 ## Keys
 
 | `key_rule.kind` | Key |
@@ -184,7 +249,79 @@ drawers:
   The same `durability` and `skip` lists go to the triage model and the
   writer (`durabilityBlock`), so most junk stops at triage. An item with
   nothing that passes is answered with no changes and recorded as
-  `no_change` (counted, never failed), with the model's reason.
+  `no_change` (counted, never failed), with the model's reason. Who is
+  away, on holiday or out of office, and when, is skipped even when it is
+  said in a meeting; only a lasting decision it led to is kept.
+- **CRM fields.** The durability rules are for the page text (patches and
+  new page sections). Fields follow `update_rules`: an update with only
+  `fields` is a valid answer. Triage also answers `crm` (with
+  `crm_reason`): true when the item states a CRM change (a deal stage or
+  value, a next step or date, a role or organisation, a new client or
+  prospect). With `durable: false` and `crm: true` the writer runs in a
+  fields-only mode (`engine/src/curator/crm.ts`): it may set fields on
+  pages in the drawers with a `last_contact` field, and propose a page only
+  in a drawer with both `stage` and `value` (a pipeline such as `deals`).
+  Such a page is never made on its own: it waits in the review queue for
+  the owner's yes, and only when its `organisation` already has a page (a
+  price in a promotion is not a deal). The `required_when` hint is not
+  shown in this mode. Every patch, link, `update_line` and other new page is
+  left out, whatever the model answered, also after a create became an
+  update of an existing page. `update_rules.needs_yes` still holds. The
+  normal durable path is unchanged: a meeting that agrees a new retainer
+  still makes its deal page as before. Runs count these as
+  `crm_fields_only`.
+- **Last contact** (migration 0086, `engine/src/curator/contacts.ts`). After
+  every item that ends applied, queued, mixed or `no_change`, the curator
+  calls `curator_contact_touch` with the drawers that have a `last_contact`
+  date field and an identities list (`people`, `organisations`). The
+  database reads the item's addresses (Gmail `from`/`to`/`cc`, Fireflies
+  `participants`, as stored by the source rules) and their domains. It
+  leaves out the item owner's and the Engine owner's address, the mailbox
+  the item came from (`metadata.account`), and the domains of those
+  addresses (your own organisation is never your contact). Free-mail
+  domains (`_src_free_mail`, migration 0080; the same list as
+  `FREE_MAIL_DOMAINS` in `engine/src/sources/mail-contacts.ts`, kept equal
+  by a test) are never an organisation, and the curator never adds one as
+  an organisation's identity. Anyone else counts, a partner with a reader
+  account included. It sets `fields.last_contact` to the item's date on the
+  owner's pages in exactly the item's topics whose key or identities match,
+  only when that is later than the date already there (a date more than a
+  day ahead is ignored). A private item therefore only reaches private
+  pages, like any curator write. Exact topic equality means a contact is
+  sometimes missed (the person's page is filed under other topics than the
+  item), never written where it should not be. Only the field changes: no
+  body change, no `updated_at`, no summary queued and no page history row
+  (a snapshot per mail would bury real edits; the next save snapshots the
+  date). Runs count pages touched as `contacts_touched`.
+- **Content hash and last contact.** The page content hash leaves
+  `last_contact` out (`_page_hash`, 0086), so a touch never makes a page
+  "changed since it was read": the app editor, a history restore, a
+  duplicates merge, an MCP save with `expected_hash` and a queued review
+  all still go through. A curator save keeps the later of the stored and
+  the incoming `last_contact` (a model never moves it back), and so does a
+  history restore; a merge reads both pages as they are when it merges. A
+  person's own edit in the app or over MCP wins: an earlier date, or
+  clearing the field, sticks. A stored date more than a day ahead is never
+  kept, and the curator leaves out a model's `last_contact` more than a day
+  ahead, so a typo can always be fixed. 0086 gives pages saved before it
+  the new hash once (no history row, `updated_at` and the summary
+  untouched), so their next save is not an extra version.
+- **New pages and lists.** A new page never gets an empty section (blank,
+  a dash or a placeholder such as "TBD"): the check and the save both
+  leave it out, and the writer is told to write each section as
+  self-contained prose ("None." and "Unknown" are kept as written; only a
+  blank, dashes or a TBD/TBC/TODO placeholder is empty). A link written in
+  text as a key (`[[meeting:...]]`, `[[ann@example.com]]`) is rewritten to
+  the page's title (`[[Weekly sync]]`, an anchor kept: `[[Acme#Notes]]`) when the key is a page the owner has
+  in the item's topics (the shortlist, the index, the reply's new pages, or
+  one lookup of the rest); any other link, and all text around it, is left
+  exactly as written. A new line in a dated list takes the form of the lines
+  already there: when every dated line shares a bold-date form (`-
+  **2026-10-01 (Weekly sync):** ...` or `- **2026-10-01:** ...`), the new
+  line's date is bolded the same way. A "(label)" is added only when the
+  label is exactly a known title (the item's, a page's); a date range is
+  left as written. The writer is shown the list's last two lines as the
+  form to copy.
 - **Page index.** Before deciding, the curator reads one line per page the
   owner has in the item's topic (key, drawer, title, aliases and known
   addresses, description), ranked by key, words and embedding

@@ -179,6 +179,8 @@ async function curateItems(
         add("tokens", result.tokens ?? 0);
         note(result.usage);
         if (result.triaged) add("triage_no_change");
+        if (result.contacts) add("contacts_touched", result.contacts);
+        if (result.crmOnly) add("crm_fields_only");
         if (result.narrative) {
           // Counted for the Pipeline screen, with the latest reason (no page text).
           add("narrative_dropped");

@@ -9,6 +9,32 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## 1.0.0-rc.11 - 2026-11-29
+
+**Updating:** Force Rebuild and Deploy. If automatic database updates are on,
+the two new updates (migrations 0086 and 0087) are applied by the deploy;
+otherwise apply them on the Database screen. Optional: set `ENGINE_TIME_ZONE`
+on the app (for example `America/Chicago`) so follow-up dates use your day.
+
+- **Use the wiki as your CRM.**
+  - **Last contact is kept without a model.** Every curated email or meeting
+    moves "last contact" forward on the people and organisation pages it
+    names, even when nothing is written to the page. It never moves back on
+    its own, never counts your own address or domain, and never treats a
+    free-mail domain as an organisation. Your own edit of the date wins.
+  - **CRM changes get through when the story gets nothing.** A new deal
+    stage or value, next step or date is saved as fields only. A new deal
+    page from such an item waits for your yes.
+  - **List views:** People get "Recent contact" and "Follow up"; Deals get
+    "Pipeline" and "By value"; To do gets a Follow up card. Claude's
+    `list_entities` can run a view by name and filter by date or number
+    ranges ("due this week", "worth at least 10,000").
+- **Cleaner pages:** new pages never get empty sections; links name the page
+  instead of its key; a new line in a dated list copies the list's style;
+  who is away and when is never written.
+- `save_page` and `update_page` refuse field values that do not fit their
+  kind (date, number, enum).
+
 ## 1.0.0-rc.10 - 2026-11-29
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,

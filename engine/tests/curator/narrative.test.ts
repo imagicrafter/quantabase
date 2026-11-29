@@ -109,7 +109,8 @@ describe("durability rules reach triage and the writer", () => {
   const RULE_TEXT = [
     "Not findable: not easily found by searching the one email, meeting or file it came from",
     "Who sent, forwarded, shared or emailed what to whom, and when (an activity log)",
-    "Out-of-office and auto-replies; who is away or available",
+    "Out-of-office and auto-replies",
+    "Who is away, on holiday, out of office or unavailable, and when, even when it is said in a meeting",
     "Announcements of a step done, unless they record a lasting decision or rule",
   ];
 

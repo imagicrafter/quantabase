@@ -243,6 +243,21 @@ export const store = {
     await call("curator_item_done", { p_item_id: itemId, p_outcome: outcome, p_pages: pages, p_error: error ?? null });
   },
 
+  /**
+   * Move last_contact forward on the people and organisation pages the item's
+   * addresses name (0086): no model, no body change, no history row. The
+   * number of pages changed; 0 before 0086 is applied.
+   */
+  async contactTouch(itemId: string, drawers: readonly string[]): Promise<number> {
+    try {
+      const n = await call("curator_contact_touch", { p_item_id: itemId, p_drawers: drawers });
+      return typeof n === "number" ? n : 0;
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return 0;
+      throw err;
+    }
+  },
+
   /** A decision the consensus runs could not settle (0062): shown on Indexing. */
   async uncertain(itemId: string, decision: string, proposals: readonly string[]): Promise<void> {
     await call("curator_uncertain_record", { p_item_id: itemId, p_decision: decision, p_proposals: proposals });

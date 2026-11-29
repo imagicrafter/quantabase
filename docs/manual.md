@@ -265,7 +265,7 @@ For everyone:
 | `report_issue` | `category`, `title`, optional `detail` | Logs a problem in the issue log. 10 reports per person per hour. |
 | `get_entity_schema` | optional `templates` (default `solo`) | The drawers pages are filed in (the eight base drawers plus each named template's), with key rule, fields, sections, signals, update rules and list views |
 | `find_entity` | `query`; optional `drawer`, `limit` | Pages whose key, alias or title is exactly the text. One entry per key, your own page first, with header, body and `content_hash` |
-| `list_entities` | `drawer`; optional `filter`, `sort`, `desc`, `limit` | One entry per key in a drawer. Counts keys, not pages; a field two pages disagree on shows both values and is listed under `conflicts` |
+| `list_entities` | `drawer`; optional `filter` (exact values, or ranges such as `{"next_date": {"lte": "today+7"}}`), `view` (a list view by name, e.g. `follow_up`, `pipeline`), `sort`, `desc`, `limit` | One entry per key in a drawer. Counts keys, not pages; a field two pages disagree on shows both values and is listed under `conflicts`. Empty values sort last. See [List views](templates.md#list-views) |
 | `related` | `key`; optional `limit` (default 10) | Pages one link away (out-links and backlinks) with the reason |
 | `save_page` | `drawer`, `key`, `title`; optional header fields, `body`, `expected_hash` | Creates or replaces one of your own pages. Replacing needs `expected_hash` |
 | `update_page` | `key`, `patches`; optional header changes | Small edits to your own page: `append-bullet`, `append-paragraph`, `replace-line`, `new-section-after` |
@@ -340,6 +340,34 @@ For each item not yet curated, oldest first:
    touched page lists the item in `sources`, so a run cut short and repeated
    never patches a page twice. An older version of an item that has a newer
    one is closed as `superseded`.
+7. **Last contact.** Every closed item (applied, queued or no change, even
+   a thank-you mail with nothing worth writing) moves `last_contact`
+   forward on the people and organisation pages its addresses name (the
+   From, To and Cc of a mail, a meeting's participants), to the item's
+   date. No model is asked. It never moves the date back, never touches a
+   page outside the item's exact topics (so it sometimes misses one, never
+   writes the wrong one), and never counts your own address, your own
+   organisation's domain or the mailbox the item came from. Free-mail
+   domains such as gmail.com are never an organisation. A partner with a
+   reader account is tracked like any contact. Only the field changes: the
+   text, the page's "updated" date and its history are left alone (the next
+   real edit records it), and a page you have open in the editor still
+   saves. The curator and a history restore never move last contact back;
+   your own edit does (set an earlier date or clear it, and it sticks).
+   A failed or flagged item touches nothing.
+
+**CRM fields.** People, organisation and deal pages keep CRM fields (role,
+stage, value, next step, next date, last contact) next to their story. The
+story keeps only durable facts; the fields follow the drawer's update rules.
+When triage finds nothing for the story but the item states a CRM change (a
+deal stage or value, a next step or date, a new role, a new client or
+prospect), the writer still runs, for fields only: it may set fields on
+existing people, organisation and deal pages, and nothing else is applied.
+A new deal page from such an item is never made on its own: it waits in the
+review queue for your yes, and only when its organisation already has a
+page. Who is away or on
+holiday, and when, is never written, even when it is said in a meeting;
+only a lasting decision it led to is.
 
 **Names on pages.** Pages are written from the owner's side and say who did
 what. The curator calls the owner by their **name used on pages** ("Ann

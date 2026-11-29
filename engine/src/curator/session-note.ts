@@ -43,6 +43,8 @@ export function withNoteHints(note: SessionNote, triage: Triage | null, drawers:
     targets,
     newPages,
     ranges: triage?.ranges ?? [],
+    crm: triage?.crm ?? false,
+    crmReason: triage?.crmReason ?? "",
   };
 }
 

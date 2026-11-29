@@ -209,6 +209,7 @@ export function fakeStore(pages: readonly PageRow[] = ALL_PAGES) {
     duplicatesScan: vi.fn().mockResolvedValue(0),
     summaryQueue: vi.fn().mockResolvedValue([]),
     writeSummary: vi.fn().mockResolvedValue(true),
+    contactTouch: vi.fn().mockResolvedValue(0),
   };
   return { store: s as unknown as Store & typeof s, saves, reviews, done, flags, uncertain };
 }

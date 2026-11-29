@@ -247,6 +247,25 @@ describe("health", () => {
     expect(html).toMatch(/Model key<\/td><td>not set/);
   });
 
+  it("shows the time zone used for follow-up dates, UTC unless set", async () => {
+    const w = world();
+    const html = await (await w.http.get("/setup/health", ASSERT.owner)).text();
+    expect(html).toMatch(/Time zone<\/td><td>UTC: today for follow-up and overdue dates\. Set ENGINE_TIME_ZONE/);
+    const s2 = createScreens({ timeZone: "America/Chicago" });
+    const app = new Hono();
+    app.route("/setup", makeSettingsRoutes(() => s2.deps));
+    const set = await (await client(app).get("/setup/health", ASSERT.owner)).text();
+    expect(set).toContain("America/Chicago: today for follow-up");
+  });
+
+  it("a time zone that is not real needs work on Health and says UTC is used", async () => {
+    const s3 = createScreens({ timeZone: "UTC", timeZoneRejected: "Mars/Base" });
+    const app = new Hono();
+    app.route("/setup", makeSettingsRoutes(() => s3.deps));
+    const html = await (await client(app).get("/setup/health", ASSERT.owner)).text();
+    expect(shown(html)).toMatch(/Needs work<\/td><td>Time zone<\/td><td>ENGINE_TIME_ZONE &#39;Mars\/Base&#39; is not a real time zone; using UTC/);
+  });
+
   it("checks that the hostname reaches this app, and says how to add it in DigitalOcean when not", async () => {
     const seen: string[] = [];
     const ok = createScreens({ hostCheck: async (h) => { seen.push(h); return { ok: true, detail: "answers" }; } });

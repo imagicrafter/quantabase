@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_KB_SCHEMA, kbSchemaProblem } from "./kb-schema.js";
 import { appIdOf, DEFAULT_RELEASE_REPO } from "./app/release-check.js";
+import { resolveTimeZone } from "./entities/views.js";
 
 const Env = z.object({
   PORT: z.coerce.number().int().positive().default(8080),
@@ -41,6 +42,16 @@ const Env = z.object({
     .string()
     .optional()
     .transform((v) => v?.trim().toLowerCase() === "on"),
+
+  // The Engine owner's time zone (IANA name, e.g. America/Chicago): "today"
+  // for follow-up and overdue dates in the app and in list_entities
+  // (entities/views.ts). Empty counts as unset (UTC). A name that is not a
+  // real zone never stops the boot: UTC is used, the boot logs a warning and
+  // the Health screen shows it as needing work.
+  ENGINE_TIME_ZONE: z
+    .string()
+    .optional()
+    .transform((v) => resolveTimeZone(v)),
 
   // Supabase. The project is chosen by SUPABASE_URL and the keys below.
   SUPABASE_URL: z.string().url(),

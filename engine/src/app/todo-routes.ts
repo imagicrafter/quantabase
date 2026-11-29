@@ -2,6 +2,8 @@ import type { Context, Hono } from "hono";
 import type { Allowed, ScreenDeps } from "./guard.js";
 import { appLayout, card, esc, sendPage, when } from "./html.js";
 import { icon } from "./icons.js";
+import { chosenDrawers } from "./knowledge.js";
+import { FOLLOW_UP_ROWS, followUpCardHtml, followUpDrawers, followUps } from "./list-views.js";
 import type { Row } from "./store.js";
 import { ticketLine } from "./tickets-routes.js";
 
@@ -13,6 +15,8 @@ import { ticketLine } from "./tickets-routes.js";
  *   changes to approve   /app/reviews     (curator_reviews, pending)
  *   held mail            /app/flagged     (looked like it gave orders)
  *   look-alike pages     /app/duplicates  (the Librarian's nightly check)
+ *   follow up            pages whose next_date is within 7 days or passed
+ *                        (app_entity_rows, 0087; list-views.ts)
  *
  * Read only: each row links to the screen where it is decided. A list that
  * cannot be read is shown as such; it never fails the page.
@@ -40,17 +44,20 @@ function section(k: Kind): string {
     k.rows.length ? `<ul class="todo">${items}</ul>${more}` : "<p>Nothing here.</p>"}`);
 }
 
-const safe = (p: Promise<Row[]>): Promise<Row[] | null> => p.catch(() => null);
+const safe = <T,>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
 
 const todo: Handler = async (c, me, deps) => {
   const admin = me.who?.["role"] === "administrator" && deps.store.tickets !== undefined;
-  const [tickets, reviews, flagged, dups] = await Promise.all([
+  const drawers = followUpDrawers(chosenDrawers(await deps.store.templates().catch(() => [])));
+  const [tickets, reviews, flagged, dups, follow] = await Promise.all([
     admin && deps.store.tickets ? safe(deps.store.tickets(me.email, "open")) : Promise.resolve(null),
     safe(deps.store.reviews(me.email, "pending")),
     safe(deps.store.flagged(me.email)),
     safe(deps.store.duplicates(me.email)),
+    drawers.length ? safe(deps.store.entityRows(me.email, drawers.map((d) => d.id), FOLLOW_UP_ROWS)) : Promise.resolve(null),
   ]);
-  const total = [tickets, reviews, flagged, dups].reduce((n, l) => n + (l?.length ?? 0), 0);
+  const due = follow ? followUps(follow.rows, drawers, deps.now(), deps.timeZone).length : 0;
+  const total = [tickets, reviews, flagged, dups].reduce((n, l) => n + (l?.length ?? 0), due);
   const ticketKind: Kind[] = admin
     ? [{
         title: "Tickets", what: "Problems on the Pipeline, and steps that need a person. Each stays open until someone closes it.",
@@ -73,7 +80,7 @@ const todo: Handler = async (c, me, deps) => {
     },
   ];
   const head = card(`<p><strong>${esc(total)}</strong> ${total === 1 ? "thing is" : "things are"} waiting for you.</p>`);
-  return sendPage(c, 200, appLayout("app", "/app/todo", "To do", head + kinds.map(section).join("")));
+  return sendPage(c, 200, appLayout("app", "/app/todo", "To do", head + kinds.map(section).join("") + (drawers.length ? followUpCardHtml(follow, drawers, deps.now(), deps.timeZone) : "")));
 };
 
 export function addTodoRoutes(app: Hono, h: (handler: Handler) => (c: Context) => Promise<Response>): void {

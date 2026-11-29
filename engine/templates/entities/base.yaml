@@ -21,7 +21,10 @@ curator:
     - Pleasantries, thanks, greetings and sign-offs
     - Routine logistics (scheduling, rescheduling, links, confirmations, read receipts)
     - Who sent, forwarded, shared or emailed what to whom, and when (an activity log)
-    - Out-of-office and auto-replies; who is away or available
+    - Out-of-office and auto-replies
+    # Availability, even when it is said in a meeting: keep only a lasting
+    # decision it led to.
+    - "Who is away, on holiday, out of office or unavailable, and when, even when it is said in a meeting; keep only a lasting decision it led to (e.g. the team decided to train a second dispatcher), never the absence itself"
     - Announcements of a step done, unless they record a lasting decision or rule
     - Anything already on the page, even reworded
   # Name or embedding score at which a new page without a strong key is

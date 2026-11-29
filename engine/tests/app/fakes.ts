@@ -56,6 +56,10 @@ export function createFakeStore() {
     released: new Set<string>(),
     discarded: new Set<string>(),
     templates: [] as string[],
+    /** READER's page headers for the list views (app_entity_rows, 0087). */
+    entityRows: [] as Row[],
+    entityRowsFail: false,
+    entityTruncated: false,
     modelKey: null as string | null,
     curatorHealth: {
       cron_available: true,
@@ -351,6 +355,18 @@ export function createFakeStore() {
         ? [{ id: PAGE_ID, key: "acme.com", title: "Acme <Corp>", status: "current", topics: ["clients"], fields: { role: "client", last_contact: "2026-11-01" }, updated_at: "2026-01-01T00:00:00Z", stale: true, summary_pending: false }]
         : [];
       return { total: email === READER && q.drawer === "organisations" ? 120 : 0, rows, topics: rows.length ? ["clients"] : [], offset: q.offset, limit: q.limit };
+    },
+    entityRows: async (email, drawers, opts) => {
+      rec("entityRows", email, drawers, opts);
+      if (!own(email)) throw new McpAppError("forbidden", "not active");
+      if (state.entityRowsFail) throw new AppMissingFunctionError("app_entity_rows");
+      const field = opts?.hasField;
+      const rows = email === READER
+        ? state.entityRows
+            .filter((r) => drawers.includes(String(r["drawer"])))
+            .filter((r) => !field || (r["fields"] as Row | undefined)?.[field] !== undefined)
+        : [];
+      return { rows, truncated: state.entityTruncated };
     },
     pageView: async (email, id) => {
       rec("pageView", email, id);

@@ -55,10 +55,26 @@ export const findEntitySchema = z
   })
   .strict();
 
+// A range on a date or number field. Dates compare as YYYY-MM-DD text;
+// "today", "today+7" and "today-30" are dates relative to today.
+const RangeBound = z.union([z.string().max(40), z.number()]);
+const FilterRange = z
+  .object({
+    lt: RangeBound.optional(),
+    lte: RangeBound.optional(),
+    gt: RangeBound.optional(),
+    gte: RangeBound.optional(),
+    exists: z.boolean().optional(),
+  })
+  .strict()
+  .refine((r) => Object.keys(r).length > 0, { message: "a range needs lt, lte, gt, gte or exists" });
+
 export const listEntitiesSchema = z
   .object({
     drawer: Drawer,
-    filter: z.record(z.union([z.string().max(200), z.number(), z.boolean()])).optional(),
+    filter: z.record(z.union([z.string().max(200), z.number(), z.boolean(), FilterRange])).optional(),
+    // A list view from the drawer's template, by name (get_entity_schema lists them).
+    view: z.string().regex(/^[a-z][a-z0-9_-]*$/).max(64).optional(),
     sort: z.string().regex(/^[a-z][a-z0-9_-]*$/).optional(),
     desc: z.boolean().default(false),
     limit: z.number().int().min(1).max(500).default(100),

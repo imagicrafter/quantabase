@@ -1,4 +1,5 @@
 import { entitySchema, keyPrefix, type DrawerDef } from "../entities/templates.js";
+import { FREE_MAIL_DOMAINS } from "../sources/mail-contacts.js";
 
 /**
  * Entity keys an item names, for matching by key before any search:
@@ -15,11 +16,9 @@ const HEADER_LINE = /^(?:from|to|cc|reply-to|attendees?|participants?|organi[sz]
 const HEADER_SCAN_CHARS = 4000;
 const MAX_KEYS = 20;
 
-export const FREE_MAIL_DOMAINS: ReadonlySet<string> = new Set([
-  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
-  "yahoo.com", "icloud.com", "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com",
-  "gmx.com", "zoho.com", "fastmail.com",
-]);
+// One list of free-mail domains for the whole Engine: sources/mail-contacts.ts,
+// kept equal to the database's _src_free_mail (0080) by a test.
+export { FREE_MAIL_DOMAINS };
 
 
 export type KeyItem = {

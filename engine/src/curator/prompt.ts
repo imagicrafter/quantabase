@@ -6,6 +6,7 @@ import { DATA_NOTICE, inline, newBlockId, wrap } from "./guard.js";
 import { MAX_NEW_PAGES, MAX_UPDATES } from "./output.js";
 import { ownerPerson, type AccountPerson } from "./accounts.js";
 import { sectionNames } from "./repair.js";
+import { listExamples } from "./liststyle.js";
 import { sourceNote } from "./source-notes.js";
 import type { ClaimedItem, PageRow } from "./store.js";
 import type { SummaryLength } from "./tuning.js";
@@ -56,8 +57,9 @@ as its "Sections:" line lists it (pages use their own headings, not the drawer's
 assume a "Timeline" or "Notes" section). A dated event worth keeping (a decision, an \
 agreement, a result) may go as one line in the page's own dated list: "Key Interactions" \
 when the page has it, else "Timeline"; never add a new "Timeline", "History" or similar \
-section, and never add to a "Major updates" list. For a lasting topic no listed section \
-fits, use new-section-after a listed section:
+section, and never add to a "Major updates" list. A new line in a list copies the form of \
+the lines already there exactly (bold, date, brackets, separator; the page's "List format" line \
+shows them). For a lasting topic no listed section fits, use new-section-after a listed section:
    {"op":"append-bullet","section":"<heading>","text":"<one line>"}
    {"op":"append-paragraph","section":"<heading>","text":"<paragraph>"}
    {"op":"replace-line","section":"<heading>","old":"<one whole existing line, copied exactly>","new":"<one line>"}
@@ -74,6 +76,11 @@ sentence with "YYYY-MM-DD:". Make a new section only when the topic truly has no
 written as prose under a plain heading with no date in it. Never rewrite, shorten or \
 reorder text you are not changing: a replace-line keeps every other word of the old line. \
 Edits that rewrite existing text or add dated sections are left out.
+2c. New pages read as articles. Write each section of a new page as self-contained prose: \
+its first sentence names who and what, and never leans on text that is not there ("They also \
+agreed ..."). Leave out a section you have nothing for; never send a section with empty text.
+2d. Links in text. To link a page inside text, write [[Its Title]], the title the SHORTLIST or \
+PAGE INDEX shows, never [[key]]. Keys go only in "related".
 2b. Point of view. Write from the owner's side, and say who did what. The owner is the \
 person this wiki belongs to (named under ITEM); everyone else is named. When ITEM gives \
 the owner's name, call the owner by that name like anyone else ("Ann decided to ...", \
@@ -123,7 +130,10 @@ export function durabilityBlock(schema: EntitySchema): string {
     "Write a fact only when it is all of these (a drawer's own rule, \"durable here\", replaces them for that drawer):",
     ...rules.durability.map((r) => `- ${r}`),
     ...(rules.skip.length > 0 ? ["Skip:", ...rules.skip.map((r) => `- ${r}`)] : []),
-    'When nothing in the item passes, answer with no updates and no new pages and say why in "notes" ' +
+    "These rules are for the page text (patches and new page sections). CRM fields (role, stage, value, next_step, " +
+      'next_date and the like) follow each drawer\'s update rules instead: when the item states a new value for one, ' +
+      'set it in "fields" even when nothing else passes; an update with only "fields" is a valid answer.',
+    'When nothing in the item passes and no field changes, answer with no updates and no new pages and say why in "notes" ' +
       '(e.g. "nothing durable: a scheduling reply"). That is a valid answer, not a failure.',
   ].join("\n");
 }
@@ -149,6 +159,14 @@ function describeDrawer(d: DrawerDef, present: ReadonlySet<string>, schema?: Ent
   return `- ${d.id}: key ${key}; sections ${d.sections.join(", ")}; fields ${fields || "none"}${link}${when}${also}${one}${own}`;
 }
 
+/** "List format" lines: a dated list's last entries, the form a new line copies (liststyle.ts). */
+function listFormatLines(body: string): string[] {
+  return sectionNames(body).flatMap((section) => {
+    const ex = listExamples(body, section);
+    return ex.length > 0 ? [`List format (${inline(section, 60)}; copy it): ${ex.map((e) => `"- ${inline(e, 140)}"`).join(" ")}`] : [];
+  });
+}
+
 function renderPage(p: PageRow): string {
   const body = p.body.length > PAGE_MAX_CHARS ? `${p.body.slice(0, PAGE_MAX_CHARS)}\n[page continues]` : p.body;
   return [
@@ -157,6 +175,7 @@ function renderPage(p: PageRow): string {
     `Description: ${inline(p.description ?? "(none)", 300)}`,
     `Fields: ${JSON.stringify(p.fields)}`,
     `Sections: ${sectionNames(p.body).join(" | ") || "(none)"}`,
+    ...listFormatLines(p.body),
     "--- current text ---",
     body,
     `=== END PAGE key=${p.key} ===`,
@@ -294,6 +313,8 @@ export type WriterInput = {
   readonly expected?: readonly { readonly drawer: string; readonly title: string }[];
   /** The owner and account users: never a person page (accounts.ts). */
   readonly people?: readonly AccountPerson[];
+  /** Fields-only mode (crm.ts): the block that says so. */
+  readonly crmOnly?: string;
   readonly blockId?: string;
 };
 
@@ -350,7 +371,9 @@ export function buildWriterPrompt(w: WriterInput): string {
     titles || "(none)",
     "",
     ...(expected.length > 0 ? ["A first reader thinks these may need new pages; use an existing page above instead whenever one covers it:", ...expected, ""] : []),
-    ...(hint ? [hint, ""] : []),
+    // A price or a "proposal" in the text is no reason to open a deal in fields-only mode.
+    ...(hint && !w.crmOnly ? [hint, ""] : []),
+    ...(w.crmOnly ? [w.crmOnly, ""] : []),
     ...noteLines(w.item.source),
     "ITEM",
     `Title: ${inline(w.item.title ?? "(none)", 300)}`,

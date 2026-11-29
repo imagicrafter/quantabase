@@ -1,11 +1,13 @@
 import type { Context } from "hono";
 import type { DrawerDef } from "../entities/templates.js";
+import { viewPlan, type ViewPlan } from "../entities/views.js";
 import { logger } from "../log/logger.js";
 import { markHere } from "./chrome.js";
 import { UUID, readForm, type Allowed, type ScreenDeps } from "./guard.js";
 import { appLayout, esc, hidden, sendMessage, sendPage, when } from "./html.js";
 import { drawerIcon, icon } from "./icons.js";
 import { chosenDrawers, DRAWER_ID } from "./knowledge.js";
+import { rowsOptionsFor, viewPaneHtml, viewTabsHtml } from "./list-views.js";
 import { renderMarkdown } from "./markdown.js";
 import { editFormHtml, lastChangeHtml, linksPanelHtml, pageViewHtml, propertiesHtml } from "./page-view.js";
 import type { DrawerQuery, Row } from "./store.js";
@@ -20,6 +22,8 @@ import type { DrawerQuery, Row } from "./store.js";
  *       ?page=<id>                     open a page in the right pane
  *       &mode=edit                     edit it (properties form + Markdown)
  *       &list=closed / &view=closed    collapse a pane (no script)
+ *       ?lv=<name>                     run one of the drawer's list views
+ *                                      (Follow up, Pipeline...; list-views.ts)
  *   /app/open?key=...                  follow a [[link]] to your page on that key
  *   POST /app/pages/:id/pin            pin or unpin
  *   POST /app/pages/:id/reviewed       mark reviewed
@@ -84,12 +88,12 @@ export function parseQuery(c: Context, drawer: string): DrawerQuery & { pageNo: 
   };
 }
 
-type View = DrawerQuery & { pageNo: number; open: string | null; edit: boolean; listOpen: boolean; viewOpen: boolean };
+type View = DrawerQuery & { pageNo: number; lv: string | null; open: string | null; edit: boolean; listOpen: boolean; viewOpen: boolean };
 
 /** The drawer address with some parameters changed (null removes one). */
 export function drawerHref(v: View, change: Readonly<Record<string, string | number | null>> = {}): string {
   const base: Record<string, string | number | null> = {
-    q: v.query, topic: v.topic, sort: v.sort === "updated" ? null : v.sort,
+    lv: v.lv, q: v.query, topic: v.topic, sort: v.sort === "updated" ? null : v.sort,
     dir: v.desc === (v.sort === "updated") ? null : v.desc ? "desc" : "asc",
     size: v.limit === 50 ? null : v.limit, p: v.pageNo === 1 ? null : v.pageNo,
     page: v.open, mode: v.edit ? "edit" : null,
@@ -134,6 +138,10 @@ function sortLink(v: View, col: DrawerQuery["sort"], label: string): string {
   return `<a href="${esc(drawerHref(v, { sort: col === "updated" ? null : col, dir: nextDesc === (col === "updated") ? null : nextDesc ? "desc" : "asc", p: null }))}">${esc(label)}${arrow}</a>`;
 }
 
+function tabs(v: View, def: DrawerDef | undefined): string {
+  return viewTabsHtml(def, v.lv, (lv) => drawerHref({ ...v, lv, query: null, sort: "updated", desc: true, pageNo: 1 }, { mode: null }));
+}
+
 function listPane(v: View, def: DrawerDef | undefined, result: Row): string {
   const rows = Array.isArray(result["rows"]) ? (result["rows"] as Row[]) : [];
   const total = Number(result["total"] ?? 0);
@@ -160,7 +168,7 @@ function listPane(v: View, def: DrawerDef | undefined, result: Row): string {
   const table = rows.length === 0
     ? `<p class="empty">${v.query || v.topic ? "Nothing matches." : `No pages in ${esc(def?.label ?? v.drawer)} yet.`}</p>`
     : `<div class="table-wrap"><table class="page-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
-  return `${search}${chipsHtml}<p class="hint">${esc(total)} ${total === 1 ? "page" : "pages"}</p>${table}${pager(v, total)}`;
+  return `${tabs(v, def)}${search}${chipsHtml}<p class="hint">${esc(total)} ${total === 1 ? "page" : "pages"}</p>${table}${pager(v, total)}`;
 }
 
 function pane(cls: string, title: string, open: boolean, toggleHref: string, inner: string): string {
@@ -190,15 +198,24 @@ export const knowledgeDrawer: Handler = async (c, me, deps) => {
   const { def } = await drawerFor(deps, id);
   const parsed = parseQuery(c, id);
   const openRaw = c.req.query("page") ?? "";
+  const lvRaw = c.req.query("lv") ?? "";
+  const plan: ViewPlan | undefined = def && /^[a-z][a-z0-9_-]{0,63}$/.test(lvRaw) ? viewPlan(def, lvRaw) : undefined;
   const v: View = {
     ...parsed,
+    lv: plan ? plan.name : null,
     open: UUID.test(openRaw) ? openRaw : null,
     edit: c.req.query("mode") === "edit",
     listOpen: c.req.query("list") !== "closed",
     viewOpen: c.req.query("view") !== "closed",
   };
-  const [result, page, links, history] = await Promise.all([
-    deps.store.drawerPages(me.email, parsed),
+  const [result, viewRows, page, links, history] = await Promise.all([
+    plan ? Promise.resolve<Row>({ total: 1 }) : deps.store.drawerPages(me.email, parsed),
+    plan
+      ? deps.store.entityRows(me.email, [id], rowsOptionsFor(plan)).then(
+          (got) => (v.topic ? { ...got, rows: got.rows.filter((r) => strs(r["topics"]).includes(v.topic ?? "")) } : got),
+          () => null,
+        )
+      : Promise.resolve(null),
     v.open ? deps.store.pageView(me.email, v.open) : Promise.resolve(null),
     v.open ? deps.store.pageLinks(me.email, v.open) : Promise.resolve(null),
     v.open ? deps.store.history(me.email, v.open).catch(() => []) : Promise.resolve([]),
@@ -221,7 +238,9 @@ export const knowledgeDrawer: Handler = async (c, me, deps) => {
   const actionBar = actions ? `<div class="page-actions">${actions.pinForm}${actions.reviewForm}${actions.reindexForm}</div>` : "";
   const body = `<p class="hint crumbs"><a href="/app/knowledge">Knowledge</a> / ${esc(label)} · ${esc(ASK_CLAUDE)}</p>
 <div class="panes${v.listOpen ? "" : " list-closed"}${v.viewOpen ? "" : " view-closed"}">
-${pane("list-pane", label, v.listOpen, drawerHref(v, { list: v.listOpen ? "closed" : null }), listPane(v, def, result))}
+${pane("list-pane", plan ? `${label}: ${plan.label}` : label, v.listOpen, drawerHref(v, { list: v.listOpen ? "closed" : null }), plan && def
+    ? tabs(v, def) + viewPaneHtml({ plan, def, rows: viewRows, listColumns: listColumns(def), nowMs: deps.now(), ...(deps.timeZone ? { timeZone: deps.timeZone } : {}), open: v.open, pageHref: (pid) => drawerHref(v, { page: pid, mode: null }) })
+    : listPane(v, def, result))}
 ${pane("view-pane", viewTitle, v.viewOpen, drawerHref(v, { view: v.viewOpen ? "closed" : null }), actionBar + viewer)}
 </div>`;
   return show(c, `/app/knowledge/${id}`, label, body);
