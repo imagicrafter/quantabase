@@ -166,3 +166,14 @@ def test_apply_stops_when_the_database_is_too_old_to_restore(tmp_path):
     with pytest.raises(KbeError, match="0078"):
         pages.apply(store, plan_backup(VAULT, owner=OWNER), OWNER, ctx, restore=True)
     assert len(store.calls) == 1
+
+
+def test_a_private_page_stays_private_after_a_restore(tmp_path):
+    vault = tmp_path / "v"
+    shutil.copytree(VAULT, vault)
+    (vault / "concepts" / "Hidden.md").write_text(
+        f"---\ntitle: Hidden\ntype: concepts\nkey: concept:hidden\nowner: {OWNER}\nprivate: true\n---\nx\n", encoding="utf-8")
+    got = {p.page["key"]: p.page for p in plan_backup(vault, owner=OWNER).pages}
+    assert got["concept:hidden"]["private"] is True
+    assert "private" not in got["concept:hidden"]["fields"]
+    assert all("private" not in p for k, p in got.items() if k != "concept:hidden")

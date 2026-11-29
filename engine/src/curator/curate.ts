@@ -24,6 +24,10 @@ import { fieldsOnlyPlan } from "./crm.js";
 import { accountPeople, dropAccountPages, ownerPerson, type AccountPerson } from "./accounts.js";
 import { factCheck } from "./factcheck.js";
 import { factSource } from "./session-note.js";
+import { fileOnSameMeeting } from "./meetings.js";
+import { seenPages } from "./deals.js";
+import { linkNewDeals } from "./deal-links.js";
+import { bulkKind, bulkNewPages } from "./bulk.js";
 import { addUsage, emptyUsage, mergeUsage, totalTokens, totalUsd, type Usage } from "./usage.js";
 
 /**
@@ -328,6 +332,21 @@ async function linkedByTitle(item: ClaimedItem, deps: CurateDeps, plan: Plan, sh
   return planTitleLinks(plan, titles);
 }
 
+/** New pages that repeat a meeting the owner has, re-keyed onto that page (a near decision is the writer's call: retry.ts). */
+async function refile(plan: Plan, item: ClaimedItem, deps: CurateDeps, shown: readonly PageRow[], index: readonly IndexRow[]): Promise<Plan> {
+  if (plan.newPages.length === 0) return plan;
+  const rows = [...shown, ...index];
+  const lookup = lookupFor(item, deps);
+  const read = async (key: string) => shown.find((p) => p.key === key) ?? (await lookup(normKey(key)));
+  return fileOnSameMeeting(plan, item, deps.schema, rows, read);
+}
+
+/** Bulk mail's new pages left out (a Promotions mail from a known organisation may still open a deal). */
+function withoutBulkPages(plan: Plan, item: ClaimedItem, deps: CurateDeps, shown: readonly PageRow[], index: readonly IndexRow[]): Plan {
+  const kind = plan.newPages.length > 0 ? bulkKind(item) : null;
+  return kind ? bulkNewPages(plan, kind, item, seenPages(shown, index, deps.schema), deps.schema) : plan;
+}
+
 /** Apply a checked plan: creates on known keys become updates, names are matched, then each change is saved or queued. */
 async function applyPlan(
   item: ClaimedItem, deps: CurateDeps, d: Decided & { readonly checked: { ok: true } & CheckResult }, done: readonly string[], index: readonly IndexRow[] = [],
@@ -347,8 +366,13 @@ async function applyPlan(
     ...((d.checked.plan.repaired ?? []).length > 0 ? { repaired: d.checked.plan.repaired } : {}),
   };
   try {
+    // A second page for one meeting is filed on the first (meetings.ts).
+    const refiled = await refile(start, item, deps, d.shortlist, index);
+    // A new deal names its organisation (deal-links.ts) BEFORE the open-deal
+    // check, so a new deal for an organisation with an open deal updates it.
+    const linked = linkNewDeals(refiled, { schema: deps.schema, pages: seenPages(d.shortlist, index, deps.schema), itemKeys: itemKeys(item) });
     // Every create on a key the owner already has here becomes a patch.
-    const resolved = await resolveCreates(preferOpen(start, { schema: deps.schema, shortlist: d.shortlist }), d.shortlist, item.id, lookupFor(item, deps), eventsRule(deps.schema));
+    const resolved = await resolveCreates(preferOpen(linked, { schema: deps.schema, shortlist: d.shortlist }), d.shortlist, item.id, lookupFor(item, deps), eventsRule(deps.schema));
     if (resolved.converted.length > 0) {
       logger.info({ item: item.id, converted: resolved.converted.length }, "curator: new pages on existing keys became updates");
     }
@@ -358,8 +382,10 @@ async function applyPlan(
     const named = await fileByName(resolved.plan, resolved.shortlist, item, deps, lookupFor(item, deps), index);
     touched.push(...named.done.filter((id) => !touched.includes(id)));
     const pagesShown = named.shortlist;
+    // Bulk mail makes no new page (bulk.ts).
+    const sorted = withoutBulkPages(named.plan, item, deps, pagesShown, index);
     // Fields-only (CRM): a create that became an update of an existing page is cut to fields again.
-    const cut = d.crmOnly ? fieldsOnlyPlan(named.plan, deps.schema, (key) => pagesShown.find((p) => p.key === key)?.drawer) : named.plan;
+    const cut = d.crmOnly ? fieldsOnlyPlan(sorted, deps.schema, (key) => pagesShown.find((p) => p.key === key)?.drawer) : sorted;
     const plan = await linkedByTitle(item, deps, dropRepeats(cut, pagesShown), pagesShown, index);
     // The only labels a new dated list line may carry: exact titles the item knows.
     const labels = [item.title ?? "", ...pagesShown.map((p) => p.title), ...index.map((r) => r.title)].filter((t) => t.trim() !== "");

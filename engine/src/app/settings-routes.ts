@@ -17,12 +17,14 @@ import type { UpdatesDeps } from "./updates-routes.js";
 import { sessionSentence } from "../setup/inputs.js";
 import { curatorHealthCard, timerBrokenBanner } from "./curator-health.js";
 import { lastRunText, runStop, runStopBanner, shortReason } from "./run-error-view.js";
+import { addTopicRoutes } from "./topics-routes.js";
 import { cleanDisplayName, cleanPageName, defaultPageName, DISPLAY_NAME_MAX, PAGE_NAME_MAX } from "./page-name.js";
 
 /**
  * The setup screens that come after sign-in, for administrators only (the
  * admin application with its second factor guards /setup/*):
  *
+ *   /setup/topics    the topics the curator files pages under (topics-routes.ts)
  *   /setup/people    topics and people (adds, grants and removals go through
  *                    the admin functions' preview-then-confirm, 0033; topics
  *                    are made here by administrators only, 0063). Each
@@ -448,5 +450,6 @@ export function makeSettingsRoutes(use: () => SettingsDeps): Hono {
   app.post("/timer", admin(use, saveTimer));
   app.post("/timer/test", admin(use, testTimer));
   app.get("/health", admin(use, health));
+  addTopicRoutes(app, (h) => admin(use, h));
   return app;
 }

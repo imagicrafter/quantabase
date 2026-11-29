@@ -11,6 +11,7 @@ import type { ApprovedReview, Store } from "./store.js";
 import type { Patch } from "../entities/sections.js";
 import { duplicateThresholds } from "./quality.js";
 import { DeadlineError, HARD_CAP_MS, HEARTBEAT_MS, HOLDER, LEASE_SECONDS, withDeadline } from "./lease.js";
+import { fileBacklog, makeFiler, type Filer } from "./topic-filing.js";
 
 /**
  * One curator tick. In order:
@@ -158,7 +159,7 @@ function summaryStats(u: Usage, modelName: string): Record<string, number | stri
 
 async function curateItems(
   deps: CurateDeps, mode: TickMode, batchSize: number, clock: Clock, add: (k: string, n?: number) => void, note: (u: Usage | undefined) => void,
-  set: (k: string, v: string) => void = () => undefined,
+  set: (k: string, v: string) => void = () => undefined, filer?: Filer,
 ) {
   // The budget is checked before each claim; a claimed batch is finished,
   // unless the run lost its lease (another run may now hold the curator).
@@ -171,7 +172,15 @@ async function curateItems(
         continue;
       }
       try {
-        const result = await curateItem(item, deps);
+        // Automatic topics (0089): filed first, so every page lookup and
+        // write below already uses the item's topics.
+        const filed = filer ? await filer(item) : null;
+        if (filed) {
+          note(filed.usage);
+          if (filed.filed) add("topics_filed");
+          if (filed.keptOffShared) add("private_kept_off_shared");
+        }
+        const result = await curateItem(filed?.item ?? item, deps);
         add("items");
         add(result.outcome);
         add("queued_changes", result.queued);
@@ -237,7 +246,9 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
     return [];
   });
   const curate = { ...curateDeps(deps, settings.model, model, schema, consensus, make, stats), people, tuning };
-  await curateItems(curate, mode, settings.batchSize, clock, add, note, (k, v) => void (stats[k] = v));
+  const topics = topicFiling(deps.store, consensus, make);
+  await curateItems(curate, mode, settings.batchSize, clock, add, note, (k, v) => void (stats[k] = v), topics?.filer);
+  if (topics) await topics.backlog(clock, add, note);
   const summaries = await writeSummaries(deps, model, settings.model, tuning.summaryLength ?? "standard", clock, add);
   note(summaries);
   Object.assign(stats, usageStats(spend.usage), summaryStats(summaries, settings.model));
@@ -245,6 +256,31 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
 }
 
 type ModelSettings = Awaited<ReturnType<Store["consensus"]>>;
+
+/**
+ * Automatic topics (0089) with the cheap triage model: a filer for new
+ * items and the one-time filing of existing pages. Null on a store without
+ * them (a database before 0089 answers with no catalogue, and filing is skipped).
+ */
+function topicFiling(store: Store, s: ModelSettings, make: (name: string) => ModelBackend) {
+  if (typeof store.topicCatalogue !== "function") return null;
+  const name = s.triageModel ?? DEFAULT_TRIAGE;
+  const model = make(name);
+  return {
+    filer: makeFiler(store, model, name),
+    backlog: async (clock: Clock, add: (k: string, n?: number) => void, note: (u: Usage | undefined) => void) => {
+      if (typeof store.backfillNext !== "function") return;
+      const done = await fileBacklog(store, model, name, clock.over).catch((err: unknown) => {
+        logger.warn({ error: err instanceof Error ? err.message : "error" }, "curator: filing existing pages failed");
+        return null;
+      });
+      if (done) {
+        add("pages_filed", done.filed);
+        note(done.usage);
+      }
+    },
+  };
+}
 
 /**
  * How items are decided. Consensus off and 0069 applied (a writer model is

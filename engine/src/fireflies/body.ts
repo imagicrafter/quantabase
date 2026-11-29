@@ -58,11 +58,21 @@ function isoDate(value: unknown): string | undefined {
   return Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : undefined;
 }
 
-/** Participant addresses: Fireflies' own list, then attendee emails, lower-cased, once each. */
-function participantEmails(t: Transcript): readonly string[] {
+/**
+ * Every attendee address Fireflies gives, lower-cased, once each: its
+ * participants list (often only the recording user's own address), the
+ * calendar attendees, the attendees with a Fireflies account and the
+ * organizer. The curator's contact tracking (0086) reads these, so a
+ * meeting moves last_contact for everyone in it, not only the owner.
+ */
+export function participantEmails(t: Transcript): readonly string[] {
+  const list = (v: readonly (string | null)[] | null | undefined) => (v ?? []).flatMap((p) => String(p ?? "").split(","));
   const raw = [
-    ...(t.participants ?? []).flatMap((p) => String(p ?? "").split(",")),
+    ...list(t.participants),
     ...(t.meeting_attendees ?? []).map((a) => String(a.email ?? "")),
+    ...list(t.fireflies_users),
+    ...list(t.workspace_users),
+    String(t.organizer_email ?? ""),
   ];
   return [...new Set(raw.map((e) => e.trim().toLowerCase()).filter((e) => EMAIL.test(e) && e.length <= 254))];
 }

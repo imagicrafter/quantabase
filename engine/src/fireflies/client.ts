@@ -4,7 +4,8 @@
  *
  *   whoami         user { email name }: checks a pasted key, names its account
  *   meeting        transcript(id): one meeting in full (sentences, summary,
- *                  participants, date, title, channels)
+ *                  participants, attendees, Fireflies users, organizer,
+ *                  date, title, channels)
  *   listSince      transcripts(fromDate, limit 50, skip): ids and dates, for
  *                  the owner's one-time backfill
  *
@@ -25,6 +26,8 @@ export class FirefliesError extends Error {
     readonly code: FirefliesErrorCode,
     /** Fireflies refused the `channels` field (an older API). */
     readonly aboutChannels = false,
+    /** Fireflies refused the `fireflies_users` or `workspace_users` field. */
+    readonly aboutUsers = false,
   ) {
     super(`Fireflies: ${code}`);
     this.name = "FirefliesError";
@@ -42,6 +45,9 @@ export type Transcript = {
   readonly organizer_email?: string | null;
   readonly participants?: readonly (string | null)[] | null;
   readonly meeting_attendees?: readonly Attendee[] | null;
+  /** Attendees with a Fireflies account (and those in the owner's workspace). */
+  readonly fireflies_users?: readonly (string | null)[] | null;
+  readonly workspace_users?: readonly (string | null)[] | null;
   readonly sentences?: readonly Sentence[] | null;
   readonly summary?: Summary | null;
   readonly channels?: readonly { readonly id?: string | null; readonly title?: string | null }[] | null;
@@ -67,8 +73,9 @@ const MEETING_FIELDS = `
     sentences { speaker_name text }
     summary { overview short_summary shorthand_bullet action_items keywords }`;
 
-const meetingQuery = (channels: boolean) =>
-  `query EngineMeeting($id: String!) { transcript(id: $id) {${MEETING_FIELDS}${channels ? "\n    channels { id title }" : ""}\n  } }`;
+const meetingQuery = (channels: boolean, users: boolean) =>
+  `query EngineMeeting($id: String!) { transcript(id: $id) {${MEETING_FIELDS}${users ? "\n    fireflies_users\n    workspace_users" : ""}` +
+  `${channels ? "\n    channels { id title }" : ""}\n  } }`;
 
 const USER_QUERY = "query EngineWhoami { user { email name } }";
 const LIST_QUERY =
@@ -88,11 +95,14 @@ function codeOf(errors: readonly GqlError[]): FirefliesErrorCode {
 }
 
 const mentionsChannels = (errors: readonly GqlError[]) => errors.some((e) => /channels/i.test(String(e.message ?? "")));
+const mentionsUsers = (errors: readonly GqlError[]) => errors.some((e) => /fireflies_users|workspace_users/i.test(String(e.message ?? "")));
 
 export function createFirefliesClient(fetcher: Fetch): FirefliesClient {
-  // An API that does not know `channels` is asked again without it, once, and
-  // never again in this process: the meeting is then untagged by channel, never dropped.
+  // An API that does not know `channels` (or the Fireflies user lists) is
+  // asked again without it, once, and never again in this process: the
+  // meeting is then untagged by channel (or has fewer addresses), never dropped.
   let channelsOk = true;
+  let usersOk = true;
 
   async function call(apiKey: string, query: string, variables: Record<string, unknown>): Promise<Record<string, unknown>> {
     let res: Response;
@@ -115,7 +125,7 @@ export function createFirefliesClient(fetcher: Fetch): FirefliesClient {
       throw new FirefliesError(res.ok ? "bad_response" : "fireflies_error");
     }
     if (Array.isArray(json.errors) && json.errors.length > 0) {
-      throw new FirefliesError(codeOf(json.errors), mentionsChannels(json.errors));
+      throw new FirefliesError(codeOf(json.errors), mentionsChannels(json.errors), mentionsUsers(json.errors));
     }
     if (!res.ok) throw new FirefliesError("fireflies_error");
     return json.data ?? {};
@@ -129,15 +139,18 @@ export function createFirefliesClient(fetcher: Fetch): FirefliesClient {
       return { email, name: typeof user?.name === "string" ? user.name : null };
     },
     meeting: async (apiKey, id) => {
-      const once = async (channels: boolean) => (await call(apiKey, meetingQuery(channels), { id }))["transcript"];
+      const once = async () => (await call(apiKey, meetingQuery(channelsOk, usersOk), { id }))["transcript"];
       let found: unknown;
-      try {
-        found = await once(channelsOk);
-      } catch (err) {
-        const refusedChannels = err instanceof FirefliesError && err.aboutChannels;
-        if (!channelsOk || !refusedChannels) throw err;
-        channelsOk = false;
-        found = await once(false);
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          found = await once();
+          break;
+        } catch (err) {
+          if (!(err instanceof FirefliesError) || attempt >= 2) throw err;
+          if (err.aboutChannels && channelsOk) channelsOk = false;
+          else if (err.aboutUsers && usersOk) usersOk = false;
+          else throw err;
+        }
       }
       if (found === null || found === undefined) throw new FirefliesError("not_found");
       const t = found as Transcript;

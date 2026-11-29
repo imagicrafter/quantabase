@@ -177,8 +177,10 @@ describe("CRM fields get through when the story gets nothing", () => {
     await curateItem(promo, deps(crmWriter, fakeStore().store, replying(TRIAGE)));
     expect((crmWriter.complete.mock.calls[0]! as [string, string])[1]).not.toContain("HINT: this item may concern a deal");
 
+    // A new deal names its organisation page (run 3): here from the index.
     const f = fakeStore();
-    const r = await curateItem(MAIL, deps(replying(NEW_DEAL()), f.store, replying({ durable: true, reason: "a new deal", targets: [] })));
+    f.store.pageIndex.mockResolvedValue([ORG_ROW]);
+    const r = await curateItem(MAIL, deps(replying(NEW_DEAL("quayroad.example.com")), f.store, replying({ durable: true, reason: "a new deal", targets: [] })));
     expect(r.outcome).toBe("applied");
     expect(f.saves[0]!.page["key"]).toBe("deal:quayroad.example.com-sensors");
   });

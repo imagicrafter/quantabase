@@ -37,9 +37,28 @@ drawers:
         - '\$\s?\d'
         - '\b\d[\d,.]*\s?(k|usd|dollars|eur|euros|gbp|pounds)\b'
         - '\b(budget|price|pricing|fee|fees|quote|quotation|proposal|sow|scope of work)\b'
+      # A decision (or its update) about new paid work for an organisation
+      # with a page needs a deal page too: the curator asks once more.
+      required_with:
+        drawers: [decisions]
+        when:
+          - '\bretainers?\b'
+          - '\b(new|next|later|follow-on) phase\b'
+          - '\bphase \d'
+          - '\b(sow|statements? of work|scopes? of work)\b'
+          - '\bproposals?\b'
+        # Only in a sentence on the owner's side ("we propose", "our price"):
+        # a client's own prices are not a deal.
+        owner_when:
+          - '\bpric(e|es|ed|ing)\b'
+          - '\b(tier|tiers|tiered)\b'
+          - '\b(quote|quoted|charge|charges|fee|fees)\b'
+          - '\$\s?\d'
       notes:
         - Set "value" and "stage" on a new deal page when the item states them
         - A project page does not replace the deal page; make both when both apply
+        - Agreement on, or a proposal for, new paid work (a retainer, a new phase, a new SOW, a priced option or tiers) is a deal. Update the organisation's open deal; make a new deal only when its deal is won or lost. A decisions page may be made as well, never instead
+        - 'A new deal always sets "organisation" to the organisation''s page key (from the addresses or the pages shown) and is titled "<Organisation>: <short plain description>", e.g. "Acme Co: Checklist PDF attachment script"'
     list_views:
       - { name: pipeline, filter: stage, sort: next_date, desc: false }
       - { name: by_value, sort: value, desc: true }

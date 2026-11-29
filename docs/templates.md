@@ -41,6 +41,10 @@ drawers:
       required_when:             # case-insensitive regular expressions on the item's text
         - '\$\s?\d'
         - '\b(budget|price|quote|proposal|sow)\b'
+      required_with:             # a page here is due with a page in these drawers whose text matches
+        drawers: [decisions]
+        when: ['\bretainers?\b', '\bproposals?\b']
+      same_subject_days: 30      # a near page within this many days is shown to the writer once more
       notes:                     # extra one-line rules shown to the curator for this drawer
         - A project page does not replace the deal page; make both when both apply
     list_views:
@@ -137,6 +141,78 @@ shortlist (stage not in `closed`) becomes an update of that page.
   the prompt says the item may concern that drawer ("create or update one
   only if the item really is about one"). It is never a failure: the reply
   is applied as it is (since migration 0069).
+Every check below follows one rule: deterministic code never deletes or
+moves good content when it is unsure. When in doubt the text is kept as
+written, no merge is made, or the change waits for the owner's yes.
+
+- **`required_with`** is a check, with one retry. When the writer's reply
+  makes or updates a page in one of `drawers` whose text matches one of
+  `when`, or one of `owner_when` in a sentence on the owner's side, for one
+  organisation that has a page (linked from that page, else the only one
+  the item's addresses name), and the reply makes or updates no page in
+  this drawer, the writer is asked once more. A sentence is on the owner's
+  side when it says "we", "our", "us", a lone "I" (never "i.e." or "Phase
+  I"), or the owner's or an account user's full or first name; when it
+  offers, proposes, quotes, accepts or agrees the price; or when the item
+  came from the owner or an account user. A client's own prices are no
+  deal. There is no ask when that organisation's won deals already hold
+  every phase number the text names, or, with no phase number, when the
+  text renews, extends or continues a won deal whose title words it names.
+  The second reply is kept only when it passes the check, adds the deal and
+  keeps every page the first reply touched (matched one to one: a page
+  renamed in the same drawer with at least three quarters of its title
+  words counts as kept, and no drawer may end with fewer new pages); else
+  the first stands.
+  `consulting.yaml` uses it for deals (`engine/src/curator/deals.ts`,
+  `retry.ts`).
+- **A new deal names its organisation** (`curator/deal-links.ts`). A new
+  page in a pipeline drawer (`stage` and `value` fields) whose key has an
+  anchor field (deals: `organisation`) gets that field from the reply, else
+  the organisation it links, else the only one the item's addresses name (a
+  known domain counts), and a title "<Organisation>: <short description>".
+  This runs before the open-deal check, so a new deal for an organisation
+  with an open deal updates that deal. A deal with no organisation page, or
+  with two the item names and none linked, waits for the owner's yes.
+- **`same_subject_days`** (base: decisions, 30). No code merges two
+  decisions: whether they are one is a judgement. When the reply makes a
+  new page in this drawer and an existing page of the drawer shares at
+  least two title words with it (small words and the organisation's and
+  project's own names left out), names the same project or organisation and
+  is dated at most this many days from the item, that page is added to the
+  writer's shortlist and the writer is asked once more, with a note to
+  update it if it is the same decision (`curator/decisions.ts`, `retry.ts`).
+- **One meeting, one page.** A meeting tool's recap is mail from an
+  address that sends only recaps (Fireflies, Zoom, Teams, Google Meet,
+  Otter, Granola, Grain, Avoma, Fellow, Supernormal, Webex, Read and the
+  like), or mail from a meeting tool's domain with a recap subject (Google
+  and Microsoft count only by their recap-only addresses) ("Your
+  meeting recap - <title>"). A tool's newsletter (news@ the tool) or a
+  "Recap:" subject from anyone else is not one. For a recap, a new meeting
+  page is filed on the existing meeting page with the same title and a
+  date within one day that shares an organisation, project or attendee
+  with the item (exact date first, then closest); with nothing shared,
+  only on the one same-title page of the exact date, unless both name
+  organisations and none match. A tie makes no merge (`curator/meetings.ts`).
+- **Bulk mail makes no new page.** A Gmail item that Gmail filed under
+  Promotions, or whose own text (quoted mail left out) has an unsubscribe
+  or opt-out line and came from a no-reply, newsletter or marketing sender,
+  makes no new page; info@, hello@, team@ or billing@ alone are not
+  marketing. An update to an existing page still goes through the
+  durability rules, and a Promotions mail from an organisation with a page
+  may still open a deal. (The Engine keeps a message's label ids, not its
+  List-Unsubscribe header: `curator/bulk.ts`.)
+- **Dated lines state the fact** (`curator/activity.ts`). A new dated line
+  that opens "<Person> emailed, forwarded, cc'd, sent or shared <Person>"
+  loses that clause when what follows (after a colon, a dash, "that" or the
+  first sentence) stands alone with its own subject. Only a pure activity
+  line ("Ann emailed Pat the link.") with no number, $, date or deal word
+  (signed, paid, proposal, contract, offer, invoice) is left out. Any other
+  line ("Acme sent the signed contract", "Acme shared that it will not
+  renew") is kept exactly as written.
+- **Sections stand alone** (`curator/opening.ts`). A first sentence that
+  opens "They ..." or "This/These + verb" with no number, $ or date in it,
+  on a page that is not a person or organisation page, is left out. Sentences are never
+  split at an abbreviation (Co., Inc., Dr., e.g. and the like).
 - **Narrative pages.** Pages read like an encyclopedia article: prose in
   sections, not a changelog. The writer keeps a page's structure, headings,
   voice and prose; weaves a new fact into the section where it belongs as
@@ -363,3 +439,12 @@ A template that does not parse stops the service at start with the file
 name and the reason. `engine/tests/entities/templates.test.ts` checks every
 shipped file: list views name real fields, icons exist, `links_to` names real
 drawers.
+
+## Topics (migration 0089)
+
+Templates decide drawers, not topics. Which topics a page is filed under is
+decided per item by the curator's cheap model from the owner's topic list,
+with the database's safety rules, and corrected by the owner on the Topics
+screen. [manual.md, 4.5](manual.md#45-topics-how-pages-are-filed) has the
+rules: how topics are chosen, what keeps them safe and how the curator
+learns from the owner.

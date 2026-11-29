@@ -467,11 +467,117 @@ A person sees a document when the two overlap.
 - When a search is empty because the person has no topics at all, the answer
   says so.
 
-Topics come only from tags at the source: a key in a wiki page's frontmatter,
+A document's topics come only from tags at the source: a key in a wiki page's frontmatter,
 a tag in a Drive file's or folder's description, a Fireflies channel. The
 Engine does not guess a topic from a title, a file name or the text. An item
 with no valid tag is `unclassified`: it is indexed, and only the owner can see
-it. [tagging.md](tagging.md) has the full rules.
+it. [tagging.md](tagging.md) has the full rules. Curated pages are filed
+into topics by the curator instead (4.5).
+
+### 4.5 Topics: how pages are filed
+
+Pages, like documents, are shared by topic: a person granted a topic sees
+the pages in it. Since migration 0089 the curator files pages into topics
+by itself. There is no queue to approve.
+
+**How a topic is chosen.** Before the curator writes from a new item, its
+cheap model (the triage model) reads the item's title and first 3,000
+characters with the owner's topic list. Each topic shows its plain
+description, its page count and the titles of its three latest pages, so
+the list reflects what the owner keeps building. The model picks one or two
+topics and says whether the item is personal:
+
+- **whole**: the owner's private life (family, friends, health, home,
+  hobbies, a club, their own job). Filed only under a personal topic:
+  *Personal*, or one the owner marked personal. Never a business topic.
+- **mixed**: business with small talk or family news inside. Filed under
+  business topics, and the writer is told to leave every personal detail
+  out.
+- **none**: business only. Never filed under a personal topic.
+
+An answer the model is unsure of counts as personal. A failed or unreadable
+answer leaves the item unfiled, which is owner-only. An item a source rule
+already filed keeps its rule topics, and only the Engine owner's items are
+filed. The database applies all of these rules (`curator_item_file`); the
+model only suggests.
+
+**New topics.** The model may propose a new topic only when nothing fits
+and the theme will clearly come back. It is made on the third item or page
+in 60 days that asks for it, never past 15 curator-made topics, and never
+when the owner deleted a topic with that name. Names are compared loosely
+(case, plurals, dashes, "&" and "and"), so "Client Deal" files under
+"Client Deals".
+
+**Safety.**
+
+- A new topic is sensitive and granted to nobody, so no other
+  administrator holds it either. The Engine owner holds, without a grant,
+  only the topics the curator made and the personal ones, and only to file
+  their own pages: reading someone else's page in such a topic still needs a
+  grant. A sensitive topic from the config still needs a grant, even for
+  the owner.
+- **Private pages.** A page built from a private item (one a private
+  source rule kept, as all kept mail and meetings are by default) is
+  private: only its owner sees it, whatever its topics. Private items are
+  still filed, so the owner's pages stay organised, but filing never shares
+  them. A page becomes private when it is made, or updated, from a private
+  item, and nothing makes it public again except the owner (Topics screen,
+  *Let its topics share it*, which is logged). A private item never updates
+  a page other people can read: it may make new (private) pages and update
+  pages only the owner reads. The Topics screen counts the private items
+  kept off shared pages that way, and runs count them as
+  `private_kept_off_shared`; to let such items update shared pages, change
+  their source rule to non-private. Every way to read pages
+  (search, find, lists, related pages) keeps the rule; the backup records it
+  and a restore keeps it.
+- A filed item writes new pages in exactly its topics. A business item may
+  also update the owner's pages whose topics are a subset of its own (the
+  owner-only pages from before filing). A personal item may update only
+  pages that already carry one of its personal topics: never an untopiced
+  page and never a business page. A business item never updates a personal
+  page. An update never changes a page's topics; untopiced pages get topics
+  only from the one-time filing below (which runs the same personal check
+  per page) or from the owner.
+- A page with a personal topic never also gets a business topic from the
+  curator. The owner may still set any topics by hand.
+- Granting a topic (the People and topics screen, or `admin_grant_topic`)
+  previews how many pages the topic holds that the person will see, how
+  many private pages stay with their owner, and the latest ten titles (with
+  drawer) that the administrator asking can see themselves. Granting a
+  personal topic adds "This is a personal topic: its N pages are personal."
+  Nothing changes until the person confirms that preview.
+
+**Learning from the owner.** The Topics screen (Settings, *Topics*) lists
+every topic: what belongs there, its pages, who it is shared with and who
+made it. Moving a page to another topic, renaming, merging and deleting a
+topic are kept as corrections; the curator sees the latest 20 each time
+("the owner filed pages like X under Y, not Z"). A deleted topic is never
+proposed again. A merged or renamed topic's old name files under the new
+one. A merge is previewed like a grant (how many pages move, how many stay
+private, who sees the target, the latest titles) and needs the
+confirmation. A personal topic never merges into a business one. Only a
+topic the curator made that nobody else can see (sensitive, granted to
+nobody) can be marked personal; a config topic never can. Deleting a shared topic is refused: take it away from people
+first. A topic that is not sensitive counts as shared: every administrator
+sees it.
+
+**Pages from before.** Pages written before 0089 have no topic. The Topics
+screen shows how many, and files them on request: choose how many (1 to
+500), read the cost estimate, and confirm. The limit counts pages read, not
+only pages changed. A page built from a private item stays private; a page
+built from an item filed as personal gets personal topics only. The
+curator's next run reads each
+page's title, description and first 1,500 characters, ten pages per call.
+Only their topics change: never the text, the summary queue or the update
+time; each page gets one history entry. A page the model leaves out stays
+owner-only and is not offered again. The estimate is an upper bound:
+
+    calls  = ceil(pages / 10)
+    input  = calls x (fixed prompt + topic list) / 4 + pages x 1,700 / 4 tokens
+    output = pages x 60 tokens
+    cost   = input x input price + output x output price (per million tokens)
+
+For 410 pages with `openai-gpt-oss-120b` that is about $0.05.
 
 ## 5. Roles
 

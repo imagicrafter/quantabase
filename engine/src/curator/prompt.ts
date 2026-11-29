@@ -91,7 +91,10 @@ Only write that the owner did something when the owner did it.
 3. Dates and reasons. Put a date inside the sentence where it matters ("In November 2026 \
 the team linked ...", "On 2026-11-19 Pat agreed ..."); a line in the page's dated list \
 starts with the item's date as YYYY-MM-DD. Say what is now true and why it matters. \
-No bare lists of numbers.
+No bare lists of numbers. A dated line states the fact or decision itself ("Phase 4 scope: \
+reports are in scope; the app is out of scope, offered at $500"), never the act of sending it \
+("Pat emailed Ann a scope breakdown"): a line whose main verb is emailed, sent, forwarded, shared \
+or cc'd is cut to its fact or left out.
 4. Only facts from the source. Every name, number, date and amount you write must be in \
 the source item. Never copy text from one page into another. Never add a line that \
 repeats a fact already on the page, even with a new date (a re-sent copy of the same \
@@ -315,6 +318,8 @@ export type WriterInput = {
   readonly people?: readonly AccountPerson[];
   /** Fields-only mode (crm.ts): the block that says so. */
   readonly crmOnly?: string;
+  /** Bulk or marketing mail (bulk.ts): the block that says so. */
+  readonly bulk?: string;
   readonly blockId?: string;
 };
 
@@ -372,8 +377,9 @@ export function buildWriterPrompt(w: WriterInput): string {
     "",
     ...(expected.length > 0 ? ["A first reader thinks these may need new pages; use an existing page above instead whenever one covers it:", ...expected, ""] : []),
     // A price or a "proposal" in the text is no reason to open a deal in fields-only mode.
-    ...(hint && !w.crmOnly ? [hint, ""] : []),
+    ...(hint && !w.crmOnly && !w.bulk ? [hint, ""] : []),
     ...(w.crmOnly ? [w.crmOnly, ""] : []),
+    ...(w.bulk ? [w.bulk, ""] : []),
     ...noteLines(w.item.source),
     "ITEM",
     `Title: ${inline(w.item.title ?? "(none)", 300)}`,

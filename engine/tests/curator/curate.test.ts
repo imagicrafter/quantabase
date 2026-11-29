@@ -3,7 +3,7 @@ import { curateItem } from "../../src/curator/curate.js";
 import { StoreError } from "../../src/curator/store.js";
 import { _captureLogsForTests } from "../../src/log/logger.js";
 import { entitySchema } from "../../src/entities/templates.js";
-import { INVOICES, LOYALTY, OVENS, PILOT, TOBIAS, TRICKS, fakeStore, item, modelSaying, page } from "./fixtures.js";
+import { ALL_PAGES, INVOICES, LOYALTY, OVENS, PILOT, TOBIAS, TRICKS, fakeStore, item, modelSaying, page } from "./fixtures.js";
 
 const schema = entitySchema(["consulting"]);
 const NOW = () => new Date("2026-11-19T12:00:00Z");
@@ -85,10 +85,12 @@ describe("curateItem: applies by default, waits only in extreme cases", () => {
   });
 
   it("applies a new deal beside the small update", async () => {
-    const f = fakeStore();
+    // A new deal names its organisation page (run 3); one it cannot name waits for a yes.
+    const org = page({ key: "northwind.example.com", drawer: "organisations", title: "Northwind Bakery Co.", body: "# Northwind Bakery Co.\n" });
+    const f = fakeStore([...ALL_PAGES, org]);
     const model = modelSaying({
       ...bullet(PILOT.key, "2026-11-19: launch moves to 2026-11-30 because the tablets are ready."),
-      new_pages: [{ drawer: "deals", key: "deal:northwind.example.com-phase-2", title: "Northwind phase 2", sections: [], fields: { stage: "lead" } }],
+      new_pages: [{ drawer: "deals", key: "deal:northwind.example.com-phase-2", title: "Northwind phase 2", sections: [], fields: { stage: "lead", organisation: "northwind.example.com" } }],
     });
     const r = await curateItem(item(), deps(model, f.store));
     expect(r.outcome).toBe("applied");
