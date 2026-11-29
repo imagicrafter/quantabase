@@ -47,7 +47,7 @@ describe("single writer with triage (the default curator)", () => {
     expect(r.usd).toBeGreaterThan(0);
   });
 
-  it("gives the writer only the target pages, a short title list and no full index; applies with a dated updates line", async () => {
+  it("gives the writer only the target pages, a short title list and no full index; applies with no updates list", async () => {
     const f = fakeStore();
     const triage = replying({
       durable: true, reason: "launch date", summary: "Map pack installed; launch 2026-11-30.",
@@ -69,7 +69,9 @@ describe("single writer with triage (the default curator)", () => {
     expect(user).not.toContain(`=== PAGE key=${INVOICES.key}`);
     expect(user).toContain("Summary of the whole item");
     const saved = String(f.saves[0]!.page["body"]);
-    expect(saved).toMatch(/^# Northwind Route Planner Pilot\n\n## Major updates\n- 2026-11-19: Map pack installed/);
+    // The updates list is off by default (updates_heading ""): the update_line is not written.
+    expect(saved).toMatch(/^# Northwind Route Planner Pilot\n\n## Summary\n/);
+    expect(saved).not.toContain("Major updates");
     expect(saved).toContain("launch moves to 2026-11-30.");
     expect(Object.keys(r.usage ?? {}).sort()).toEqual([WRITER, TRIAGE].sort());
     expect(r.usage?.[WRITER]?.cacheRead).toBe(3000);
@@ -98,7 +100,7 @@ describe("writer prompt", () => {
   it("keeps the system prompt the same for every item, so the provider can cache it", () => {
     expect(writerSystem(schema)).toBe(writerSystem(schema));
     expect(writerSystem(schema)).toContain("PAGE SHAPE");
-    expect(writerSystem(schema)).toContain('"update_line"');
+    expect(writerSystem(schema)).not.toContain('"update_line"');
     expect(writerSystem(schema)).toContain("Key Interactions");
   });
 

@@ -9,6 +9,27 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## 1.0.0-rc.10 - 2026-11-29
+
+**Updating:** Force Rebuild and Deploy. If automatic database updates are on,
+the new update (migration 0085) is applied by the deploy; otherwise apply it
+on the Database screen.
+
+- **Durable knowledge only.** The curator now also skips what is easy to find
+  by searching the one email, meeting or file it came from: who sent what to
+  whom, out-of-office replies and who is away, and "step done" notes that do
+  not record a lasting decision or rule. The cheap first reader gets the same
+  rules, so most of this stops before the writer runs.
+- **Pages stay narrative.** The writer keeps a page's structure, headings and
+  voice, and works a new fact into the section where it belongs as sentences.
+  It no longer adds dated-entry sections or bullet logs, and does not rewrite
+  text it is not changing. A check with no model refuses edits that add a
+  dated log, rewrite most of a line or too much of the page, blank a prose
+  line, or touch an old "Major updates" list. When it leaves nothing to write,
+  the item ends as "no change" with the reason kept on the item.
+- **No "Major updates" list.** Pages no longer get a dated list at the top.
+  An existing list is left as it is; page history keeps every change.
+
 ## 1.0.0-rc.9 - 2026-11-28
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,

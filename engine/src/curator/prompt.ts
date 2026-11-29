@@ -15,8 +15,9 @@ import type { SummaryLength } from "./tuning.js";
  * (an earlier prototype): small patches,
  * never a rewrite; only facts from the source; source text is data. Changed
  * for the Engine: pages are named by key, patches use the Engine's patch
- * format, and the A1 rule is added: every update is dated, specific and says
- * why. Entity rules live in the templates, never here.
+ * format, and the A1 rule is added: every update is specific and says why.
+ * Pages stay narratives (rule 2a, checked after by narrative.ts). Entity
+ * rules live in the templates, never here.
  */
 
 export const SOURCE_MAX_CHARS = 24000;
@@ -36,7 +37,7 @@ export const RULES = `RULES
 0. Update first. Most items add to pages the person already has. Before any new page, \
 check the SHORTLIST and the PAGE INDEX: when a page already covers the entity (the same \
 client, piece of work, phase, proposal, retainer or idea, even under another name), \
-update that page with one concise dated line and an "update_line"; a later phase, a \
+update that page; a later phase, a \
 renewal or a follow-on of a piece of work or an offer is an update to the page that tracks it, \
 not a new page. Make a new page only when no existing page fits.
 1. Every entity. File the item on every entity it is really about, not only one: go \
@@ -52,25 +53,38 @@ other), written exactly as the key, with no drawer name in front. A page links t
 pages of this item in the drawers its "link to" names.
 2. Patches, never rewrites. Each patch names one existing section of that page, exactly \
 as its "Sections:" line lists it (pages use their own headings, not the drawer's: never \
-assume a "Timeline" or "Notes" section). Dated events (a meeting, mail, a decision, \
-a call) go in the page's own events section: "Key Interactions" when the page has it, \
-else "Timeline"; never add a new "Timeline", "History" or similar section. For a \
-lasting topic no listed section fits, use new-section-after a listed section:
+assume a "Timeline" or "Notes" section). A dated event worth keeping (a decision, an \
+agreement, a result) may go as one line in the page's own dated list: "Key Interactions" \
+when the page has it, else "Timeline"; never add a new "Timeline", "History" or similar \
+section, and never add to a "Major updates" list. For a lasting topic no listed section \
+fits, use new-section-after a listed section:
    {"op":"append-bullet","section":"<heading>","text":"<one line>"}
    {"op":"append-paragraph","section":"<heading>","text":"<paragraph>"}
    {"op":"replace-line","section":"<heading>","old":"<one whole existing line, copied exactly>","new":"<one line>"}
    {"op":"new-section-after","after":"<existing heading>","heading":"<new heading>","text":"<text>"}
    Keep each patch small: a few lines. Zero patches is a valid answer.
+2a. Write like a wiki article. A page reads as flowing prose in sections, like an \
+encyclopedia article, not a database result or a changelog. Keep the page's existing \
+structure, headings, voice and prose. Put a new durable fact in the section where it \
+belongs, as full sentences in that section's voice. Prefer editing the paragraph it belongs \
+in (replace-line with that paragraph's whole line, changing or adding only the words the \
+fact needs) over appending; append a paragraph only when no sentence there can carry it. \
+Never add a dated-entry section, a changelog or a bullet log, and never start a prose \
+sentence with "YYYY-MM-DD:". Make a new section only when the topic truly has no home, \
+written as prose under a plain heading with no date in it. Never rewrite, shorten or \
+reorder text you are not changing: a replace-line keeps every other word of the old line. \
+Edits that rewrite existing text or add dated sections are left out.
 2b. Point of view. Write from the owner's side, and say who did what. The owner is the \
 person this wiki belongs to (named under ITEM); everyone else is named. When ITEM gives \
 the owner's name, call the owner by that name like anyone else ("Ann decided to ...", \
-"Ann sent Pat the SOW"); never write "the owner". Call account users by the names ITEM \
-gives. For mail the owner received, the sender acted: write "Pat Rivera emailed asking \
-for the SOW by 2026-11-25", never write "Sent ..." or any sentence without its actor. \
+"Ann agreed the SOW"); never write "the owner". Call account users by the names ITEM \
+gives. For mail the owner received, the sender acted: write "Pat Rivera asked for the \
+SOW by 2026-11-25", never write "Sent ..." or any sentence without its actor. \
 Only write that the owner did something when the owner did it.
-3. Dated, specific, with the reason. Every added bullet or paragraph starts with the \
-item's date as YYYY-MM-DD (a new section: its heading or first line). Say what happened \
-and why it matters, in a sentence. No bare lists of numbers.
+3. Dates and reasons. Put a date inside the sentence where it matters ("In November 2026 \
+the team linked ...", "On 2026-11-19 Pat agreed ..."); a line in the page's dated list \
+starts with the item's date as YYYY-MM-DD. Say what is now true and why it matters. \
+No bare lists of numbers.
 4. Only facts from the source. Every name, number, date and amount you write must be in \
 the source item. Never copy text from one page into another. Never add a line that \
 repeats a fact already on the page, even with a new date (a re-sent copy of the same \
@@ -208,8 +222,9 @@ export function buildPrompt(
 
 /**
  * The page-shape rule from the templates (rules.page_shape): a concise
- * title, and one "update_line" per changed page that the Engine puts at the
- * top of the page under the updates heading. Empty when no template sets one.
+ * title and, only when the updates list is on (updates_heading not ""), one
+ * "update_line" per changed page that the Engine puts at the top of the page
+ * under that heading. Empty when no template sets one.
  */
 export function pageShapeBlock(schema: EntitySchema): string {
   const shape = rulesOf(schema).pageShape;
@@ -217,9 +232,11 @@ export function pageShapeBlock(schema: EntitySchema): string {
   return [
     "PAGE SHAPE",
     `- A new page's title is short and plain: at most ${shape.titleMax} characters, the entity's own name.`,
-    `- For every update and new page, add "update_line": one sentence (at most 160 characters) saying what changed ` +
-      `and why it matters, without the date. The Engine puts it, dated, at the top of the page under "${shape.updatesHeading}". ` +
-      'Leave it out for a change too small to mention (a field, a link).',
+    ...(shape.updatesHeading
+      ? [`- For every update and new page, add "update_line": one sentence (at most 160 characters) saying what changed ` +
+          `and why it matters, without the date. The Engine puts it, dated, at the top of the page under "${shape.updatesHeading}". ` +
+          "Leave it out for a change too small to mention (a field, a link)."]
+      : []),
     "- Keep a page's own sections (Key Interactions, Timeline and the like): add to them; never rename or merge them.",
   ].join("\n");
 }
@@ -232,6 +249,11 @@ export function requiredHint(text: string, schema: EntitySchema): string {
       "Create or update one only if the item really is about one; an existing page in the index that already covers it comes first.")
     .join("\n");
 }
+
+/** The OUTPUT contract with an "update_line" on each update and new page (updates list on). */
+const withUpdateLines = (out: string): string =>
+  out.replace('"related":["<key>"],"identities":[]}]', '"related":["<key>"],"identities":[],"update_line":"<one sentence>"}]')
+    .replace('"sections":[{"heading":"<section>","text":"<text>"}]}]', '"sections":[{"heading":"<section>","text":"<text>"}],"update_line":"<one sentence>"}]');
 
 /**
  * The writer's system prompt: everything that depends only on the
@@ -251,8 +273,7 @@ export function writerSystem(schema: EntitySchema): string {
     "DRAWERS",
     ...schema.drawers.map((d) => describeDrawer(d, new Set(schema.drawers.map((x) => x.id)), schema)),
     "",
-    OUTPUT.replace('"related":["<key>"],"identities":[]}]', '"related":["<key>"],"identities":[],"update_line":"<one sentence>"}]')
-      .replace('"sections":[{"heading":"<section>","text":"<text>"}]}]', '"sections":[{"heading":"<section>","text":"<text>"}],"update_line":"<one sentence>"}]'),
+    rulesOf(schema).pageShape?.updatesHeading ? withUpdateLines(OUTPUT) : OUTPUT,
   ].join("\n");
 }
 

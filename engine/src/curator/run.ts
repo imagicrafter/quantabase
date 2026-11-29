@@ -158,6 +158,7 @@ function summaryStats(u: Usage, modelName: string): Record<string, number | stri
 
 async function curateItems(
   deps: CurateDeps, mode: TickMode, batchSize: number, clock: Clock, add: (k: string, n?: number) => void, note: (u: Usage | undefined) => void,
+  set: (k: string, v: string) => void = () => undefined,
 ) {
   // The budget is checked before each claim; a claimed batch is finished,
   // unless the run lost its lease (another run may now hold the curator).
@@ -178,6 +179,11 @@ async function curateItems(
         add("tokens", result.tokens ?? 0);
         note(result.usage);
         if (result.triaged) add("triage_no_change");
+        if (result.narrative) {
+          // Counted for the Pipeline screen, with the latest reason (no page text).
+          add("narrative_dropped");
+          set("last_narrative_reason", (result.reason ?? "").replace(/update "[^"]*": a patch was left out: /g, "").slice(0, 300));
+        }
         if (result.escalated) add("escalated");
         if (result.dropped) add("reply_parts_dropped", result.dropped.length);
         if (result.repaired) add("reply_parts_repaired", result.repaired.length);
@@ -229,7 +235,7 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
     return [];
   });
   const curate = { ...curateDeps(deps, settings.model, model, schema, consensus, make, stats), people, tuning };
-  await curateItems(curate, mode, settings.batchSize, clock, add, note);
+  await curateItems(curate, mode, settings.batchSize, clock, add, note, (k, v) => void (stats[k] = v));
   const summaries = await writeSummaries(deps, model, settings.model, tuning.summaryLength ?? "standard", clock, add);
   note(summaries);
   Object.assign(stats, usageStats(spend.usage), summaryStats(summaries, settings.model));

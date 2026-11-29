@@ -210,7 +210,7 @@ describe("4: dated events go in the page's own events section", () => {
     const r = checkReply(JSON.stringify({
       updates: [{ key: bare.key, patches: [
         { op: "new-section-after", after: "Summary", heading: "History", text: "2026-11-19: x." },
-        { op: "append-paragraph", section: "Summary", text: "2026-11-19: Acme opened a second shop." },
+        { op: "append-paragraph", section: "Summary", text: "In November 2026 Acme opened a second shop." },
       ] }],
       new_pages: [], notes: "",
     }), { shortlist: [bare], schema, sourceText: "Acme opened a second shop." });

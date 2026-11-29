@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { patchSchema, type Patch } from "../entities/sections.js";
-import { DEFAULT_EVENTS_SECTIONS, fallbackPrefix, keyPrefix, type DrawerDef, type EntitySchema } from "../entities/templates.js";
+import { DEFAULT_EVENTS_SECTIONS, LEGACY_UPDATES_HEADING, fallbackPrefix, keyPrefix, type DrawerDef, type EntitySchema } from "../entities/templates.js";
 import type { IndexRow } from "./page-index.js";
 import { rulesOf } from "./quality.js";
-import { repairPatches, type EventsRule } from "./repair.js";
+import { narrativeGuard } from "./narrative.js";
+import { isLog, repairPatches, type EventsRule } from "./repair.js";
 
 /**
  * The curator's reply contract, and the strict check every reply passes
@@ -76,6 +77,8 @@ export type Plan = {
   readonly dropped?: readonly string[];
   /** Patches and keys the check rewrote to fit (a missing section, a loose key). */
   readonly repaired?: readonly string[];
+  /** Nothing is left only because the narrative check judged it (narrative.ts): "no change", not a failure. */
+  readonly judged?: boolean;
 };
 
 /** A page on the shortlist, as the curator read it. */
@@ -184,13 +187,20 @@ function patchTexts(p: Patch): readonly string[] {
   }
 }
 
-function isDated(p: Patch): boolean {
+/**
+ * A line added to a dated list (Timeline, Key Interactions) starts with its
+ * date. Prose sections carry dates inside their sentences, where they matter
+ * (narrative.ts), so they are not held to this.
+ */
+const NOTHING_LEFT = "nothing left to change";
+
+function isDated(p: Patch, rule: EventsRule): boolean {
   switch (p.op) {
     case "append-bullet":
     case "append-paragraph":
-      return DATED.test(p.text);
+      return !isLog(p.section, rule) || DATED.test(p.text);
     case "new-section-after":
-      return DATED.test(p.heading) || DATED.test(p.text ?? "");
+      return !isLog(p.heading, rule) || DATED.test(p.heading) || DATED.test(p.text ?? "");
     case "replace-line":
       return true;
   }
@@ -246,10 +256,21 @@ function pageFor(key: string, ctx: CheckContext): Candidate | undefined {
 /** Where dated events go (rules.page_shape), for the section check. */
 export function eventsRule(schema: EntitySchema): EventsRule {
   const shape = rulesOf(schema).pageShape;
-  return shape ? { sections: shape.eventsSections, updatesHeading: shape.updatesHeading } : { sections: DEFAULT_EVENTS_SECTIONS };
+  // With the list off, a page may still carry the one the Engine wrote
+  // before: it stays as it is and is never a patch target.
+  const updatesHeading = shape?.updatesHeading || LEGACY_UPDATES_HEADING;
+  return { sections: shape?.eventsSections ?? DEFAULT_EVENTS_SECTIONS, updatesHeading };
 }
 
-function checkUpdate(u: PlannedUpdate, ctx: CheckContext): Entry<PlannedUpdate> & { readonly repaired: readonly string[] } {
+type CheckedUpdate = Entry<PlannedUpdate> & {
+  readonly repaired: readonly string[];
+  /** The dropped lines that are content judgements (narrative.ts), not errors. */
+  readonly judged?: readonly string[];
+};
+
+const UNDATED = "a line in a dated list starts with its date YYYY-MM-DD";
+
+function checkUpdate(u: PlannedUpdate, ctx: CheckContext): CheckedUpdate {
   const page = pageFor(u.key, ctx);
   if (!page) return { value: null, dropped: [`update "${u.key}": not on the shortlist`], repaired: [] };
   const who = `update "${page.key}"`;
@@ -258,9 +279,14 @@ function checkUpdate(u: PlannedUpdate, ctx: CheckContext): Entry<PlannedUpdate> 
   const fields = keepFields(drawer, u.fields, who);
   const dropped: string[] = [...fields.dropped];
   const others = ctx.shortlist.filter((c) => c.key !== page.key);
-  const usable = u.patches.filter((p) => {
-    if (!isDated(p)) {
-      dropped.push(`${who}: a patch was left out: every added bullet, paragraph or section starts with a date YYYY-MM-DD`);
+  const rule = eventsRule(ctx.schema);
+  const narrative = narrativeGuard(page.body, u.patches, rule);
+  const left = (d: string): string => `${who}: a patch was left out: ${d}`;
+  const judged = narrative.judged.map(left);
+  dropped.push(...narrative.dropped.map(left));
+  const usable = narrative.patches.filter((p) => {
+    if (!isDated(p, rule)) {
+      dropped.push(`${who}: a patch was left out: ${UNDATED}`);
       return false;
     }
     if (patchTexts(p).some((t) => leakedLines(t, others, ctx.sourceText).length > 0)) {
@@ -269,10 +295,16 @@ function checkUpdate(u: PlannedUpdate, ctx: CheckContext): Entry<PlannedUpdate> 
     }
     return true;
   });
-  const fixed = repairPatches(page.body, usable, drawer, eventsRule(ctx.schema));
+  const fixed = repairPatches(page.body, usable, drawer, rule);
   dropped.push(...fixed.dropped.map((d) => `${who}: a patch was left out: ${d}`));
+  // Repair may move a patch for a missing section into the dated list
+  // ("Notes" into "Key Interactions"): there it must start with its date too.
+  // Such a move only ever appends to an existing section, so no later patch
+  // depends on the one left out here.
+  const dated = fixed.patches.filter((p) => isDated(p, rule));
+  if (dated.length < fixed.patches.length) dropped.push(...Array.from({ length: fixed.patches.length - dated.length }, () => `${who}: a patch was left out: ${UNDATED}`));
   const repaired = fixed.repaired.map((r) => `${who}: ${r}`);
-  return { value: { ...u, key: page.key, fields: fields.value ?? {}, patches: [...fixed.patches] }, dropped, repaired };
+  return { value: { ...u, key: page.key, fields: fields.value ?? {}, patches: dated }, dropped, repaired, judged };
 }
 
 /**
@@ -420,6 +452,7 @@ export function checkReply(raw: string, ctx: CheckContext): CheckResult {
 
   const dropped: string[] = [];
   const repaired: string[] = [];
+  const judged: string[] = [];
   const checkedUpdates = reply.updates
     .map((u) => ({ ...u, fields: u.fields ?? {}, related: dedupe(u.related ?? []), identities: dedupe(u.identities ?? []) }))
     .filter(hasContent)
@@ -427,6 +460,7 @@ export function checkReply(raw: string, ctx: CheckContext): CheckResult {
       const r = checkUpdate(u, ctx);
       dropped.push(...r.dropped);
       repaired.push(...r.repaired);
+      judged.push(...(r.judged ?? []));
       return r.value ? [r.value] : [];
     });
   const written = new Map<string, string>();
@@ -443,12 +477,17 @@ export function checkReply(raw: string, ctx: CheckContext): CheckResult {
   const resolve = linkResolver(linkable, written, ctx.schema);
   const updates = updates0.map((u) => keepLinks(u, resolve, dropped)).filter((u) => {
     if (hasContent(u)) return true;
-    dropped.push(`update "${u.key}": nothing left to change`);
+    dropped.push(`update "${u.key}": ${NOTHING_LEFT}`);
     return false;
   });
   const newPages = pages0.map((n) => keepLinks(n, resolve, dropped));
   const asked = reply.updates.length + reply.new_pages.length;
   if (updates.length === 0 && newPages.length === 0 && asked > 0 && dropped.length > 0) {
+    // Everything left out was a content judgement (the page would have
+    // become a log): that is "no change" with the reasons, not an error to
+    // retry. Any other reason refuses the reply as before.
+    const judgedOnly = judged.length > 0 && dropped.every((d) => judged.includes(d) || d.endsWith(NOTHING_LEFT));
+    if (judgedOnly) return { ok: true, plan: { updates: [], newPages: [], notes: `nothing kept: ${judged.slice(0, 3).join("; ")}`, dropped, repaired, judged: true } };
     return { ok: false, reason: dropped.slice(0, 3).join("; ") };
   }
   return { ok: true, plan: { updates, newPages, notes: reply.notes ?? "", dropped, repaired } };

@@ -72,12 +72,47 @@ shortlist (stage not in `closed`) becomes an update of that page.
   the prompt says the item may concern that drawer ("create or update one
   only if the item really is about one"). It is never a failure: the reply
   is applied as it is (since migration 0069).
-- **Page shape** (`curator.page_shape`). Every page the curator changes gets
-  one dated line at the top under `updates_heading` (default "Major
-  updates"), newest first, at most `updates_max` lines; the model writes the
-  line (`update_line`) and the Engine dates and places it. A new page's
-  title is at most `title_max` characters. A page's own sections (Key
-  Interactions, Timeline) are kept. `updates_heading: ""` turns it off.
+- **Narrative pages.** Pages read like an encyclopedia article: prose in
+  sections, not a changelog. The writer keeps a page's structure, headings,
+  voice and prose; weaves a new fact into the section where it belongs as
+  full sentences (dates inside the sentence where they matter, "In November
+  2026 the team linked ..."), editing the paragraph rather than appending;
+  never adds a dated-entry section, changelog or bullet log; and never
+  rewrites, shortens or reorders text it is not changing. A check with no
+  model (`engine/src/curator/narrative.ts`) then leaves out, alone and with
+  the reason, any patch that: adds a section with a date in its heading;
+  adds a section, or appends to a prose section, as dated entries (most
+  lines start `YYYY-MM-DD`); rewrites an existing line (keeps less than 60%
+  of its words, in order; lines of 10 words or fewer may be replaced whole;
+  a correction is allowed when it keeps the line's first three words, its
+  first three content words and at least 30% of its content words in
+  order, stopwords such as "the", "and", "on" never counting); blanks a
+  prose line of more than five words; edits or adds to the Engine's updates
+  list ("Major updates" included, also when the patch names a section the
+  page lacks and the line is found elsewhere); or takes one item's rewrites
+  past 20% of the page's words (at least 25 words). A real
+  date in a heading is an ISO year-month(-day), m/d with a year, or a month
+  name with a year ("24/7 Support" and "Windows 10/11" are not dates). When
+  only content judgements (a dated heading, dated entries, the Engine's own
+  list) leave nothing of a reply, the item ends as `no_change` with the
+  reasons, never as a failure or a retry; the item keeps the reason
+  (`source_items.curator_error`, migration 0085; failure lists and the
+  `items_failed` ticket read only `failed` items), and the run counts it as
+  `narrative_dropped` and keeps the latest reason in
+  `last_narrative_reason`. A refused rewrite, blank or budget overrun still
+  refuses the reply as before (it is often a real correction). Only a line in the page's own
+  dated list (Key Interactions, Timeline) must start with its date, also
+  after a patch for a missing section is moved there.
+- **Page shape** (`curator.page_shape`). A new page's title is at most
+  `title_max` characters. With an `updates_heading`, every page the curator
+  changes also gets one dated line at the top under it, newest first, at
+  most `updates_max` lines; the model writes the line (`update_line`) and
+  the Engine dates and places it. `updates_heading: ""` (the default in
+  `base.yaml`) turns only that list off: the model is not asked for an
+  `update_line`, and the title and events rules below still apply. A
+  "Major updates" section a page already has is left as it is (never
+  deleted, never a patch target); the page's history still records every
+  change. A page's own sections (Key Interactions, Timeline) are kept.
   Dated events go in the first of `events_sections` (default `[Key
   Interactions, Timeline]`) the page has: a patch to a section the page
   lacks, or a new "Timeline"-like section, goes there instead. A page with
@@ -117,13 +152,13 @@ All of it is set in YAML; `base.yaml` holds the defaults.
 # template level (first template that sets a value wins, base first)
 curator:
   durability: ["Durable: still relevant six months from now", ...]
-  skip: ["Pleasantries, thanks, greetings and sign-offs", ...]
+  skip: ["Out-of-office and auto-replies; who is away or available", ...]
   match_threshold: 0.9        # name/embedding score that files a new page on an existing one
   duplicate_threshold: 0.92   # summary similarity for the nightly "Possible duplicates" list
   index_tokens: 1500          # budget of the page index shown to the curator
   low_agreement: 0.5          # primary runs agreeing on less than this share go to the strong model
-  page_shape:                 # dated updates list at the top of changed pages
-    updates_heading: Major updates
+  page_shape:                 # title length, events sections, optional updates list
+    updates_heading: ""       # "" = no dated list at the top (default); e.g. "Major updates" turns it on
     updates_max: 5
     title_max: 60
     events_sections: [Key Interactions, Timeline]   # where dated events go
@@ -139,9 +174,17 @@ drawers:
       match_threshold: 0.85
 ```
 
-- **Durability.** The prompt lists the rule; an item with nothing that passes
-  is answered with no changes and recorded as `no_change` (counted, never
-  failed), with the model's reason.
+- **Durability.** The bar: keep only durable knowledge that cannot be
+  inferred from the codebase or source system and cannot easily be found by
+  searching the one email, meeting or file it came from. Decisions and their
+  reasons, lasting rules and lasting facts (prices, results, agreements)
+  count. Activity logs (who sent, forwarded, shared or emailed what to whom),
+  out-of-office and auto-replies, availability, scheduling and announcements
+  of a step done (unless they record a lasting decision or rule) do not.
+  The same `durability` and `skip` lists go to the triage model and the
+  writer (`durabilityBlock`), so most junk stops at triage. An item with
+  nothing that passes is answered with no changes and recorded as
+  `no_change` (counted, never failed), with the model's reason.
 - **Page index.** Before deciding, the curator reads one line per page the
   owner has in the item's topic (key, drawer, title, aliases and known
   addresses, description), ranked by key, words and embedding
