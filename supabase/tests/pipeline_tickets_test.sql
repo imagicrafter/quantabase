@@ -5,7 +5,7 @@
 --   * the same open problem never opens twice; it is seen again instead
 --   * a cleared cause marks "looks fixed" and never closes the ticket
 --   * notes and closing: administrators only, closer and time recorded
---   * after closing, the same problem opens a NEW ticket
+--   * after closing, a NEW failed run opens a NEW ticket (0084: the same run stays closed)
 --   * grants: kb_engine only; nothing to anon or authenticated
 
 begin;
@@ -96,6 +96,8 @@ begin
     assert exists (select 1 from workspace.pipeline_tickets where kind = 'curator_failed' and status = 'open'), 'tick opened a ticket';
     -- and so does the end of a run (the service's call)
     update workspace.pipeline_tickets set status = 'closed', closed_at = now(), closed_by = 'test' where status = 'open';
+    insert into workspace.curator_runs (status, started_at, finished_at, stats)
+    values ('failed', now() + interval '5 minutes', now() + interval '6 minutes', '{}');
     perform workspace.curator_tickets_sync();
     assert exists (select 1 from workspace.pipeline_tickets where kind = 'curator_failed' and status = 'open'), 'run end opened a ticket';
     assert has_function_privilege('kb_engine', 'workspace.curator_tickets_sync()', 'execute'), 'kb_engine sync';
