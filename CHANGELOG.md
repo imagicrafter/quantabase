@@ -9,6 +9,31 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## 1.0.0-rc.12 - 2026-11-29
+
+**Updating:** Force Rebuild and Deploy. If automatic database updates are on,
+the new update (migration 0089) is applied by the deploy; otherwise apply it
+on the Database screen.
+
+- **Topics are filed automatically.** The curator files each new item under
+  one or two of your topics, makes a new topic only when a theme keeps
+  coming back (at most 15), and learns from the topics you keep building and
+  from your moves, renames, merges and deletes. A new topic is shared with
+  no one. A Topics screen lets you move pages and rename, merge or delete
+  topics, and file your existing pages once (cost shown first).
+- **Personal stays personal.** A personal recording goes only under your
+  private personal topic; small talk inside a business meeting is left out.
+- **Private stays private.** A page built from a private email or meeting is
+  visible only to you, whatever its topic; a private item never changes a
+  page other people can read. Sharing or merging a topic shows its pages
+  first and needs a confirm.
+- **Cleaner curation:** a meeting that agrees new paid work makes or updates
+  a deal for that organisation; meeting recaps update the meeting's page
+  instead of making a second one; marketing mail makes no new pages; dated
+  lines state the fact, not who emailed whom; meetings keep every attendee,
+  so last contact moves from meetings too. When unsure, the curator keeps
+  your text or asks you.
+
 ## 1.0.0-rc.11 - 2026-11-29
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,

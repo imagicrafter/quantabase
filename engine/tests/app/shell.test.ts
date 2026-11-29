@@ -76,7 +76,7 @@ describe("the shared shell", () => {
     expect(engine).toMatch(/<details class="nav-sub" open><summary class="nav-item">.*<span>Staff &amp; settings<\/span><\/summary>/s);
     const labels = [...engine.matchAll(/class="nav-item nav-subitem[^"]*" href="([^"]+)"[^>]*>.*?<span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]);
     expect(labels).toEqual([
-      ["/setup/people", "People and topics"], ["/setup", "Sign-in"], ["/setup/model", "Model key"], ["/setup/backup", "Backups"],
+      ["/setup/people", "People and topics"], ["/setup/topics", "Topics"], ["/setup", "Sign-in"], ["/setup/model", "Model key"], ["/setup/backup", "Backups"],
       ["/setup/database", "Database"], ["/setup/updates", "Updates"], ["/setup/health", "Health"], ["/setup/template", "Template"], ["/setup/timer", "Timer"],
     ]);
     expect(engine).toMatch(/href="\/setup\/timer" aria-current="page"/);

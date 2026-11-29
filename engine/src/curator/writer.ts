@@ -11,6 +11,9 @@ import { NOTE_MAX_CHARS } from "../sources/session-note.js";
 import { MAX_TARGETS, TRIAGE_SYSTEM, buildTriagePrompt, itemLines, parseTriage, writerSource, type Triage } from "./triage.js";
 import { addUsage, emptyUsage, mergeUsage, type Usage } from "./usage.js";
 import { crmOnlyBlock, fieldsOnlyPlan, withKnownOrganisation } from "./crm.js";
+import { BULK_NOTE, isBulkMail } from "./bulk.js";
+import { askOnceMore } from "./retry.js";
+import { withPersonalSkip } from "./topics.js";
 
 /**
  * The default curator (consensus off): an optional cheap triage, then one
@@ -126,13 +129,16 @@ export async function writeItem(
   const crmOnly = triage !== null && !triage.durable && triage.crm;
   const pages = await pagesFor(shortlist, triage, lookup);
   const source = writerSource(item.body, triage?.ranges ?? [], note ? NOTE_MAX_CHARS : undefined);
-  const user = buildWriterPrompt({
-    item, pages, index: tri.rows, schema: deps.schema, source: source.text, excerpted: source.excerpted,
+  // A "mixed" item's PERSONAL PARTS rule (topics.ts) rides on every prompt, retries included.
+  const promptFor = (shown: readonly PageRow[]) => withPersonalSkip(buildWriterPrompt({
+    item, pages: shown, index: tri.rows, schema: deps.schema, source: source.text, excerpted: source.excerpted,
     ...(triage?.summary ? { summary: triage.summary } : {}),
     ...(triage ? { expected: triage.newPages } : {}),
     people: accountPeople(deps.people ?? [], item.owner_email),
     ...(crmOnly ? { crmOnly: crmOnlyBlock(deps.schema, triage?.crmReason ?? "") } : {}),
-  });
+    ...(isBulkMail(item) ? { bulk: BULK_NOTE } : {}),
+  }), item.personal);
+  const user = promptFor(pages);
   let usage = tri.usage;
   try {
     const done = await complete(deps.model, deps.modelName, writerSystem(deps.schema), user, item);
@@ -148,17 +154,29 @@ export async function writeItem(
     // An update to a page the writer saw only in the index is not lost: the
     // page is read and the reply checked again against it (round 4).
     const extra = await indexPagesNamed(done.reply.text, pages, tri.rows, lookup);
-    const shown = extra.length > 0 ? [...pages, ...extra] : pages;
+    let shown: readonly PageRow[] = extra.length > 0 ? [...pages, ...extra] : pages;
     if (extra.length > 0) checked = checkReply(done.reply.text, ctx(shown));
+    // A missing deal or a near-duplicate decision: ask once more (retry.ts).
+    const again = crmOnly ? null : await askOnceMore(item, deps, {
+      checked, shown, rows: tri.rows, lookup, promptFor, ctx,
+      complete: (u) => complete(deps.model, deps.modelName, writerSystem(deps.schema), u, item),
+      readNamed: (text, seen) => indexPagesNamed(text, seen, tri.rows, lookup),
+    });
+    if (again) {
+      usage = mergeUsage(usage, again.usage);
+      checked = again.checked;
+      shown = again.shown;
+    }
     if (crmOnly && checked.ok) {
       const drawerOf = (key: string) => shown.find((p) => p.key === key)?.drawer;
       const known = (key: string) => shown.some((p) => p.key === key) || tri.rows.some((r) => r.key === key);
       const hasPage = async (key: string) => known(key) || (await lookup(key).catch(() => null)) !== null;
       checked = { ok: true, plan: await withKnownOrganisation(fieldsOnlyPlan(checked.plan, deps.schema, drawerOf), hasPage) };
     }
+    const asked = again ? `; asked once more for ${again.why}` : "";
     const how = crmOnly ? `crm fields only (${pages.length} pages)` : note ? `session note (${pages.length} pages)` : triage ? `triage kept it (${pages.length} pages${source.excerpted ? ", excerpts" : ""})` : t ? "triage unusable" : "no triage";
     return {
-      stop: false, checked, pages: shown, usage, note: `writer ${deps.modelName}; ${how}${extra.length > 0 ? `; ${extra.length} index pages read` : ""}`,
+      stop: false, checked, pages: shown, usage, note: `writer ${deps.modelName}; ${how}${extra.length > 0 ? `; ${extra.length} index pages read` : ""}${asked}`,
       ...(crmOnly ? { crmOnly: true } : {}),
     };
   } catch (err) {

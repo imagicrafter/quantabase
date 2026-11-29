@@ -79,7 +79,7 @@ function scopeFor(source: IngestSource): Scope {
           "then the full transcript exactly as read (speaker: text, one line each). Never the summary alone when a transcript exists",
         source_created_at: "the meeting date and time",
         provider:
-          'for every meeting: {"meeting_id", "channel_ids": [the channel ids it is in], "participants": [their email addresses], "organizer_email", "date"}',
+          'for every meeting: {"meeting_id", "channel_ids": [the channel ids it is in], "participants": [the email address of every attendee: the participants, the meeting attendee emails and the Fireflies users, not only yours], "organizer_email", "date"}',
       };
     case "calendar":
       return {

@@ -75,6 +75,8 @@ export type ClaimedItem = {
   readonly source_created_at: string | null;
   readonly received_at: string;
   readonly released: boolean;
+  /** Set by automatic topics (0089): "mixed" makes the writer leave the personal parts out. */
+  readonly personal?: "none" | "whole" | "mixed";
 };
 
 /** A full page row from curator_candidates: what a save needs to rebuild it. */
@@ -412,6 +414,55 @@ export const store = {
     }));
   },
 
+  // ── automatic topics (0089) ──────────────────────────────────────────────
+
+  /** The topic catalogue for filing; null before 0089 is applied (filing is then skipped). */
+  async topicCatalogue(): Promise<unknown> {
+    try {
+      return await call("curator_topic_catalogue");
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return null;
+      throw err;
+    }
+  },
+
+  /** File one item (once); the database applies every safety rule. */
+  async fileItem(itemId: string, topics: readonly string[], personal: string, newTopic: { name: string; description: string } | null): Promise<FiledItem> {
+    const r = obj(await call("curator_item_file", { p_item_id: itemId, p_topics: topics, p_personal: personal, p_new: newTopic }));
+    const p = r["personal"];
+    return {
+      filed: r["filed"] === true, topics: list(r["topics"]), personal: p === "none" || p === "whole" || p === "mixed" ? p : null,
+      keptOffShared: r["kept_off_shared"] === true,
+    };
+  },
+
+  /** The oldest open request to file existing pages (marked started), or null. */
+  async backfillNext(): Promise<{ readonly id: string; readonly limit: number } | null> {
+    try {
+      const r = obj(await call("curator_backfill_next"));
+      return str(r["id"]) ? { id: str(r["id"]), limit: Math.max(0, Number(r["limit"] ?? 0) || 0) } : null;
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return null;
+      throw err;
+    }
+  },
+
+  async backfillPages(limit: number): Promise<readonly { id: string; drawer: string; title: string; description: string; text: string }[]> {
+    return rows(await call("curator_backfill_pages", { p_limit: limit })).map((r) => ({
+      id: str(r["id"]), drawer: str(r["drawer"]), title: str(r["title"]), description: str(r["description"]), text: str(r["text"]),
+    }));
+  },
+
+  /** File one unfiled page: only its topics change. False when it was left as it was. */
+  async pageFile(pageId: string, topics: readonly string[], personal: string, newTopic: { name: string; description: string } | null): Promise<boolean> {
+    return (await call("curator_page_file", { p_page_id: pageId, p_topics: topics, p_personal: personal, p_new: newTopic })) === true;
+  },
+
+  /** `read`: pages the run looked at (the owner's limit counts these, not only the ones changed). */
+  async backfillFinish(id: string, filed: number, read: number, done: boolean, error?: string): Promise<void> {
+    await call("curator_backfill_finish", { p_id: id, p_filed: filed, p_read: read, p_done: done, p_error: error ?? null });
+  },
+
   async writeSummary(pageId: string, queuedAt: string, summary: string, embedding: readonly number[]): Promise<boolean> {
     return (
       (await call("curator_summary_write", {
@@ -425,3 +476,11 @@ export const store = {
 };
 
 export type Store = typeof store;
+
+export type FiledItem = {
+  readonly filed: boolean;
+  readonly topics: readonly string[];
+  readonly personal: "none" | "whole" | "mixed" | null;
+  /** A private item filed under a topic others read: it never updates those shared pages. */
+  readonly keptOffShared?: boolean;
+};

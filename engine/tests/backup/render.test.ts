@@ -220,3 +220,11 @@ describe("renderVault", () => {
     expect(text).toContain("\n\n---\ntitle: fake");
   });
 });
+
+describe("private pages (0089)", () => {
+  it("say so in the header, so a restore keeps them owner-only; other pages say nothing", () => {
+    const files = renderVault({ pages: [page({ private: true }), page({ id: "00000000-0000-4000-8000-000000000002", key: "b.example", title: "Bee" })], log: [], now: NOW, labels: {} });
+    expect(frontmatter(files.get("organisations/Acme.md") ?? "")["private"]).toBe(true);
+    expect(frontmatter(files.get("organisations/Bee.md") ?? "")).not.toHaveProperty("private");
+  });
+});

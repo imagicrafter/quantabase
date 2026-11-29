@@ -35,6 +35,8 @@ export type BackupPage = {
   readonly updated_at: string;
   readonly owner: string;
   readonly links: readonly BackupLink[];
+  /** Owner-only whatever its topics (0089). */
+  readonly private?: boolean;
 };
 
 export type LogEntry = {
@@ -58,7 +60,7 @@ export type VaultInput = {
 const MAX_NAME = 120;
 const HEADER_KEYS = new Set([
   "title", "aliases", "description", "type", "key", "owner", "topics", "template", "status",
-  "reviewed", "created", "updated", "tags", "related", "sources", "generated", "verified",
+  "reviewed", "created", "updated", "tags", "related", "sources", "generated", "verified", "private",
 ]);
 
 /** A title made safe as a file name everywhere Obsidian runs. Empty when nothing is left. */
@@ -183,6 +185,7 @@ function header(p: BackupPage, related: readonly string[]): Record<string, unkno
     key: p.key,
     owner: p.owner,
     topics: [...p.topics],
+    ...(p.private === true ? { private: true } : {}),
     ...(p.template ? { template: p.template } : {}),
     status: p.status,
     reviewed: day(p.reviewed),

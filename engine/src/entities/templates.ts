@@ -18,6 +18,15 @@ const DIR = fileURLToPath(new URL("../../templates/entities/", import.meta.url))
 const Slug = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 const Threshold = z.number().min(0.5).max(1);
 
+function validPattern(s: string): boolean {
+  try {
+    new RegExp(s, "i");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const Field = z
   .object({
     name: Slug,
@@ -106,16 +115,29 @@ const Drawer = z
         // means the reply must make or update a page in this drawer.
         required_when: z
           .array(
-            z.string().min(1).max(300).refine((s) => {
-              try {
-                new RegExp(s, "i");
-                return true;
-              } catch {
-                return false;
-              }
-            }, "required_when must be a valid regular expression"),
+            z.string().min(1).max(300).refine(validPattern, "required_when must be a valid regular expression"),
           )
           .optional(),
+        // A page in this drawer is due when the reply makes or updates a page
+        // in one of `drawers` whose text matches one of `when` (or of
+        // `owner_when` in a sentence on the owner's side) for an
+        // organisation with a page) and touches no page here: the curator asks
+        // once more (deals.ts). E.g. a decision about a new retainer needs a deal.
+        required_with: z
+          .object({
+            drawers: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).min(1),
+            when: z.array(z.string().min(1).max(300).refine(validPattern, "required_with.when must be a valid regular expression")).min(1),
+            // Patterns that count only in a sentence on the owner's side ("we
+            // propose", "our price", the owner's name): a client's own prices are no deal.
+            owner_when: z.array(z.string().min(1).max(300).refine(validPattern, "required_with.owner_when must be a valid regular expression")).optional(),
+          })
+          .strict()
+          .optional(),
+        // A new page here near an existing page of this drawer (shared title
+        // words, the same project or organisation, a date at most this many
+        // days from the item's) puts that page on the writer's shortlist and
+        // asks once more (decisions.ts, retry.ts). Never merged by code.
+        same_subject_days: z.number().int().min(1).max(365).optional(),
       })
       .strict()
       .optional(),

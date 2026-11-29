@@ -49,7 +49,7 @@ from .pages_import_split import relink, split_pages
 # The header lines render.ts writes (its HEADER_KEYS); everything else is a field.
 HEADER = frozenset({
     "title", "aliases", "description", "type", "key", "owner", "topics", "template", "status",
-    "reviewed", "created", "updated", "tags", "related", "sources", "generated", "verified",
+    "reviewed", "created", "updated", "tags", "related", "sources", "generated", "verified", "private",
 })
 _FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n(.*)\Z", re.S)
 _BOOL_12 = re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$")
@@ -181,6 +181,8 @@ def _page(rel: str, fm: Mapping[str, Any], body: str, drawer: Drawer, owner: str
         "topics": sorted({t.lower() for t in _strings(fm.get("topics"))}) if topics is None else list(topics),
         "body": relink(body, lambda name: _owners_key(names, owner, name)),
         "restore": True,
+        # A private page (0089) stays owner-only after a restore.
+        **({"private": True} if fm.get("private") is True else {}),
         **({"template": _text(fm.get("template"))} if _text(fm.get("template")) else {}),
         **dates,
     }

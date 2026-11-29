@@ -302,3 +302,6 @@ export const liveStore: AppStore = {
     await rpc("app_secret_set", { p_email: email, p_name: "kbe_backup_token", p_value: value });
   },
 };
+
+/** The same call, for screens with their own small store (topics-store.ts). */
+export { rpc as appRpc };

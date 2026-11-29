@@ -5,6 +5,8 @@ import type { IndexRow } from "./page-index.js";
 import { rulesOf } from "./quality.js";
 import { narrativeGuard } from "./narrative.js";
 import { isLog, repairPatches, type EventsRule } from "./repair.js";
+import { activityGuard, activitySection } from "./activity.js";
+import { danglingStart, withoutDanglingStart } from "./opening.js";
 
 /**
  * The curator's reply contract, and the strict check every reply passes
@@ -283,10 +285,14 @@ function checkUpdate(u: PlannedUpdate, ctx: CheckContext): CheckedUpdate {
   const dropped: string[] = [...fields.dropped];
   const others = ctx.shortlist.filter((c) => c.key !== page.key);
   const rule = eventsRule(ctx.schema);
-  const narrative = narrativeGuard(page.body, u.patches, rule);
+  // A dated line says the fact, not who emailed whom (activity.ts); a new
+  // section never opens on a bare pronoun (opening.ts).
+  const entity = isEntityDrawer(drawer);
+  const activity = activityGuard(u.patches.map((p) => openWell(p, entity)), rule);
+  const narrative = narrativeGuard(page.body, activity.patches, rule);
   const left = (d: string): string => `${who}: a patch was left out: ${d}`;
-  const judged = narrative.judged.map(left);
-  dropped.push(...narrative.dropped.map(left));
+  const judged = [...activity.judged, ...narrative.judged].map(left);
+  dropped.push(...activity.judged.map(left), ...narrative.dropped.map(left));
   const usable = narrative.patches.filter((p) => {
     if (!isDated(p, rule)) {
       dropped.push(`${who}: a patch was left out: ${UNDATED}`);
@@ -306,8 +312,35 @@ function checkUpdate(u: PlannedUpdate, ctx: CheckContext): CheckedUpdate {
   // depends on the one left out here.
   const dated = fixed.patches.filter((p) => isDated(p, rule));
   if (dated.length < fixed.patches.length) dropped.push(...Array.from({ length: fixed.patches.length - dated.length }, () => `${who}: a patch was left out: ${UNDATED}`));
-  const repaired = fixed.repaired.map((r) => `${who}: ${r}`);
+  const repaired = [...activity.repaired, ...fixed.repaired].map((r) => `${who}: ${r}`);
   return { value: { ...u, key: page.key, fields: fields.value ?? {}, patches: dated }, dropped, repaired, judged };
+}
+
+/** A new section whose first sentence opens on a bare pronoun, without that sentence. */
+function openWell(p: Patch, entity: boolean): Patch {
+  return p.op === "new-section-after" && danglingStart(p.text ?? "", { entity }) !== null ? { ...p, text: withoutDanglingStart(p.text ?? "", { entity }) } : p;
+}
+
+/** A person or organisation drawer (an email or domain key): its pages say "They" of their subject. */
+const isEntityDrawer = (d: DrawerDef): boolean => d.key_rule.kind === "email" || d.key_rule.kind === "domain";
+
+/**
+ * A new page's sections as they may be written: dated lines in its dated
+ * list state the fact (activity.ts), and a section never opens on a bare
+ * pronoun (opening.ts); a section left with nothing is left out after.
+ */
+function cleanSections(sections: PlannedNewPage["sections"], rule: EventsRule, who: string, repaired: string[], entity: boolean): PlannedNewPage["sections"] {
+  return sections.map((s) => {
+    if (isLog(s.heading, rule)) {
+      const fixed = activitySection(s.text);
+      if (fixed.changed > 0) repaired.push(`${who}: section "${s.heading}": ${fixed.changed} line(s) said who sent what; repaired or left out`);
+      return fixed.changed > 0 ? { ...s, text: fixed.text } : s;
+    }
+    const word = danglingStart(s.text, { entity });
+    if (word === null) return s;
+    repaired.push(`${who}: section "${s.heading}": its first sentence opened on "${word}"; left out`);
+    return { ...s, text: withoutDanglingStart(s.text, { entity }) };
+  });
 }
 
 /**
@@ -350,7 +383,8 @@ function checkNewPage(n: PlannedNewPage, ctx: CheckContext): Entry<PlannedNewPag
   if (/[\r\n]/.test(n.title) || /[\r\n]/.test(n.description ?? "")) return { value: null, dropped: [`${who}: title and description are one line`] };
   const fields = keepFields(drawer, n.fields, who);
   // A section with nothing in it is never written (a page reads as an article, not a form).
-  const sections = n.sections.filter((s) => !isEmptySection(s.text));
+  const cleaned = cleanSections(n.sections, eventsRule(ctx.schema), who, repaired, isEntityDrawer(drawer));
+  const sections = cleaned.filter((s) => !isEmptySection(s.text));
   if (sections.length < n.sections.length) repaired.push(`${who}: ${n.sections.length - sections.length} empty section(s) left out`);
   const headings = sections.map((s) => norm(s.heading));
   if (new Set(headings).size !== headings.length) return { value: null, dropped: [`${who}: section headings must differ`] };

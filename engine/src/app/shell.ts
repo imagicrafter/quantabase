@@ -28,6 +28,7 @@ export type NavItem = {
 /** The setup screens: the sub-items of "Staff & settings". */
 export const SETUP_NAV: readonly NavItem[] = [
   { href: "/setup/people", label: "People and topics", icon: "users", group: "Settings" },
+  { href: "/setup/topics", label: "Topics", icon: "tag", group: "Settings" },
   { href: "/setup", label: "Sign-in", icon: "lock", group: "Settings" },
   { href: "/setup/model", label: "Model key", icon: "key", group: "Settings" },
   { href: "/setup/backup", label: "Backups", icon: "archive", group: "Settings" },
@@ -72,6 +73,7 @@ const HELPERS: Readonly<Record<string, string>> = {
   "/app/sources": "Sources: your rules for which mail, meetings and Claude Code sessions the library keeps.",
   "/setup": "Staff and settings: who can sign in and how the Engine is set up.",
   "/setup/people": "Who can read the library, and which topics each person sees.",
+  "/setup/topics": "The topics the curator files pages under, by itself. Move pages, rename, merge or delete topics.",
   "/setup/model": "The key the curator uses to reach its AI models. It is stored, never shown.",
   "/setup/backup": "A copy of every page, saved to your own repository.",
   "/setup/database": "Database updates that this version of the app needs.",

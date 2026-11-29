@@ -27,6 +27,7 @@ curator:
     - "Who is away, on holiday, out of office or unavailable, and when, even when it is said in a meeting; keep only a lasting decision it led to (e.g. the team decided to train a second dispatcher), never the absence itself"
     - Announcements of a step done, unless they record a lasting decision or rule
     - Anything already on the page, even reworded
+    - Vendor marketing, newsletters and product announcements, unless the owner asked about it or it changes a decision
   # Name or embedding score at which a new page without a strong key is
   # filed on an existing page instead (a drawer may set its own).
   match_threshold: 0.9
@@ -147,6 +148,8 @@ drawers:
       needs_yes: []
     curator:
       links_to: [organisations, projects]
+      notes:
+        - A recap email from a meeting tool (Fireflies, Zoom, Teams, Google Meet) is about a meeting that may already have a page; update the meetings page with the same title and date, never make a second one
     list_views:
       - { name: recent, sort: date, desc: true }
 
@@ -168,6 +171,12 @@ drawers:
       needs_yes: []
     curator:
       judgement: high
+      # A new decision near an existing one (shared title words, same project
+      # or organisation, within this many days) puts that page on the
+      # writer's shortlist and asks once more; code never merges them.
+      same_subject_days: 30
+      notes:
+        - Before a new decision, look for one on the same subject for the same project or organisation in the last month and update it instead
     list_views:
       - { name: recent, sort: date, desc: true }
 
