@@ -28,6 +28,7 @@ describe("triage reply", () => {
     expect(t).toEqual({
       durable: true, reason: "a decision", summary: "Pilot extends.", targets: ["project:northwind-route-pilot"],
       newPages: [{ drawer: "decisions", title: "Bayside extension" }], ranges: [[10, 12], [35, 40]],
+      crm: false, crmReason: "",
     });
   });
 

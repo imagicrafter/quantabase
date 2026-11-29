@@ -1,6 +1,7 @@
 import { applyPatches } from "../entities/sections.js";
 import { withIdentities } from "./identity.js";
-import type { PlannedNewPage, PlannedUpdate } from "./output.js";
+import { matchListStyle } from "./liststyle.js";
+import { isEmptySection, type PlannedNewPage, type PlannedUpdate } from "./output.js";
 import type { ClaimedItem, PageRow } from "./store.js";
 
 /**
@@ -37,6 +38,8 @@ export function updatedPage(
   ref: SourceRef,
   generated: Generated,
   identity?: { readonly field: string; readonly add: readonly string[] },
+  /** Known titles (the item's, pages'): the only labels a dated list line may get (liststyle.ts). */
+  labels: readonly string[] = [],
 ): Record<string, unknown> {
   const title = page.title.trim().toLowerCase();
   const aliases = [...page.aliases];
@@ -60,7 +63,8 @@ export function updatedPage(
     sources: [...page.sources, ref],
     generated,
     verified: page.verified,
-    body: applyPatches(page.body, u.patches),
+    // A new line in a dated list takes the form of the lines already there (liststyle.ts).
+    body: applyPatches(page.body, matchListStyle(page.body, u.patches, labels)),
   };
 }
 
@@ -95,7 +99,7 @@ export function withUpdateLine(body: string, u: UpdateLine): string {
   return [...lines.slice(0, at + 1), ...kept, "", ...lines.slice(stop)].join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
-/** A new page in the item's topics: title heading, then the drawer's sections in order. */
+/** A new page in the item's topics: title heading, then the drawer's sections in order, empty ones left out. */
 export function newPage(
   n: PlannedNewPage,
   sectionOrder: readonly string[],
@@ -107,10 +111,11 @@ export function newPage(
     const i = sectionOrder.findIndex((s) => s.toLowerCase() === h.trim().toLowerCase());
     return i === -1 ? sectionOrder.length : i;
   };
-  const sections = [...n.sections].sort((a, b) => rank(a.heading) - rank(b.heading));
+  // Never an empty section: a heading with nothing under it reads like a form.
+  const sections = n.sections.filter((s) => !isEmptySection(s.text)).sort((a, b) => rank(a.heading) - rank(b.heading));
   const body = [
     `# ${n.title.trim()}`,
-    ...sections.flatMap((s) => ["", `## ${s.heading.trim()}`, ...(s.text.trim() ? [s.text.trim()] : [])]),
+    ...sections.flatMap((s) => ["", `## ${s.heading.trim()}`, s.text.trim()]),
     "",
   ].join("\n");
   return {

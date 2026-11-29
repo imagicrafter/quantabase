@@ -102,6 +102,8 @@ const liveScreens = (): SettingsDeps => ({
   store: liveStore,
   csrf,
   now: Date.now,
+  timeZone: env.ENGINE_TIME_ZONE.zone,
+  ...(env.ENGINE_TIME_ZONE.rejected ? { timeZoneRejected: env.ENGINE_TIME_ZONE.rejected } : {}),
   embedCheck: async () => (await embedText("health check")).length > 0,
   embed: embedText,
   hostCheck: (host) => checkHostReaches(host),

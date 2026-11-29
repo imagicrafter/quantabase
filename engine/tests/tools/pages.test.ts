@@ -9,6 +9,8 @@ vi.mock("../../src/supabase.js", () => ({
 }));
 
 const { pageTools } = await import("../../src/tools/pages/index.js");
+const { entitySchema } = await import("../../src/entities/templates.js");
+const { fieldProblem } = await import("../../src/curator/output.js");
 const { _setChosenTemplatesForTests } = await import("../../src/entities/chosen.js");
 
 const CTX = { sub: "sub-ann", email: "ann@example.com" };
@@ -146,6 +148,77 @@ describe("update_page", () => {
   });
 });
 
+describe("save_page and update_page check field kinds", () => {
+  const person = { drawer: "people", key: "wren@example.org", title: "Wren", body: "x" };
+  const deal = { drawer: "deals", key: "deal:example.org-audit", title: "Audit", body: "x" };
+
+  const saved = (key: string) => ({ data: [{ id: "p1", key, content_hash: "h2", created: false, changed: true, updated_at: "t" }], error: null });
+  const fnsCalled = () => rpcMock.mock.calls.map((c) => c[0]);
+
+  it("refuses a date that is not YYYY-MM-DD and never saves", async () => {
+    rpcMock.mockResolvedValue({ data: [], error: null });
+    await expect(tool("save_page").run({ ...person, fields: { next_date: "12/05/2026" } }, CTX)).rejects.toThrow(/next_date.*YYYY-MM-DD/);
+    await expect(tool("save_page").run({ ...person, fields: { next_date: "2026-12-1" } }, CTX)).rejects.toThrow(/next_date/);
+    expect(fnsCalled()).not.toContain("page_save");
+  });
+
+  it("save_page re-sending a page's stored odd values is not refused; a changed bad value still is", async () => {
+    const stored = { ...OWN_PAGE, drawer: "people", key: person.key, fields: { next_date: "Dec 5", next_step: "call\nthen mail", last_contact: "" } };
+    rpcMock.mockResolvedValueOnce({ data: [stored], error: null }).mockResolvedValueOnce(saved(person.key));
+    await tool("save_page").run({ ...person, expected_hash: "hash-1", fields: { next_date: "Dec 5", next_step: "call\nthen mail", last_contact: "", role: "lead" } }, CTX);
+    expect(fnsCalled()).toEqual(["entity_find", "page_save"]);
+    rpcMock.mockReset();
+    rpcMock.mockResolvedValueOnce({ data: [stored], error: null });
+    await expect(
+      tool("save_page").run({ ...person, expected_hash: "hash-1", fields: { next_date: "Dec 6", next_step: "call\nthen mail" } }, CTX),
+    ).rejects.toThrow(/next_date.*YYYY-MM-DD/);
+    expect(fnsCalled()).not.toContain("page_save");
+  });
+
+  it("a date that starts with YYYY-MM-DD (a meeting's timestamp) is accepted; the curator's own check is unchanged", async () => {
+    rpcMock.mockResolvedValue(saved("meeting:01abc"));
+    await tool("save_page").run({ drawer: "meetings", key: "meeting:01abc", title: "Kickoff", body: "x", fields: { date: "2026-11-20T15:00:00Z" } }, CTX);
+    expect(fnsCalled()).toEqual(["page_save"]);
+    const meetings = entitySchema(["consulting"]).drawers.find((d) => d.id === "meetings")!;
+    expect(fieldProblem(meetings, "date", "2026-11-20T15:00:00Z")).toMatch(/YYYY-MM-DD/);
+  });
+
+  it("update_page accepts an odd stored value sent back unchanged", async () => {
+    const legacy = { ...OWN_PAGE, drawer: "people", key: "wren@example.org", fields: { next_date: "Dec 5" } };
+    rpcMock.mockResolvedValueOnce({ data: [legacy], error: null }).mockResolvedValueOnce(saved("wren@example.org"));
+    await tool("update_page").run({ key: "wren@example.org", fields: { next_date: "Dec 5", last_contact: "2026-12-01" } }, CTX);
+    expect(fnsCalled()).toEqual(["entity_find", "page_save"]);
+  });
+
+  it("refuses a number that is not a number and an enum value not in the list, naming each", async () => {
+    rpcMock.mockResolvedValue({ data: [], error: null });
+    await expect(
+      tool("save_page").run({ ...deal, fields: { value: "lots", stage: "maybe" } }, CTX),
+    ).rejects.toThrow(/"stage" must be one of lead, qualified.*"value" must be a number/s);
+    expect(fnsCalled()).not.toContain("page_save");
+  });
+
+  it("accepts good values, null (remove) and fields the drawer does not declare", async () => {
+    rpcMock.mockResolvedValue({ data: [{ id: "p1", key: deal.key, content_hash: "h", created: true, changed: true, updated_at: "t" }], error: null });
+    await tool("save_page").run({ ...deal, fields: { value: 12000, stage: "won", next_date: "2026-12-05", next_step: null, source_note: "kept" } }, CTX);
+    expect(rpcMock.mock.calls[0]![0]).toBe("page_save");
+  });
+
+  it("update_page checks only the fields it changes", async () => {
+    const legacy = { ...OWN_PAGE, drawer: "people", key: "wren@example.org", fields: { next_date: "Dec 5" } };
+    rpcMock.mockResolvedValueOnce({ data: [legacy], error: null });
+    await expect(
+      tool("update_page").run({ key: "wren@example.org", fields: { last_contact: "yesterday" } }, CTX),
+    ).rejects.toThrow(/last_contact.*YYYY-MM-DD/);
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+    rpcMock
+      .mockResolvedValueOnce({ data: [legacy], error: null })
+      .mockResolvedValueOnce({ data: [{ id: "p1", key: "wren@example.org", content_hash: "h2", created: false, changed: true, updated_at: "t" }], error: null });
+    await tool("update_page").run({ key: "wren@example.org", fields: { last_contact: "2026-12-01" } }, CTX);
+    expect(rpcMock.mock.calls[2]![0]).toBe("page_save");
+  });
+});
+
 describe("find_entity and related", () => {
   it("find_entity groups pages by key, own first", async () => {
     rpcMock.mockResolvedValue({
@@ -192,6 +265,143 @@ describe("list_entities", () => {
     };
     expect(out.count).toBe(1);
     expect(out.entities[0]!.conflicts).toEqual(["stage"]);
+  });
+
+  const deal = (id: string, key: string, fields: Record<string, unknown>) => ({
+    id, owner_handle: "ann", is_own: true, drawer: "deals", key, title: key, description: null,
+    fields, status: "current", reviewed: null, updated_at: "t",
+  });
+  const deals = [
+    deal("1", "deal:a", { stage: "proposal", value: 9000, next_date: "2026-11-20" }),
+    deal("2", "deal:b", { stage: "lead", value: 25000, next_date: "2026-12-01" }),
+    deal("3", "deal:c", { stage: "won", value: 12000 }),
+    deal("4", "deal:d", { stage: "lead", value: 100, next_date: "2026-12-09" }),
+  ];
+  type Out = { count: number; view?: unknown; entities: Array<{ key: string; overdue?: boolean }> };
+  const run = async (input: Record<string, unknown>) => {
+    rpcMock.mockResolvedValue({ data: deals, error: null });
+    return (await tool("list_entities").run({ drawer: "deals", ...input }, CTX)) as Out;
+  };
+  const keys = (o: Out) => o.entities.map((e) => e.key);
+
+  it("reads through entity_list_rows with the signed-in subject only (the database applies topic access)", async () => {
+    await run({});
+    const [fn, args] = rpcMock.mock.calls[0]!;
+    expect(fn).toBe("entity_list_rows");
+    expect(args).toEqual({ p_oauth_subject: "sub-ann", p_drawer: "deals", p_has_field: null, p_desc: false, p_limit: 2000 });
+  });
+
+  it("a due view or a date range asks the database only for pages holding that date, oldest first", async () => {
+    const hasField = () => rpcMock.mock.calls.at(-1)![1].p_has_field;
+    await run({ filter: { next_date: { lte: "today+7" } } });
+    expect(hasField()).toBe("next_date");
+    await run({ filter: { next_date: { exists: false } } });
+    expect(hasField()).toBeNull();
+    await run({ filter: { value: { gte: 10 } } });
+    expect(hasField()).toBeNull();
+    rpcMock.mockResolvedValue({ data: { rows: [], truncated: false }, error: null });
+    await tool("list_entities").run({ drawer: "people", view: "follow_up" }, CTX);
+    expect(hasField()).toBe("next_date");
+  });
+
+  it("the cap keeps the dates the query wants: oldest first with an upper bound or a due view, newest first with only a lower bound", async () => {
+    const asked = () => {
+      const a = rpcMock.mock.calls.at(-1)![1];
+      return [a.p_has_field, a.p_desc];
+    };
+    await run({ filter: { next_date: { lte: "today+7" } } });
+    expect(asked()).toEqual(["next_date", false]);
+    await run({ filter: { next_date: { gte: "today", lt: "today+30" } } });
+    expect(asked()).toEqual(["next_date", false]);
+    await run({ filter: { next_date: { gte: "today" } } });
+    expect(asked()).toEqual(["next_date", true]);
+    await run({ filter: { next_date: { gt: "2026-01-01" } } });
+    expect(asked()).toEqual(["next_date", true]);
+    await run({});
+    expect(asked()).toEqual([null, false]);
+    rpcMock.mockResolvedValue({ data: { rows: [], truncated: false }, error: null });
+    await tool("list_entities").run({ drawer: "people", view: "follow_up", filter: { next_date: { gte: "today" } } }, CTX);
+    expect(asked()).toEqual(["next_date", false]);
+  });
+
+  it("tells Claude when the database cut the rows at its cap", async () => {
+    rpcMock.mockResolvedValue({ data: { rows: deals, truncated: true }, error: null });
+    const out = (await tool("list_entities").run({ drawer: "deals" }, CTX)) as Out & { rows_truncated: boolean };
+    expect(out.rows_truncated).toBe(true);
+    expect(out.count).toBe(4);
+    expect(((await run({})) as Out & { rows_truncated: boolean }).rows_truncated).toBe(false);
+  });
+
+  it("number ranges read numbers written as text", async () => {
+    rpcMock.mockResolvedValue({
+      data: [deal("1", "deal:a", { value: "$12,000" }), deal("2", "deal:b", { value: "0x10" }), deal("3", "deal:c", { value: "9,500" })],
+      error: null,
+    });
+    const out = (await tool("list_entities").run({ drawer: "deals", filter: { value: { gte: 10 } } }, CTX)) as Out;
+    expect(keys(out)).toEqual(["deal:a", "deal:c"]);
+  });
+
+  it("exact filters work as before", async () => {
+    expect(keys(await run({ filter: { stage: "lead" } }))).toEqual(["deal:b", "deal:d"]);
+  });
+
+  it("range filters on dates (lte/gte) and numbers", async () => {
+    expect(keys(await run({ filter: { next_date: { lte: "2026-12-01" } } }))).toEqual(["deal:a", "deal:b"]);
+    expect(keys(await run({ filter: { next_date: { gte: "2026-12-01" } } }))).toEqual(["deal:b", "deal:d"]);
+    expect(keys(await run({ filter: { value: { gte: 10000 } } }))).toEqual(["deal:b", "deal:c"]);
+    expect(keys(await run({ filter: { value: { lt: 10000 }, stage: "lead" } }))).toEqual(["deal:d"]);
+  });
+
+  it("a bad range is refused", async () => {
+    await expect(run({ filter: { value: {} } })).rejects.toThrow();
+    await expect(run({ filter: { value: { near: 3 } } })).rejects.toThrow();
+  });
+
+  it("view runs a template list view by name: pipeline groups by stage order, then next_date", async () => {
+    const out = await run({ view: "pipeline" });
+    expect(keys(out)).toEqual(["deal:b", "deal:d", "deal:a", "deal:c"]);
+    expect(out.view).toMatchObject({ name: "pipeline", label: "Pipeline", group_by: "stage" });
+  });
+
+  it("view by_value sorts by value, largest first; an explicit sort wins over the view's", async () => {
+    expect(keys(await run({ view: "by_value" }))).toEqual(["deal:b", "deal:c", "deal:a", "deal:d"]);
+    expect(keys(await run({ view: "by_value", sort: "value", desc: false }))).toEqual(["deal:d", "deal:a", "deal:c", "deal:b"]);
+  });
+
+  it("number fields stored as text sort as numbers", async () => {
+    rpcMock.mockResolvedValue({
+      data: [deal("1", "deal:a", { value: "900" }), deal("2", "deal:b", { value: "10000" }), deal("3", "deal:c", { value: 2500 }), deal("4", "deal:d", {})],
+      error: null,
+    });
+    const out = (await tool("list_entities").run({ drawer: "deals", sort: "value", desc: true }, CTX)) as Out;
+    expect(keys(out)).toEqual(["deal:b", "deal:c", "deal:a", "deal:d"]);
+  });
+
+  it("date ranges skip dates that will not parse", async () => {
+    rpcMock.mockResolvedValue({
+      data: [deal("1", "deal:a", { next_date: "2026-12-1" }), deal("2", "deal:b", { next_date: "2026-11-30" })],
+      error: null,
+    });
+    const out = (await tool("list_entities").run({ drawer: "deals", filter: { next_date: { lte: "2026-12-31" } } }, CTX)) as Out;
+    expect(keys(out)).toEqual(["deal:b"]);
+  });
+
+  it("an unknown view is refused with the names it has", async () => {
+    await expect(run({ view: "follow_up" })).rejects.toThrow(/pipeline, by_value/);
+  });
+
+  it("people follow_up lists only dated pages, oldest first, and flags overdue", async () => {
+    rpcMock.mockResolvedValue({
+      data: [
+        { ...deal("1", "ann@example.org", { next_date: "2000-01-01" }), drawer: "people" },
+        { ...deal("2", "bo@example.org", {}), drawer: "people" },
+        { ...deal("3", "cy@example.org", { next_date: "2999-01-01" }), drawer: "people" },
+      ],
+      error: null,
+    });
+    const out = (await tool("list_entities").run({ drawer: "people", view: "follow_up" }, CTX)) as Out;
+    expect(keys(out)).toEqual(["ann@example.org", "cy@example.org"]);
+    expect(out.entities.map((e) => e.overdue)).toEqual([true, false]);
   });
 });
 

@@ -8,6 +8,8 @@
  * conflict; nothing is picked silently.
  */
 
+import { compareValues, fieldMatches, groupRank, type FilterWant, type ViewGroupBy } from "./views.js";
+
 export type PageRow = {
   readonly id: string;
   readonly owner_handle: string;
@@ -60,10 +62,17 @@ export type EntitySummary = {
 };
 
 export type SummaryOptions = {
-  readonly filter?: Readonly<Record<string, string | number | boolean>>;
+  /** Exact values, or ranges ({lte, gte, lt, gt, exists}); see views.ts. */
+  readonly filter?: Readonly<Record<string, FilterWant>>;
   readonly sort?: string;
   readonly desc?: boolean;
   readonly limit?: number;
+  /** Order by this field's group first (a list view's filter field). */
+  readonly group?: ViewGroupBy;
+  /** The sort field's kind (date, number...): parsed before comparing. */
+  readonly sortKind?: string;
+  /** YYYY-MM-DD for "today" in range bounds; defaults to the clock. */
+  readonly today?: string;
 };
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -83,14 +92,9 @@ function mergeFields(pages: readonly PageRow[]): Record<string, FieldValue> {
   );
 }
 
-function firstValue(f: FieldValue | undefined): unknown {
+export function firstValue(f: FieldValue | undefined): unknown {
   if (!f) return undefined;
   return "value" in f ? f.value : f.values[0];
-}
-
-function compare(a: unknown, b: unknown): number {
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  return String(a).localeCompare(String(b));
 }
 
 function summarise(group: KeyGroup<PageRow>): EntitySummary {
@@ -112,11 +116,23 @@ function summarise(group: KeyGroup<PageRow>): EntitySummary {
   };
 }
 
-function matches(group: KeyGroup<PageRow>, filter: SummaryOptions["filter"]): boolean {
+function matches(group: KeyGroup<PageRow>, filter: SummaryOptions["filter"], today: string): boolean {
   if (!filter) return true;
   return Object.entries(filter).every(([name, want]) =>
-    group.pages.some((p) => p.fields && same(p.fields[name], want)),
+    group.pages.some((p) => fieldMatches(p.fields?.[name], want, today)),
   );
+}
+
+function sorter(opts: SummaryOptions): ((a: EntitySummary, b: EntitySummary) => number) | null {
+  const { sort, group } = opts;
+  if (!sort && !group) return null;
+  return (a, b) => {
+    const byGroup = group
+      ? groupRank(group, firstValue(a.fields[group.field])) - groupRank(group, firstValue(b.fields[group.field]))
+      : 0;
+    if (byGroup !== 0 || !sort) return byGroup;
+    return compareValues(firstValue(a.fields[sort]), firstValue(b.fields[sort]), opts.desc === true, opts.sortKind);
+  };
 }
 
 /** One entry per key, filtered and sorted. `count` is the number of keys. */
@@ -124,20 +140,12 @@ export function summariseEntities(
   rows: readonly PageRow[],
   opts: SummaryOptions,
 ): { count: number; truncated: boolean; entities: EntitySummary[] } {
+  const today = opts.today ?? new Date().toISOString().slice(0, 10);
   const all = groupByKey(rows)
-    .filter((g) => matches(g, opts.filter))
+    .filter((g) => matches(g, opts.filter, today))
     .map(summarise);
-  const sortKey = opts.sort;
-  const sorted = sortKey
-    ? [...all].sort((a, b) => {
-        const av = firstValue(a.fields[sortKey]);
-        const bv = firstValue(b.fields[sortKey]);
-        if (av === undefined || bv === undefined) {
-          return Number(av === undefined) - Number(bv === undefined);
-        }
-        return opts.desc ? compare(bv, av) : compare(av, bv);
-      })
-    : all;
+  const by = sorter(opts);
+  const sorted = by ? [...all].sort(by) : all;
   const limit = opts.limit ?? 100;
   return { count: all.length, truncated: sorted.length > limit, entities: sorted.slice(0, limit) };
 }

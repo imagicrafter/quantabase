@@ -1,3 +1,4 @@
+import { timeZoneWarning } from "../entities/views.js";
 import { doDomainCard } from "../setup/page-plan.js";
 import type { HostReach } from "./host-check.js";
 import { renameWarning } from "./host-rename.js";
@@ -418,6 +419,9 @@ const health: Handler = async (c, me, deps) => {
     ["Template", true, `base${list(h["templates"]).map((t) => `, ${esc(t)}`).join("")}`],
     ["Embedding", embedOk, embedOk ? "the embed function answers" : "the embed function did not answer"],
     ["Model key", h["has_model_key"] === true, h["has_model_key"] ? "stored in Vault" : "not set: the curator cannot run"],
+    deps.timeZoneRejected
+      ? ["Time zone", false, `${esc(timeZoneWarning({ zone: "UTC", rejected: deps.timeZoneRejected }))}. Set ENGINE_TIME_ZONE on the app to a name such as America/Chicago.`]
+      : ["Time zone", true, `${esc(deps.timeZone ?? "UTC")}: today for follow-up and overdue dates. Set ENGINE_TIME_ZONE on the app to change it.`],
     ["Timer", !!object(timer["job"])["schedule"] && timer["enabled"] === true && stop === null, timerText(timer, stop ? shortReason(stop) : null)],
   ];
   const rows = checks.map(([name, ok, text]) => `<tr><td>${ok ? "OK" : "Needs work"}</td><td>${esc(name)}</td><td>${text}</td></tr>`).join("");

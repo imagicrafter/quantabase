@@ -10,6 +10,7 @@ import { noteOf, withNoteHints } from "./session-note.js";
 import { NOTE_MAX_CHARS } from "../sources/session-note.js";
 import { MAX_TARGETS, TRIAGE_SYSTEM, buildTriagePrompt, itemLines, parseTriage, writerSource, type Triage } from "./triage.js";
 import { addUsage, emptyUsage, mergeUsage, type Usage } from "./usage.js";
+import { crmOnlyBlock, fieldsOnlyPlan, withKnownOrganisation } from "./crm.js";
 
 /**
  * The default curator (consensus off): an optional cheap triage, then one
@@ -31,6 +32,8 @@ export type Written =
       readonly pages: readonly PageRow[];
       readonly usage: Usage;
       readonly note: string;
+      /** Triage found nothing for the story but a CRM change: fields only (crm.ts). */
+      readonly crmOnly?: boolean;
     };
 
 function asIndexRow(p: PageRow): IndexRow {
@@ -116,9 +119,11 @@ export async function writeItem(
   // A session note is kept, and its page hints lead (curator/session-note.ts).
   const note = noteOf(item);
   const triage = note ? withNoteHints(note, tri.triage, deps.schema.drawers.map((d) => d.id)) : tri.triage;
-  if (triage && !triage.durable) {
+  if (triage && !triage.durable && !triage.crm) {
     return { stop: true, reason: `triage: ${triage.reason || "nothing durable"}`, usage: tri.usage };
   }
+  // Nothing for the story, but a CRM change: the writer sets fields only.
+  const crmOnly = triage !== null && !triage.durable && triage.crm;
   const pages = await pagesFor(shortlist, triage, lookup);
   const source = writerSource(item.body, triage?.ranges ?? [], note ? NOTE_MAX_CHARS : undefined);
   const user = buildWriterPrompt({
@@ -126,6 +131,7 @@ export async function writeItem(
     ...(triage?.summary ? { summary: triage.summary } : {}),
     ...(triage ? { expected: triage.newPages } : {}),
     people: accountPeople(deps.people ?? [], item.owner_email),
+    ...(crmOnly ? { crmOnly: crmOnlyBlock(deps.schema, triage?.crmReason ?? "") } : {}),
   });
   let usage = tri.usage;
   try {
@@ -144,8 +150,17 @@ export async function writeItem(
     const extra = await indexPagesNamed(done.reply.text, pages, tri.rows, lookup);
     const shown = extra.length > 0 ? [...pages, ...extra] : pages;
     if (extra.length > 0) checked = checkReply(done.reply.text, ctx(shown));
-    const how = note ? `session note (${pages.length} pages)` : triage ? `triage kept it (${pages.length} pages${source.excerpted ? ", excerpts" : ""})` : t ? "triage unusable" : "no triage";
-    return { stop: false, checked, pages: shown, usage, note: `writer ${deps.modelName}; ${how}${extra.length > 0 ? `; ${extra.length} index pages read` : ""}` };
+    if (crmOnly && checked.ok) {
+      const drawerOf = (key: string) => shown.find((p) => p.key === key)?.drawer;
+      const known = (key: string) => shown.some((p) => p.key === key) || tri.rows.some((r) => r.key === key);
+      const hasPage = async (key: string) => known(key) || (await lookup(key).catch(() => null)) !== null;
+      checked = { ok: true, plan: await withKnownOrganisation(fieldsOnlyPlan(checked.plan, deps.schema, drawerOf), hasPage) };
+    }
+    const how = crmOnly ? `crm fields only (${pages.length} pages)` : note ? `session note (${pages.length} pages)` : triage ? `triage kept it (${pages.length} pages${source.excerpted ? ", excerpts" : ""})` : t ? "triage unusable" : "no triage";
+    return {
+      stop: false, checked, pages: shown, usage, note: `writer ${deps.modelName}; ${how}${extra.length > 0 ? `; ${extra.length} index pages read` : ""}`,
+      ...(crmOnly ? { crmOnly: true } : {}),
+    };
   } catch (err) {
     return { stop: false, pages, usage, note: "writer", checked: { ok: false, reason: err instanceof Error ? err.message : "model call failed" } };
   }

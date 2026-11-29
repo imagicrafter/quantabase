@@ -29,6 +29,10 @@ export type ScreenDeps = {
   readonly store: AppStore;
   readonly csrf: Csrf;
   readonly now: () => number;
+  /** The Engine owner's time zone for "today" (ENGINE_TIME_ZONE); UTC when absent. */
+  readonly timeZone?: string;
+  /** ENGINE_TIME_ZONE when it was set but is not a real zone (UTC is used). */
+  readonly timeZoneRejected?: string;
   /** The Fireflies webhook (0081). Absent: the Sources screens show no Connect Fireflies card. */
   readonly fireflies?: FirefliesScreenDeps;
 };

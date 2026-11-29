@@ -370,6 +370,12 @@ code.address { overflow-wrap: anywhere; word-break: break-all; }
 .tabs a { padding: 6px 12px; color: var(--soft); border-bottom: 2px solid transparent; }
 .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--good); }
 .tabs a:hover { text-decoration: none; color: var(--ink); }
+/* List views on a drawer (list-views.ts): tabs, overdue rows, stage groups. */
+.view-tabs { flex-wrap: wrap; }
+.page-table tr.overdue td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.view-group { margin: 0 0 10px; }
+.view-group > summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
+.view-group > summary .count { color: var(--soft); font-weight: 400; margin-left: 4px; }
 
 /* ── one page: properties, text, links ────────────────────────────────── */
 .page-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }

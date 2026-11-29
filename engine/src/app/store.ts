@@ -39,6 +39,11 @@ export type DrawerQuery = {
   readonly limit: number;
 };
 
+export type EntityRowsOptions = { readonly hasField?: string };
+export type EntityRows = { readonly rows: Row[]; readonly truncated: boolean };
+/** The most rows app_entity_rows is asked for. */
+export const ENTITY_ROWS_CAP = 2000;
+
 export type AppStore = {
   readonly whoami: (email: string) => Promise<Row | null>;
   readonly reviews: (email: string, status: string | null) => Promise<Row[]>;
@@ -56,6 +61,12 @@ export type AppStore = {
   // the Knowledge screens (0058)
   readonly knowledgeTree: (email: string) => Promise<Row>;
   readonly drawerPages: (email: string, q: DrawerQuery) => Promise<Row>;
+  /**
+   * The person's own page headers in these drawers, for list views (0087); at
+   * most 2000. hasField: only pages holding that field, oldest value first.
+   * truncated: more pages matched than were returned.
+   */
+  readonly entityRows: (email: string, drawers: readonly string[], opts?: EntityRowsOptions) => Promise<EntityRows>;
   readonly pageView: (email: string, id: string) => Promise<Row | null>;
   readonly pageLinks: (email: string, id: string) => Promise<Row | null>;
   readonly pin: (email: string, id: string, pin: boolean) => Promise<boolean>;
@@ -194,6 +205,12 @@ export const liveStore: AppStore = {
         p_sort: q.sort, p_desc: q.desc, p_offset: q.offset, p_limit: q.limit,
       }),
     ) ?? {},
+  entityRows: async (email, drawers, opts) => {
+    const data = obj(await rpc("app_entity_rows", {
+      p_email: email, p_drawers: [...drawers], p_has_field: opts?.hasField ?? null, p_limit: ENTITY_ROWS_CAP,
+    }));
+    return { rows: list(data?.["rows"]), truncated: data?.["truncated"] === true };
+  },
   pageView: async (email, id) => obj(await rpc("app_page_view", { p_email: email, p_id: id })),
   pageLinks: async (email, id) => obj(await rpc("app_page_links", { p_email: email, p_id: id })),
   pin: async (email, id, pin) => (await rpc("app_page_pin", { p_email: email, p_id: id, p_pin: pin })) === true,

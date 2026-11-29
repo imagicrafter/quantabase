@@ -89,7 +89,9 @@ goes through two steps:
    characters, numbered lines) and a compact page index, and answers whether
    anything is durable, which pages to update, which new pages may be needed,
    which line ranges matter, and a short summary. Nothing durable: the item
-   ends as "no change" and the writer is never called. A triage reply that
+   ends as "no change" and the writer is never called, unless triage also
+   says the item states a CRM change (`crm`): then the writer sets fields
+   only (docs/templates.md, "CRM fields"). A triage reply that
    cannot be read never drops an item: the writer reads it as before.
 2. **Writer** (`writer_model`: `anthropic-claude-sonnet-5.5`, the default, or
    `anthropic-claude-5.5-haiku`). It reads only the pages triage named (and

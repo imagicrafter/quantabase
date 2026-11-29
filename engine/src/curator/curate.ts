@@ -3,7 +3,8 @@ import { alreadyHas, newPage, sourceRef, updatedPage, withUpdateLine, type Gener
 import { inline, screen } from "./guard.js";
 import { itemKeys, sourceKeyRules } from "./keys.js";
 import { MAX_OUTPUT_TOKENS, OUTPUT_TOKENS_CEILING, type ModelBackend } from "./model.js";
-import { checkReply, eventsRule, type CheckResult, type PlannedNewPage, type PlannedUpdate } from "./output.js";
+import { checkReply, eventsRule, type CheckResult, type Plan, type PlannedNewPage, type PlannedUpdate } from "./output.js";
+import { planKeyLinks, planTitleLinks } from "./links.js";
 import { judgeNewPage, judgeUpdate } from "./policy.js";
 import { removalShare, type Tuning } from "./tuning.js";
 import { dropRepeats } from "./dedupe.js";
@@ -18,6 +19,8 @@ import { rulesOf, strongRouting } from "./quality.js";
 import { acceptedIdentities } from "./identity.js";
 import { fileByName } from "./namematch.js";
 import { writeItem } from "./writer.js";
+import { touchContacts, withoutFutureContacts } from "./contacts.js";
+import { fieldsOnlyPlan } from "./crm.js";
 import { accountPeople, dropAccountPages, ownerPerson, type AccountPerson } from "./accounts.js";
 import { factCheck } from "./factcheck.js";
 import { factSource } from "./session-note.js";
@@ -89,6 +92,10 @@ export type ItemResult = {
   readonly triaged?: boolean;
   /** The narrative check left out everything as content judgements (narrative.ts): no change. */
   readonly narrative?: boolean;
+  /** Triage found nothing for the story but a CRM change: the writer set fields only (crm.ts). */
+  readonly crmOnly?: boolean;
+  /** People and organisation pages whose last_contact this item moved forward (0086). */
+  readonly contacts?: number;
 };
 
 const SHORTLIST_SIZE = 8;
@@ -149,13 +156,15 @@ function shaped(page: Record<string, unknown>, line: string | undefined, item: C
   return { ...page, body: withUpdateLine(page["body"], { heading: shape.updatesHeading, max: shape.updatesMax, date: itemDate(item), text: line }) };
 }
 
-async function handleUpdate(item: ClaimedItem, u: PlannedUpdate, page: PageRow, deps: CurateDeps, gen: Generated, identity?: Identity): Promise<Step> {
+async function handleUpdate(
+  item: ClaimedItem, u: PlannedUpdate, page: PageRow, deps: CurateDeps, gen: Generated, identity?: Identity, labels: readonly string[] = [],
+): Promise<Step> {
   const ref = sourceRef(item);
   const verdict = judgeUpdate(u, page, deps.schema, item.released, removalShare(deps.tuning?.publisherAsk));
   let reasons: readonly string[] = verdict.apply ? [] : verdict.reasons;
   if (verdict.apply) {
     try {
-      const next = shaped(updatedPage(page, u, ref, gen, identity), u.update_line, item, deps);
+      const next = shaped(updatedPage(page, u, ref, gen, identity, labels), u.update_line, item, deps);
       const saved = await deps.store.savePage(item.id, next, page.content_hash);
       return { applied: [saved.id], queued: 0 };
     } catch (err) {
@@ -179,7 +188,9 @@ async function handleUpdate(item: ClaimedItem, u: PlannedUpdate, page: PageRow, 
 async function handleNewPage(item: ClaimedItem, n: PlannedNewPage, deps: CurateDeps, gen: Generated): Promise<Step> {
   const drawer = deps.schema.drawers.find((d) => d.id === n.drawer);
   const page = shaped(newPage(n, drawer?.sections ?? [], item.topics, sourceRef(item), gen), n.update_line, item, deps);
-  const verdict = judgeNewPage(n, deps.schema, item.released);
+  const judged = judgeNewPage(n, deps.schema, item.released);
+  // A page a fields-only (CRM) item proposes always waits for the owner (crm.ts).
+  const verdict = (n.review ?? []).length > 0 ? { apply: false, reasons: [...(judged.apply ? [] : judged.reasons), ...(n.review ?? [])] } : judged;
   if (verdict.apply) {
     try {
       const saved = await deps.store.savePage(item.id, page, null);
@@ -259,6 +270,8 @@ type Decided = {
   readonly routing: string;
   readonly agreed: { readonly agreement?: number };
   readonly escalated: boolean;
+  /** Fields-only mode (crm.ts): triage found only a CRM change. */
+  readonly crmOnly?: boolean;
 };
 
 /** Consensus on: two runs, a tiebreak when they disagree, and the strong model where judgement matters. */
@@ -295,6 +308,26 @@ async function viaConsensus(item: ClaimedItem, shortlist: readonly PageRow[], in
   return { ...base, checked, usage, routing: routing.note, escalated, modelName };
 }
 
+/**
+ * Key-form links in the plan's text named by title (links.ts): titles from
+ * the pages shown, the index and the plan's new pages, and one lookup for
+ * keys none of those name. A key no page answers to is left as written.
+ */
+async function linkedByTitle(item: ClaimedItem, deps: CurateDeps, plan: Plan, shown: readonly PageRow[], index: readonly IndexRow[]): Promise<Plan> {
+  const wanted = planKeyLinks(plan);
+  if (wanted.length === 0) return plan;
+  const titles = new Map<string, string>();
+  for (const r of index) titles.set(r.key.toLowerCase(), r.title);
+  for (const p of shown) titles.set(p.key.toLowerCase(), p.title);
+  for (const n of plan.newPages) titles.set(n.key.toLowerCase(), n.title);
+  const unknown = wanted.filter((k) => !titles.has(k));
+  if (unknown.length > 0) {
+    const rows = await deps.store.candidates(item.id, unknown, "", Math.min(unknown.length, 20)).catch(() => []);
+    for (const r of rows) if (unknown.includes(r.key.toLowerCase())) titles.set(r.key.toLowerCase(), r.title);
+  }
+  return planTitleLinks(plan, titles);
+}
+
 /** Apply a checked plan: creates on known keys become updates, names are matched, then each change is saved or queued. */
 async function applyPlan(
   item: ClaimedItem, deps: CurateDeps, d: Decided & { readonly checked: { ok: true } & CheckResult }, done: readonly string[], index: readonly IndexRow[] = [],
@@ -304,10 +337,12 @@ async function applyPlan(
   const touched = [...done];
   // The owner and account users never get a person page.
   const own = dropAccountPages(d.checked.plan, accountPeople(deps.people ?? [], item.owner_email), deps.schema);
-  const start = own.plan;
+  // A model's last_contact more than a day ahead is left out (contacts.ts).
+  const start = withoutFutureContacts(own.plan, deps.now());
   const droppedAll = [...(start.dropped ?? []), ...own.dropped];
   const how = {
     consensus: d.label, ...spent(d.usage), routing: d.routing, ...d.agreed, ...(d.escalated ? { escalated: true } : {}),
+    ...(d.crmOnly ? { crmOnly: true } : {}),
     ...(droppedAll.length > 0 ? { dropped: droppedAll } : {}),
     ...((d.checked.plan.repaired ?? []).length > 0 ? { repaired: d.checked.plan.repaired } : {}),
   };
@@ -323,14 +358,18 @@ async function applyPlan(
     const named = await fileByName(resolved.plan, resolved.shortlist, item, deps, lookupFor(item, deps), index);
     touched.push(...named.done.filter((id) => !touched.includes(id)));
     const pagesShown = named.shortlist;
-    const plan = dropRepeats(named.plan, pagesShown);
+    // Fields-only (CRM): a create that became an update of an existing page is cut to fields again.
+    const cut = d.crmOnly ? fieldsOnlyPlan(named.plan, deps.schema, (key) => pagesShown.find((p) => p.key === key)?.drawer) : named.plan;
+    const plan = await linkedByTitle(item, deps, dropRepeats(cut, pagesShown), pagesShown, index);
+    // The only labels a new dated list line may carry: exact titles the item knows.
+    const labels = [item.title ?? "", ...pagesShown.map((p) => p.title), ...index.map((r) => r.title)].filter((t) => t.trim() !== "");
     for (const u of plan.updates) {
       const page = pagesShown.find((p) => p.key === u.key);
       if (!page) continue;
       const identity = identityFor(item, u, page, deps);
       const empty = u.patches.length === 0 && Object.keys(u.fields).length === 0 && u.related.length === 0
         && (u.aliases ?? []).length === 0 && !identity;
-      if (!empty) steps.push(await handleUpdate(item, u, page, deps, gen, identity));
+      if (!empty) steps.push(await handleUpdate(item, u, page, deps, gen, identity, labels));
     }
     for (const n of plan.newPages) steps.push(await handleNewPage(item, n, deps, gen));
   } catch (err) {
@@ -358,7 +397,18 @@ async function applyPlan(
   return { outcome, pages, queued, ...how, ...reason, ...(narrative ? { narrative: true } : {}) };
 }
 
+/**
+ * One item, then contact tracking (contacts.ts, 0086): whatever the model
+ * wrote, a closed item moves last_contact forward on the people and
+ * organisation pages its addresses name. Never for a failed or held item.
+ */
 export async function curateItem(item: ClaimedItem, deps: CurateDeps): Promise<ItemResult> {
+  const result = await decideItem(item, deps);
+  const contacts = await touchContacts(item, result.outcome, deps.store, deps.schema);
+  return contacts > 0 ? { ...result, contacts } : result;
+}
+
+async function decideItem(item: ClaimedItem, deps: CurateDeps): Promise<ItemResult> {
   if (!item.released) {
     const held = screen(item.title, item.body);
     if (held.flagged) {
@@ -390,7 +440,10 @@ export async function curateItem(item: ClaimedItem, deps: CurateDeps): Promise<I
     const fc = t && w.checked.ok ? await factCheck(w.checked.plan, factSource(item), t, item.id, ownerPerson(deps.people ?? [], item.owner_email)) : null;
     const checked: CheckResult = fc && w.checked.ok ? { ok: true, plan: fc.plan } : w.checked;
     const usage = fc ? mergeUsage(w.usage, fc.usage) : w.usage;
-    decided = { checked, shortlist: w.pages, label: "single", usage, modelName: deps.modelName, routing: fc ? `${w.note}; fact checked` : w.note, agreed: {}, escalated: false };
+    decided = {
+      checked, shortlist: w.pages, label: "single", usage, modelName: deps.modelName, routing: fc ? `${w.note}; fact checked` : w.note,
+      agreed: {}, escalated: false, ...(w.crmOnly ? { crmOnly: true } : {}),
+    };
   } else {
     decided = await viaConsensus(item, shortlist, index, deps);
   }

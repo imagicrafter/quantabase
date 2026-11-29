@@ -67,7 +67,10 @@ export type PlannedUpdate = Omit<z.infer<typeof Update>, "related" | "identities
   /** Names to add to the page's aliases (a name match, curate.ts). */
   readonly aliases?: readonly string[];
 };
-export type PlannedNewPage = Omit<z.infer<typeof NewPage>, "related"> & Linked;
+export type PlannedNewPage = Omit<z.infer<typeof NewPage>, "related"> & Linked & {
+  /** Why this new page waits for the owner's yes whatever the drawer's rules say (crm.ts). */
+  readonly review?: readonly string[];
+};
 
 export type Plan = {
   readonly updates: readonly PlannedUpdate[];
@@ -346,15 +349,24 @@ function checkNewPage(n: PlannedNewPage, ctx: CheckContext): Entry<PlannedNewPag
   // it becomes an update of that page (resolve.ts).
   if (/[\r\n]/.test(n.title) || /[\r\n]/.test(n.description ?? "")) return { value: null, dropped: [`${who}: title and description are one line`] };
   const fields = keepFields(drawer, n.fields, who);
-  const headings = n.sections.map((s) => norm(s.heading));
+  // A section with nothing in it is never written (a page reads as an article, not a form).
+  const sections = n.sections.filter((s) => !isEmptySection(s.text));
+  if (sections.length < n.sections.length) repaired.push(`${who}: ${n.sections.length - sections.length} empty section(s) left out`);
+  const headings = sections.map((s) => norm(s.heading));
   if (new Set(headings).size !== headings.length) return { value: null, dropped: [`${who}: section headings must differ`] };
-  if (n.sections.some((s) => /[\r\n#]/.test(s.heading))) return { value: null, dropped: [`${who}: a section heading is one line of plain text`] };
+  if (sections.some((s) => /[\r\n#]/.test(s.heading))) return { value: null, dropped: [`${who}: a section heading is one line of plain text`] };
   // The page on this same key is the page this create becomes a patch of.
   const others = ctx.shortlist.filter((c) => c.key !== key);
-  if (n.sections.some((s) => leakedLines(s.text, others, ctx.sourceText).length > 0)) {
+  if (sections.some((s) => leakedLines(s.text, others, ctx.sourceText).length > 0)) {
     return { value: null, dropped: [`${who}: the new page copies text from another page`] };
   }
-  return { value: { ...n, key, fields: fields.value ?? {} }, dropped: fields.dropped, repaired };
+  return { value: { ...n, key, sections, fields: fields.value ?? {} }, dropped: fields.dropped, repaired };
+}
+
+/** Text with nothing to read: blank, only dashes or dots, or a TBD/TBC/TODO placeholder. "None." is kept. */
+export function isEmptySection(text: string): boolean {
+  const t = text.replace(/[\s*_()[\]\-.:\u2013\u2014]+/g, " ").trim().toLowerCase();
+  return t === "" || /^(tbd|tbc|todo)$/.test(t);
 }
 
 function dedupe(keys: readonly string[]): readonly string[] {

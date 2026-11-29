@@ -43,6 +43,13 @@ export type Triage = {
   readonly newPages: readonly { readonly drawer: string; readonly title: string }[];
   /** 1-based inclusive line ranges of the numbered item. */
   readonly ranges: readonly (readonly [number, number])[];
+  /**
+   * The item states a CRM change (a deal stage or value, a next step or date,
+   * a role or organisation, a new client or prospect). With durable false the
+   * writer still runs, for fields only (crm.ts).
+   */
+  readonly crm: boolean;
+  readonly crmReason: string;
 };
 
 /** The item's lines, long ones split at LINE_CHARS, within TRIAGE_MAX_CHARS. */
@@ -68,16 +75,25 @@ export function numbered(lines: readonly string[]): string {
 const DRAWER_LINE = (schema: EntitySchema): string[] =>
   schema.drawers.map((d) => `- ${d.id}: ${d.label}${d.signals.length > 0 ? `; make one when: ${d.signals.join("; ")}` : ""}`);
 
+/** What counts as a CRM change: fields, not story (crm.ts). */
+export const CRM_CHANGE =
+  "a new or changed deal stage or value; a new next step or next date; a person's new role or organisation; " +
+  "a new client, prospect or partner relationship; a deal opened, won or lost";
+
 const OUTPUT = `OUTPUT (one JSON object, nothing else)
 {"durable": true|false,
  "reason": "<one line: why, or why nothing is durable>",
+ "crm": true|false,
+ "crm_reason": "<one line: the CRM change, or empty>",
  "summary": "<3 to 6 sentences: who, what was decided or learned, dates and amounts>",
  "targets": ["<index key of a page this item should update>"],
  "new_pages": [{"drawer": "<drawer>", "title": "<short title>"}],
  "excerpts": [[<first line>, <last line>]]}
 targets: at most ${MAX_TARGETS}, only keys from the PAGE INDEX. new_pages: only for an entity with no page in the index.
 excerpts: the line ranges (numbers on the left of the item) that hold the durable facts, at most ${MAX_RANGES} ranges; \
-leave out greetings, small talk and logistics.`;
+leave out greetings, small talk and logistics.
+crm: true when the item states a CRM change (${CRM_CHANGE}), even when nothing else is durable \
+(durable false): the writer then sets those fields only. Who is away or available, and when, is never a CRM change.`;
 
 export function buildTriagePrompt(
   item: ClaimedItem, index: readonly IndexRow[], schema: EntitySchema, blockId: string = newBlockId(), lean?: DeskEditor,
@@ -119,6 +135,8 @@ const Reply = z
     targets: z.array(z.string().max(200)).max(40).optional(),
     new_pages: z.array(z.object({ drawer: z.string().max(60), title: z.string().max(200) }).passthrough()).max(20).optional(),
     excerpts: z.array(z.array(z.number().int()).length(2)).max(60).optional(),
+    crm: z.boolean().optional(),
+    crm_reason: z.string().max(1000).optional(),
   })
   .passthrough();
 
@@ -152,6 +170,8 @@ export function parseTriage(
     targets,
     newPages,
     ranges,
+    crm: r.data.crm === true,
+    crmReason: inline(r.data.crm_reason ?? "", 300),
   };
 }
 

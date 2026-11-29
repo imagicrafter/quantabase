@@ -1,5 +1,6 @@
 import type { DrawerDef } from "../entities/templates.js";
 import { domainOf } from "./keys.js";
+import { isFreeMail } from "../sources/mail-contacts.js";
 import type { PageRow } from "./store.js";
 
 /**
@@ -37,6 +38,7 @@ function problem(value: string, page: PageRow, drawer: DrawerDef, source: string
   if (!field) return "this drawer keeps no identities";
   if (field === "emails" && !EMAIL.test(value)) return "not an email address";
   if (field === "domains" && !DOMAIN.test(value)) return "not a domain";
+  if (field === "domains" && isFreeMail(value)) return "a free-mail domain is not an organisation";
   if (value === page.key || seen.includes(value)) return "already on the page";
   const text = source.toLowerCase();
   if (!text.includes(value)) return "not written in the item";

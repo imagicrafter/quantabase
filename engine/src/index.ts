@@ -10,6 +10,7 @@ import type { Context } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
 import { env } from "./env.js";
+import { timeZoneWarning } from "./entities/views.js";
 import { currentAccess } from "./config/settings.js";
 import { logger } from "./log/logger.js";
 import { requireAuth } from "./auth/middleware.js";
@@ -299,6 +300,9 @@ app.notFound(notFoundPage);
 if (env.NODE_ENV !== "test") {
   // A new Engine with no SETUP_CODE makes its one-time claim code now.
   await startFirstRun(liveFirstRunDeps(currentMode));
+  // A mistyped ENGINE_TIME_ZONE never stops the boot: UTC is used, said here and on Health.
+  const tzWarning = timeZoneWarning(env.ENGINE_TIME_ZONE);
+  if (tzWarning) logger.warn({ engine_time_zone: env.ENGINE_TIME_ZONE.rejected }, tzWarning);
   // An app update can ship migrations the database does not have yet.
   void warnPendingAtBoot(liveDatabase(), currentMode);
   // A run the previous process left "running" would block every tick until
