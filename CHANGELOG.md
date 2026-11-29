@@ -9,6 +9,21 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## 1.0.0-rc.9 - 2026-11-28
+
+**Updating:** Force Rebuild and Deploy. If automatic database updates are on,
+the new update (migration 0084) is applied by the deploy; otherwise apply it
+on the Database screen.
+
+- **A ticket you close stays closed.** Closing a Pipeline ticket used to open
+  a fresh copy a few seconds later while its cause was still the latest one.
+  Now each ticket belongs to the problem it is about: closing it is final for
+  that problem, and only a new one (a new failed run, a newly failed or held
+  item, a new month's budget) opens a new ticket. A curator that keeps
+  failing keeps one ticket, updated each run. The update closes a copy of the
+  curator ticket that the old behaviour made; a copy of another kind stays
+  open until you close it once.
+
 ## 1.0.0-rc.8 - 2026-11-28
 
 **Updating:** Force Rebuild and Deploy. No database update in this release.
