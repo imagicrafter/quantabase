@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { curateItem } from "../../src/curator/curate.js";
-import { StoreError } from "../../src/curator/store.js";
+import { StoreError, TWIN_MERGE_CODE, TWIN_REVIEW_CODE } from "../../src/curator/store.js";
+import { TOPIC_TWIN_CODE, TOPIC_TWIN_REVIEW } from "../../src/curator/twins.js";
 import { _captureLogsForTests } from "../../src/log/logger.js";
 import { entitySchema } from "../../src/entities/templates.js";
 import { ALL_PAGES, INVOICES, LOYALTY, OVENS, PILOT, TOBIAS, TRICKS, fakeStore, item, modelSaying, page } from "./fixtures.js";
@@ -106,6 +107,7 @@ describe("curateItem: applies by default, waits only in extreme cases", () => {
     expect(r.outcome).toBe("queued");
     expect(f.reviews[0]?.["reasons"]).toEqual(["could not create: that page is shared more widely than this item"]);
   });
+
 });
 
 describe("curateItem: prompt-injection tricks from the eval", () => {
@@ -187,5 +189,71 @@ describe("curateItem: failures and re-runs", () => {
     f.store.savePage.mockRejectedValueOnce(new StoreError("curator_page_save", "42501", "curator_page_save failed"));
     const r = await curateItem(item(), deps(modelSaying(bullet(PILOT.key, "2026-11-19: x happened because y.")), f.store));
     expect(r).toMatchObject({ outcome: "failed" });
+  });
+});
+
+describe("curateItem: a new page whose key the owner has in another topic (0092)", () => {
+  const OLD = page({
+    key: "project:kiln-buy", drawer: "projects", title: "Kiln purchase", topics: ["ct-work"],
+    body: "# Kiln purchase\n\n## Summary\nBuying a kiln.\n\n## Timeline\n- 2026-11-01: quote of 900 from Ember Supply.\n",
+  });
+  const create = {
+    updates: [],
+    new_pages: [{
+      drawer: "projects", key: OLD.key, title: "Kiln purchase", fields: { status: "ordered" },
+      sections: [{ heading: "Timeline", text: "- 2026-11-18: ordered, delivery in May." }],
+    }],
+  };
+  const merge = () => new StoreError("curator_page_save", TWIN_MERGE_CODE, "the same page exists in another topic, only the owner reads both: update that page", OLD.id);
+
+  it("updates the existing owner-only page instead: a different item keeps the old facts", async () => {
+    const f = fakeStore();
+    f.store.savePage.mockRejectedValueOnce(merge());
+    f.store.twinPage.mockResolvedValueOnce(OLD);
+    const r = await curateItem(item(), deps(modelSaying(create), f.store));
+    expect(r.outcome).toBe("applied");
+    expect(f.store.twinPage).toHaveBeenCalledWith("item-1", OLD.id);
+    expect(f.store.mergeTwin).toHaveBeenCalledTimes(1);
+    const [itemId, pageId, next, hash] = f.store.mergeTwin.mock.calls[0]!;
+    expect([itemId, pageId, hash]).toEqual(["item-1", OLD.id, OLD.content_hash]);
+    expect(next["body"]).toContain("quote of 900 from Ember Supply");
+    expect(next["body"]).toContain("ordered, delivery in May");
+    expect(next["body"]).toContain("Buying a kiln.");
+    expect(f.reviews).toHaveLength(0);
+  });
+
+  it("sends it to review with the reason code when merging could widen who reads it", async () => {
+    const f = fakeStore();
+    f.store.savePage.mockRejectedValueOnce(new StoreError("curator_page_save", TWIN_REVIEW_CODE, "the same page exists in another topic; merging could let more people read it, so the owner decides"));
+    const r = await curateItem(item(), deps(modelSaying(create), f.store));
+    expect(r.outcome).toBe("queued");
+    expect(f.store.mergeTwin).not.toHaveBeenCalled();
+    expect(f.reviews).toHaveLength(1);
+    expect(f.reviews[0]).toMatchObject({ kind: "new_page", pageKey: OLD.key, pageId: null, reasons: [TOPIC_TWIN_REVIEW] });
+    expect((f.reviews[0]?.["proposal"] as Record<string, unknown>)["reason_code"]).toBe(TOPIC_TWIN_CODE);
+  });
+
+  it("sends it to review when the page can no longer be read or the merge is refused", async () => {
+    const gone = fakeStore();
+    gone.store.savePage.mockRejectedValueOnce(merge());
+    expect((await curateItem(item(), deps(modelSaying(create), gone.store))).outcome).toBe("queued");
+    expect(gone.reviews[0]?.["reasons"]).toEqual([TOPIC_TWIN_REVIEW]);
+
+    const stale = fakeStore();
+    stale.store.savePage.mockRejectedValueOnce(merge());
+    stale.store.twinPage.mockResolvedValueOnce(OLD);
+    stale.store.mergeTwin.mockRejectedValueOnce(new StoreError("curator_topic_twin_merge", "22023", "the page has changed since it was read; read it again"));
+    expect((await curateItem(item(), deps(modelSaying(create), stale.store))).outcome).toBe("queued");
+    expect(stale.reviews[0]?.["reasons"]).toEqual([TOPIC_TWIN_REVIEW, "could not apply: the page has changed since it was read; read it again"]);
+    expect((stale.reviews[0]?.["proposal"] as Record<string, unknown>)["reason_code"]).toBe(TOPIC_TWIN_CODE);
+  });
+
+  it("writes nothing more when the page already lists this item", async () => {
+    const f = fakeStore();
+    f.store.savePage.mockRejectedValueOnce(merge());
+    f.store.twinPage.mockResolvedValueOnce({ ...OLD, sources: [{ item: "item-1" }] });
+    const r = await curateItem(item(), deps(modelSaying(create), f.store));
+    expect(r.outcome).toBe("applied");
+    expect(f.store.mergeTwin).not.toHaveBeenCalled();
   });
 });

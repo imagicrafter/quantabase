@@ -53,6 +53,11 @@ begin
     return v;
 end $$;
 
+-- 0093: the owner's Share via tag with the list the preview showed.
+create or replace function pg_temp.share(p_email text, p_page uuid, p_topic text) returns jsonb language sql as $$
+    select workspace.app_page_share_via_tag(p_email, p_page, p_topic,
+        array(select (x->>'id')::uuid from jsonb_array_elements(coalesce(workspace.app_page_share_preview(p_email, p_page, p_topic)->'pages', '[]'::jsonb)) x)); $$;
+
 do $$
 declare
     v_ann  workspace.principals := pg_temp.who('pp-ann');
@@ -80,7 +85,10 @@ begin
     perform workspace.curator_page_save(v_id, jsonb_build_object('drawer', 'organisations', 'key', 'pp-hub.example',
         'title', 'Hub', 'topics', '[]'::jsonb, 'body', '# Hub',
         'related', '["pp-priv.example", "pp-pub.example"]'::jsonb), null);
+    -- (The owner's own act, as an import or a save with topics: 0093 hand topics.)
+    perform set_config('kbe.hand_topics', 'on', true);
     update workspace.pages set topics = array['pp-team', 'pp-biz'] where key = 'pp-hub.example';
+    perform set_config('kbe.hand_topics', '', true);
 
     -- ── fix 1: a private item is filed, but its page stays the owner's ───────
     v_priv := pg_temp.item('pp-private', '{"private": true}');
@@ -97,6 +105,9 @@ begin
     perform workspace.curator_item_file(v_pub, array['pp-team', 'pp-biz'], 'none');
     perform workspace.curator_page_save(v_pub, pg_temp.page('pp-pub.example', 'Public Corp', '["pp-biz", "pp-team"]', v_pub), null);
     assert not (select private from workspace.pages where key = 'pp-pub.example'), 'a page from an ordinary item is not';
+    -- 0093: an auto-filed page is shared by source tags only; Ann shares this one via tag.
+    perform pg_temp.share('ann@pp.example', (select id from workspace.pages where key = 'pp-pub.example'), 'pp-team');
+    perform pg_temp.share('ann@pp.example', (select id from workspace.pages where key = 'pp-pub.example'), 'pp-biz');
 
     assert pg_temp.reach('sub-pp-ann', 'pp-priv.example') = v_all, format('owner reads her private page everywhere: %s', pg_temp.reach('sub-pp-ann', 'pp-priv.example'));
     assert pg_temp.reach('sub-pp-bob', 'pp-priv.example') = array[]::text[], format('another admin reads it nowhere: %s', pg_temp.reach('sub-pp-bob', 'pp-priv.example'));
@@ -151,9 +162,10 @@ begin
     end;
     assert v_ok, 'only the owner clears it';
 
-    -- The grant preview leaves private pages out.
+    -- The grant preview leaves private pages out (0093: it counts by the share list).
     v_text := workspace.admin_grant_preview('ann@pp.example', 'bob@pp.example', 'pp-team', true)->>'preview';
-    assert v_text like '%holds 2 pages they will see. 2 private pages stay visible only to their owner.%'
+    -- (Public Corp now also has the untagged private item among its sources: no longer shared.)
+    assert v_text like '%holds 1 pages they will see. 3 more pages are filed under it but stay visible only to their owner%'
        and v_text not like '%Private Corp%', format('preview: %s', v_text);
 
     -- ── fix 2: backfill: private and personal sources ───────────────────────

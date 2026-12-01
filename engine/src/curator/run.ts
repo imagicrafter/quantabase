@@ -7,11 +7,15 @@ import { extractJsonObject } from "./output.js";
 import { DEFAULT_TRIAGE, doInference, outputLimit, type InferenceOptions, type ModelBackend } from "./model.js";
 import { addUsage, emptyUsage, mergeUsage, usageStats, type Usage } from "./usage.js";
 import { SUMMARY_SYSTEM, buildSummaryPrompt } from "./prompt.js";
-import type { ApprovedReview, Store } from "./store.js";
+import { StoreError, type ApprovedReview, type Store } from "./store.js";
+import type { EntitySchema } from "../entities/templates.js";
+import { TOPIC_TWIN_REVIEW, topicTwinOf } from "./twins.js";
+import { approvedTwinPage, mergeIntoTwin } from "./topic-twin.js";
 import type { Patch } from "../entities/sections.js";
 import { duplicateThresholds } from "./quality.js";
 import { DeadlineError, HARD_CAP_MS, HEARTBEAT_MS, HOLDER, LEASE_SECONDS, withDeadline } from "./lease.js";
-import { fileBacklog, makeFiler, type Filer } from "./topic-filing.js";
+import { fileDueItems, makeFiler, type Filer } from "./topic-filing.js";
+import { fileDuePages, fileRequest, gapPass } from "./topic-refile.js";
 
 /**
  * One curator tick. In order:
@@ -60,31 +64,71 @@ function counter(): { stats: TickStats; add: (k: string, n?: number) => void } {
   return { stats, add: (k, n = 1) => void (stats[k] = Number(stats[k] ?? 0) + n) };
 }
 
-async function applyReview(r: ApprovedReview, deps: TickDeps & { now: () => Date }): Promise<"applied" | "stale"> {
+type ReviewResult = "applied" | "stale" | "requeued";
+type ReviewDeps = TickDeps & { now: () => Date; schema: EntitySchema };
+
+const generatedOf = (p: Record<string, unknown>, deps: ReviewDeps): Generated =>
+  (p["generated"] as Generated | undefined) ?? { by: "curator", model: "unknown", at: deps.now().toISOString() };
+
+/**
+ * An approved new page whose key the owner now holds in another topic
+ * (0092). KBT01: the owner-only page is updated with it instead (the old
+ * text stays). KBT02, or a merge that can no longer be made: the review goes
+ * back to pending with the twin reason code, so the owner sees it again and
+ * their next yes makes the page. Never left stale.
+ */
+async function applyNewPage(r: ApprovedReview, ref: SourceRef, deps: ReviewDeps): Promise<ReviewResult> {
+  const page = r.proposal["page"] as Record<string, unknown>;
+  try {
+    await deps.store.savePage(r.item_id, page, null);
+    return "applied";
+  } catch (err) {
+    const twin = topicTwinOf(err);
+    if (!twin) throw err;
+    if (twin.kind === "merge" && (await mergeApproved(r, twin.pageId, page, ref, deps))) return "applied";
+    await deps.store.retwinReview(r.id, TOPIC_TWIN_REVIEW);
+    logger.info({ review: r.id }, "curator: approved page meets a page in another topic; back to the owner");
+    return "requeued";
+  }
+}
+
+async function mergeApproved(r: ApprovedReview, pageId: string, page: Record<string, unknown>, ref: SourceRef, deps: ReviewDeps): Promise<boolean> {
+  try {
+    const gen = generatedOf(r.proposal, deps);
+    const done = await mergeIntoTwin(deps.store, r.item_id, pageId, (twin) => approvedTwinPage(twin, page, ref, gen, deps.schema));
+    return done.saved !== null;
+  } catch (err) {
+    if (err instanceof StoreError && err.code === "22023") return false;
+    throw err;
+  }
+}
+
+async function applyReview(r: ApprovedReview, deps: ReviewDeps): Promise<ReviewResult> {
   const p = r.proposal;
   const ref = p["ref"] as SourceRef | undefined;
   if (!ref) return "stale";
-  if (r.kind === "new_page") {
-    await deps.store.savePage(r.item_id, p["page"] as Record<string, unknown>, null);
-    return "applied";
-  }
+  if (r.kind === "new_page") return applyNewPage(r, ref, deps);
   const update = p["update"] as
     | { patches: Patch[]; fields: Record<string, string | number>; related?: readonly string[] }
     | undefined;
   const page = (await deps.store.candidates(r.item_id, [r.page_key], "", 1)).find((c) => c.key === r.page_key);
   if (!update || !page) return "stale";
   if (alreadyHas(page, r.item_id)) return "applied";
-  const gen = (p["generated"] as Generated | undefined) ?? { by: "curator", model: "unknown", at: deps.now().toISOString() };
+  const gen = generatedOf(p, deps);
   // Patches are anchored by section, so they usually still apply to a page
   // that changed since; if not, the review goes stale for a person to redo.
   await deps.store.savePage(r.item_id, updatedPage(page, update, ref, gen), page.content_hash);
   return "applied";
 }
 
-async function applyReviews(deps: TickDeps & { now: () => Date }, add: (k: string) => void): Promise<void> {
+async function applyReviews(deps: ReviewDeps, add: (k: string) => void): Promise<void> {
   for (const r of await deps.store.approvedReviews(20)) {
     try {
       const result = await applyReview(r, deps);
+      if (result === "requeued") {
+        add("reviews_requeued");
+        continue;
+      }
       await deps.store.markReview(r.id, result);
       add(result === "applied" ? "reviews_applied" : "reviews_stale");
     } catch (err) {
@@ -239,7 +283,7 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
   stats["consensus"] = consensus.enabled;
   const spend = { usage: emptyUsage() };
   const note = (u: Usage | undefined) => void (spend.usage = mergeUsage(spend.usage, u ?? emptyUsage()));
-  await applyReviews(deps, add);
+  await applyReviews({ ...deps, schema }, add);
   // The owner and account users never get a person page (0070); a failed read leaves only the item's owner.
   const people = await (deps.store.accountPeople?.() ?? Promise.resolve([])).catch((err: unknown) => {
     logger.warn({ error: err instanceof Error ? err.message : "error" }, "curator: account people not read");
@@ -248,7 +292,7 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
   const curate = { ...curateDeps(deps, settings.model, model, schema, consensus, make, stats), people, tuning };
   const topics = topicFiling(deps.store, consensus, make);
   await curateItems(curate, mode, settings.batchSize, clock, add, note, (k, v) => void (stats[k] = v), topics?.filer);
-  if (topics) await topics.backlog(clock, add, note);
+  if (topics) await topics.pages(clock, add, note);
   const summaries = await writeSummaries(deps, model, settings.model, tuning.summaryLength ?? "standard", clock, add);
   note(summaries);
   Object.assign(stats, usageStats(spend.usage), summaryStats(summaries, settings.model));
@@ -258,25 +302,49 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
 type ModelSettings = Awaited<ReturnType<Store["consensus"]>>;
 
 /**
- * Automatic topics (0089) with the cheap triage model: a filer for new
- * items and the one-time filing of existing pages. Null on a store without
- * them (a database before 0089 answers with no catalogue, and filing is skipped).
+ * Automatic topics (0089, 0090) with the cheap triage model: a filer for new
+ * items, then the pages: the owner's filing request (live or dry run), the
+ * pages due for filing (new pages, retries) and, once a day, the gap pass
+ * that makes a topic for unfit pages sharing a theme. Null on a store
+ * without them (a database before 0089 answers with no catalogue, and
+ * filing is skipped). Each step logs and moves on when it fails.
  */
 function topicFiling(store: Store, s: ModelSettings, make: (name: string) => ModelBackend) {
   if (typeof store.topicCatalogue !== "function") return null;
   const name = s.triageModel ?? DEFAULT_TRIAGE;
-  const model = make(name);
+  const ask = { model: make(name), name };
+  const safe = <T>(what: string, p: Promise<T>): Promise<T | null> =>
+    p.catch((err: unknown) => {
+      logger.warn({ error: err instanceof Error ? err.message : "error" }, `curator: ${what} failed`);
+      return null;
+    });
   return {
-    filer: makeFiler(store, model, name),
-    backlog: async (clock: Clock, add: (k: string, n?: number) => void, note: (u: Usage | undefined) => void) => {
-      if (typeof store.backfillNext !== "function") return;
-      const done = await fileBacklog(store, model, name, clock.over).catch((err: unknown) => {
-        logger.warn({ error: err instanceof Error ? err.message : "error" }, "curator: filing existing pages failed");
-        return null;
-      });
-      if (done) {
-        add("pages_filed", done.filed);
-        note(done.usage);
+    filer: makeFiler(store, ask.model, name),
+    pages: async (clock: Clock, add: (k: string, n?: number) => void, note: (u: Usage | undefined) => void) => {
+      if (typeof store.backfillNext !== "function" || typeof store.topicPages !== "function") return;
+      // Items whose filing failed before and whose retry is due (their pages wait for them).
+      const late = await safe("filing items again", fileDueItems(store, ask.model, name, clock.over));
+      if (late) {
+        if (late.filed > 0) add("topics_filed", late.filed);
+        note(late.usage);
+      }
+      const asked = await safe("filing request", fileRequest(store, ask, clock.over));
+      if (asked) {
+        add(asked.dryRun ? "pages_dry_run" : "pages_filed", asked.dryRun ? 1 : asked.filed);
+        if (asked.made > 0) add("topics_made", asked.made);
+        note(asked.usage);
+      }
+      const due = clock.over() ? null : await safe("filing new pages", fileDuePages(store, ask, clock.over));
+      if (due) {
+        if (due.filed > 0) add("pages_filed", due.filed);
+        if (due.unfit > 0) add("pages_unfit", due.unfit);
+        note(due.usage);
+      }
+      const gap = clock.over() ? null : await safe("topic gap pass", gapPass(store, ask));
+      if (gap) {
+        if (gap.made > 0) add("topics_made", gap.made);
+        if (gap.filed > 0) add("pages_filed", gap.filed);
+        note(gap.usage);
       }
     },
   };

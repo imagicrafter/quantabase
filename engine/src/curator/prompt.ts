@@ -166,7 +166,8 @@ function describeDrawer(d: DrawerDef, present: ReadonlySet<string>, schema?: Ent
 function listFormatLines(body: string): string[] {
   return sectionNames(body).flatMap((section) => {
     const ex = listExamples(body, section);
-    return ex.length > 0 ? [`List format (${inline(section, 60)}; copy it): ${ex.map((e) => `"- ${inline(e, 140)}"`).join(" ")}`] : [];
+    // The line's text only: append-bullet's "text" never carries the "- " (the Engine adds it; bullets.ts).
+    return ex.length > 0 ? [`List format (${inline(section, 60)}; copy it as the append-bullet text, with no leading "- "): ${ex.map((e) => `"${inline(e, 140)}"`).join(" ")}`] : [];
   });
 }
 

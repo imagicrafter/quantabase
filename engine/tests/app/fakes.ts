@@ -84,6 +84,12 @@ export function createFakeStore() {
     backup: { repo: null, branch: "main", enabled: false, has_token: false, last_status: null, owner_email: OWNER } as Row,
     backupToken: null as string | null,
     pinned: false,
+    share: { share_topics: [], only_you: ["clients"], can_share: ["clients"], items: 2, private: false,
+      sources: [{ item: "00000000-0000-4000-8000-0000000000f1", source: "gmail", source_id: "thread-<1>", state: "live", topics: [] }] } as Row | null,
+    unlinkGains: ["clients"] as string[],
+    unlinked: [] as string[],
+    sharedVia: [] as string[],
+    sharePages: [{ id: "00000000-0000-4000-8000-0000000000e1", title: "Side <Corp>", drawer: "organisations" }] as Row[],
     // The owner's own names (0077); null: the database is older than 0077.
     names: { display_name: "Owner", page_name: null, page_name_used: "Owner" } as Row | null,
     // READER's suggested contacts from their mail (0080); null: the database is older than 0080.
@@ -389,6 +395,39 @@ export function createFakeStore() {
     markReviewed: async (email, id) => {
       rec("markReviewed", email, id);
       return email === READER && id === PAGE_ID;
+    },
+    shareState: async (email, id) => {
+      rec("shareState", email, id);
+      return email === READER && id === PAGE_ID ? state.share : null;
+    },
+    unlinkPreview: async (email, id, item) => {
+      rec("unlinkPreview", email, id, item);
+      if (email !== READER || id !== PAGE_ID || item !== "00000000-0000-4000-8000-0000000000f1") return null;
+      return { gains: state.unlinkGains, readers: state.unlinkGains.length ? [{ name: "Rita <Fenn>", email: "rita@example.com" }] : [] };
+    },
+    unlinkSource: async (email, id, item, expected) => {
+      rec("unlinkSource", email, id, item, expected);
+      if (email !== READER || id !== PAGE_ID) throw new AppInputError("you have no such page");
+      if ([...expected].sort().join(",") !== [...state.unlinkGains].sort().join(",")) {
+        return { changed: true, gains: state.unlinkGains, readers: [{ name: "Rita <Fenn>", email: "rita@example.com" }] };
+      }
+      state.unlinked = [...state.unlinked, item];
+      return { unlinked: 1, share_topics: state.unlinkGains };
+    },
+    sharePreview: async (email, id, topic) => {
+      rec("sharePreview", email, id, topic);
+      if (email !== READER || id !== PAGE_ID) return null;
+      if (topic !== "clients") throw new AppInputError("the page is not filed under that topic");
+      return { topic, items: 2, pages: state.sharePages };
+    },
+    shareViaTag: async (email, id, topic, expected) => {
+      rec("shareViaTag", email, id, topic, expected);
+      if (email !== READER || id !== PAGE_ID) throw new AppInputError("you have no such page");
+      if (topic !== "clients") throw new AppInputError("the page is not filed under that topic");
+      const now = state.sharePages.map((p) => String(p["id"])).sort();
+      if (now.join(",") !== [...expected].sort().join(",")) return { changed: true, items: 2, pages: state.sharePages };
+      state.sharedVia = [...state.sharedVia, topic];
+      return { tagged: 2, share_topics: [topic] };
     },
     duplicates: async (email) => {
       rec("duplicates", email);

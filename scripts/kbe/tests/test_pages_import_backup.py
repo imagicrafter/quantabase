@@ -95,7 +95,7 @@ def test_topics_come_back_only_when_asked():
     plain = {p.page["key"]: p.page for p in plan_backup(VAULT, owner=OWNER).pages}
     assert all(p["topics"] == [] for p in plain.values())
     result = plan_backup(VAULT, owner=OWNER)
-    assert result.dropped_keys["topics"] == 4
+    assert result.dropped_keys["topics"] == 6  # 4 pages, plus the two 0093 hand-topic pages
     assert result.dropped_keys["reviewed"] == 1
     chosen = {p.page["key"]: p.page for p in plan_backup(VAULT, owner=OWNER, topics=["Other"]).pages}
     assert all(p["topics"] == ["other"] for p in chosen.values())
@@ -130,7 +130,7 @@ def test_cli_dry_run_and_flags(tmp_path):
     ctx, seen = make_context(tmp_path)
     assert cli.main(["pages", "import", str(VAULT), "--owner", OWNER, "--from-backup", "--keep-topics"], ctx) == 0
     text = "\n".join(seen)
-    assert f"Would file 6 pages for {OWNER}; skip 2 files." in text
+    assert f"Would file 8 pages for {OWNER}; skip 2 files." in text
     assert "Topics: each page's own, from the backup" in text
     assert ctx.runner.calls == []
     ctx, _ = make_context(tmp_path)
@@ -154,7 +154,7 @@ def test_apply_sends_restore_pages_people_first(tmp_path):
     ctx, _ = make_context(tmp_path)
     store = Store()
     counts = pages.apply(store, plan_backup(VAULT, owner=OWNER), OWNER, ctx, restore=True)
-    assert counts["created"] == 6
+    assert counts["created"] == 8
     sent = [args["p_page"] for _, args in store.calls]
     assert sent[0]["drawer"] == "people" and sent[1]["drawer"] == "organisations"
     assert all(p["restore"] is True for p in sent)
@@ -166,6 +166,18 @@ def test_apply_stops_when_the_database_is_too_old_to_restore(tmp_path):
     with pytest.raises(KbeError, match="0078"):
         pages.apply(store, plan_backup(VAULT, owner=OWNER), OWNER, ctx, restore=True)
     assert len(store.calls) == 1
+
+
+def test_hand_topics_round_trip_and_absent_means_none():
+    """0093: a page with no sources shares only the topics its owner set by
+    hand. The backup writes them; a restore sends them back, and a page the
+    curator filed (no hand_topics in the backup) comes back with none."""
+    back = restored(OWNER)
+    assert back["concept:hand-shared"]["hand_topics"] == ["consulting"]
+    assert back["concept:hand-shared"]["topics"] == ["consulting"]
+    assert "hand_topics" not in back["concept:filed-only"]
+    assert back["concept:filed-only"]["topics"] == ["consulting"]
+    assert "hand_topics" not in back["concept:hand-shared"]["fields"]
 
 
 def test_a_private_page_stays_private_after_a_restore(tmp_path):

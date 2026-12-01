@@ -135,3 +135,8 @@ export function storeFailure(c: Context, area: Area, err: unknown): Response {
 }
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Only a same-site path back into the app. */
+export function safeBack(raw: string | undefined, fallback: string): string {
+  return raw && /^\/app\/[A-Za-z0-9/_?=&%.:@-]*$/.test(raw) && !raw.startsWith("//") ? raw : fallback;
+}

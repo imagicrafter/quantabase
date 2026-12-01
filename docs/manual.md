@@ -484,8 +484,8 @@ by itself. There is no queue to approve.
 cheap model (the triage model) reads the item's title and first 3,000
 characters with the owner's topic list. Each topic shows its plain
 description, its page count and the titles of its three latest pages, so
-the list reflects what the owner keeps building. The model picks one or two
-topics and says whether the item is personal:
+the list reflects what the owner keeps building. The model picks up to two
+topics that fit by meaning, or none, and says whether the item is personal:
 
 - **whole**: the owner's private life (family, friends, health, home,
   hobbies, a club, their own job). Filed only under a personal topic:
@@ -495,18 +495,60 @@ topics and says whether the item is personal:
   out.
 - **none**: business only. Never filed under a personal topic.
 
-An answer the model is unsure of counts as personal. A failed or unreadable
-answer leaves the item unfiled, which is owner-only. An item a source rule
+The owner's own job and career count as personal too: their employer
+(its history, news or hiring), their pay, a job search, a move between
+employers. A business meeting that only mentions where someone used to work
+is business. The model is told to answer "whole" when unsure. Since 0090
+only an explicit none, whole or mixed (in any case) files anything. An item
+with any other answer is recorded as unclear and not filed: its pages are
+treated as personal (they only ever go under Personal), and the writer
+leaves personal parts out. A failed or unreadable reply leaves the item
+unfiled, which is owner-only; a page waits for its retry. An item a source rule
 already filed keeps its rule topics, and only the Engine owner's items are
 filed. The database applies all of these rules (`curator_item_file`); the
 model only suggests.
 
-**New topics.** The model may propose a new topic only when nothing fits
-and the theme will clearly come back. It is made on the third item or page
-in 60 days that asks for it, never past 15 curator-made topics, and never
-when the owner deleted a topic with that name. Names are compared loosely
-(case, plurals, dashes, "&" and "and"), so "Client Deal" files under
-"Client Deals".
+**Each page by its own subject** (migration 0090). The item's topics decide
+which existing pages it may update. Its NEW pages are saved with no topic
+(owner-only) and filed on their own, the same run, by their own title and
+short summary: a page about a job runner written from a client meeting goes
+under an infrastructure topic, never the client's. A topic fits only when
+the page's own main subject is what the topic's description says; a passing
+mention is not enough, and "no topic" is a good answer. Items a source rule
+filed and personal items keep writing their own topics, as before.
+
+**A page that fits no topic** is not marked filed. The curator tries it
+again after 1, 2, 4, 8, 16, then 30 days, and after 8 tries only when a
+topic is added or renamed (which makes every waiting page due again). The
+Topics screen counts these pages apart ("N pages fit no topic yet").
+
+**New topics.** The curator never makes a topic from one item's suggestion.
+Once a day, at most, it looks at the pages that fit no topic and groups
+those that clearly share a theme no topic covers; a group of at least 3
+pages (`curator_settings.topic_min_pages`, 2 to 20) becomes a topic and its
+pages are filed into it. Private pages and pages built from a personal item
+never count toward a new topic. A new topic is never past 15 curator-made
+topics, never a name the owner deleted, and never personal. Names are
+compared loosely (case, plurals, dashes, "&" and "and"), so a group named
+"Client Deal" files under an existing "Client Deals". A name only LIKE an
+existing topic's (one name's words all inside the other's, "CRM" and
+"Client CRM") makes and files nothing, since that topic may be shared; a
+deleted name never returns, nor a shorter name inside it. Synonyms are not
+caught. A move you make while the curator files always wins.
+
+**When the filing call fails.** If the model call for an item fails or its
+reply is unusable, the item is not filed and is tried again later (the same
+1, 2, 4 ... 30-day wait). Its new pages stay untopiced, so only you see
+them, and are not filed until the item has an answer. The Topics screen
+shows "N items waiting to be sorted; M stuck after 8 tries". An item stuck
+after 8 tries waits for you: *See the stuck items* lists them, and **Try
+again** (one, or all) starts them over at the next curator run.
+
+**What the owner keeps counts more.** Each topic the model sees carries a
+weight: log(1 + its pages), plus 2 when the owner kept it (made it, renamed
+it, moved or merged pages into it, or shared it). Heavier topics come first
+and are marked `[kept]`; the model prefers them when two topics fit, and
+never proposes a theme that overlaps a topic already there.
 
 **Safety.**
 
@@ -530,14 +572,15 @@ when the owner deleted a topic with that name. Names are compared loosely
   their source rule to non-private. Every way to read pages
   (search, find, lists, related pages) keeps the rule; the backup records it
   and a restore keeps it.
-- A filed item writes new pages in exactly its topics. A business item may
+- A filed item writes new pages in exactly its topics, or (a business item
+  filed by the curator, 0090) with no topic, to be filed on their own. A business item may
   also update the owner's pages whose topics are a subset of its own (the
   owner-only pages from before filing). A personal item may update only
   pages that already carry one of its personal topics: never an untopiced
   page and never a business page. A business item never updates a personal
   page. An update never changes a page's topics; untopiced pages get topics
-  only from the one-time filing below (which runs the same personal check
-  per page) or from the owner.
+  only from the page filing (which runs the same personal check per page)
+  or from the owner.
 - A page with a personal topic never also gets a business topic from the
   curator. The owner may still set any topics by hand.
 - Granting a topic (the People and topics screen, or `admin_grant_topic`)
@@ -561,23 +604,44 @@ nobody) can be marked personal; a config topic never can. Deleting a shared topi
 first. A topic that is not sensitive counts as shared: every administrator
 sees it.
 
-**Pages from before.** Pages written before 0089 have no topic. The Topics
-screen shows how many, and files them on request: choose how many (1 to
-500), read the cost estimate, and confirm. The limit counts pages read, not
-only pages changed. A page built from a private item stays private; a page
-built from an item filed as personal gets personal topics only. The
-curator's next run reads each
-page's title, description and first 1,500 characters, ten pages per call.
-Only their topics change: never the text, the summary queue or the update
-time; each page gets one history entry. A page the model leaves out stays
-owner-only and is not offered again. The estimate is an upper bound:
+**Pages from before.** Pages written before 0089 have no topic, and 0089
+marked many pages filed with no topic; migration 0090 gave those one more
+chance (never a page the owner moved out of a topic, a page that ever had a
+topic, or a possible refusal). The curator files them only on request: on
+the Topics screen choose how many (1 to 500), read the cost estimate, and
+choose **Dry run first** or **Yes, file**. The limit counts pages read.
 
-    calls  = ceil(pages / 10)
-    input  = calls x (fixed prompt + topic list) / 4 + pages x 1,700 / 4 tokens
-    output = pages x 60 tokens
-    cost   = input x input price + output x output price (per million tokens)
+A request first reads every business page's title and short summary (never
+a private or personal page) and proposes a few new themes, so that with the
+topics already there the owner has about 8 to 12 clear topics. Then it files
+the pages, 25 a call, each under a topic, under a theme, or under nothing.
+A theme becomes a topic only when at least the min pages (3) chose it; the
+rest wait as above. A page built from a private item stays private; a page
+built from an item filed as personal gets personal topics only. Only the
+topics change: never the text, the summary queue or the update time; each
+page gets one history entry.
 
-For 410 pages with `openai-gpt-oss-120b` that is about $0.05.
+A **dry run** does the same reading and changes nothing. The Topics screen
+then shows the plan (how many pages would go under each topic, the themes
+and their page counts, which would be made, how many fit nothing, the first
+planned pages, and what the dry run cost). **Yes, file** right after it
+(within a week) follows that plan; only pages new or changed since (by
+their content) are decided again, and the screen says how many. From the SQL editor,
+`select workspace.topic_refile_preview();` gives the counts without any
+model call.
+
+The estimate is an upper bound, priced call by call:
+
+    taxonomy  ceil(pages / 300) calls: (fixed prompt + topic list + pages x 260 chars) / 4 in, 2,500 out
+    filing    ceil(pages / 25) calls: (fixed prompt + topic list + 12 themes x 120 chars) / 4
+              + pages x 520 / 4 in, 25 x 40 + 1,500 out
+    cost      each call: input x input price + output x output price (per million tokens)
+
+For 400 pages that is about 103,000 input and 45,000 output tokens: about
+$0.04 with `openai-gpt-oss-120b` and $0.03 with `anthropic-claude-5.5-haiku`.
+The automatic passes after that cost little: new pages are filed a batch
+at a time, waiting pages only when their retry is due, and the theme pass
+at most once a day.
 
 ## 5. Roles
 

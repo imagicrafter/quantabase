@@ -210,6 +210,13 @@ export function fakeStore(pages: readonly PageRow[] = ALL_PAGES) {
     summaryQueue: vi.fn().mockResolvedValue([]),
     writeSummary: vi.fn().mockResolvedValue(true),
     contactTouch: vi.fn().mockResolvedValue(0),
+    sharedTwin: vi.fn().mockResolvedValue(null),
+    twinPage: vi.fn().mockResolvedValue(null),
+    retwinReview: vi.fn().mockResolvedValue(true),
+    mergeTwin: vi.fn(async (itemId: string, pageId: string, p: Record<string, unknown>, hash: string) => {
+      saves.push({ itemId, page: p, hash });
+      return { id: pageId, changed: true, created: false };
+    }),
   };
   return { store: s as unknown as Store & typeof s, saves, reviews, done, flags, uncertain };
 }

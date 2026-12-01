@@ -9,6 +9,35 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## 1.0.0-rc.13 - 2026-12-01
+
+**Updating:** Force Rebuild and Deploy. If automatic database updates are on,
+the four new updates (migrations 0090 to 0093) are applied by the deploy;
+otherwise apply them on the Database screen.
+
+- **Source tags decide who reads a page.** Topics now say what a page is
+  about, and the curator files freely. Who else can read a page comes only
+  from its sources' tags: a page is shared with a topic only when every
+  source item carries that tag (or, for a page you wrote by hand, when you
+  chose the topic). Automatic filing never shares anything. In a topic you
+  see an "only you" badge on pages others cannot read, and **Share via tag**
+  tags the sources after listing every page it would share. Each page shows
+  how it was shared, and **Remove source** unlinks a wrong source (it asks
+  first if that would let more people read the page).
+- **Topics that work.** Each page is filed by meaning under up to two
+  topics; a new topic needs a few pages first and is checked against your
+  existing topics; a dry run shows the plan before anything is filed; items
+  that cannot be filed yet retry, and stuck ones show on the Topics screen
+  with **Try again**.
+- **No duplicate pages across topics.** When you already have a page on the
+  same thing in another topic, the curator adds to it if nothing could
+  leak; content with different source tags gets its own page; anything
+  unclear waits for your yes.
+- **Curation fixes:** personal content stays personal unless clearly whole
+  business; a private copy of a shared page is not made; deals are no longer
+  moved to the wrong organisation; list lines are tidied; "<person> sent the
+  <thing>" lines are kept factual.
+
 ## 1.0.0-rc.12 - 2026-11-29
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,

@@ -37,6 +37,8 @@ export type BackupPage = {
   readonly links: readonly BackupLink[];
   /** Owner-only whatever its topics (0089). */
   readonly private?: boolean;
+  /** The topics its owner set by hand (0093): what a page with no sources shares. */
+  readonly hand_topics?: readonly string[];
 };
 
 export type LogEntry = {
@@ -60,7 +62,7 @@ export type VaultInput = {
 const MAX_NAME = 120;
 const HEADER_KEYS = new Set([
   "title", "aliases", "description", "type", "key", "owner", "topics", "template", "status",
-  "reviewed", "created", "updated", "tags", "related", "sources", "generated", "verified", "private",
+  "reviewed", "created", "updated", "tags", "related", "sources", "generated", "verified", "private", "hand_topics",
 ]);
 
 /** A title made safe as a file name everywhere Obsidian runs. Empty when nothing is left. */
@@ -186,6 +188,8 @@ function header(p: BackupPage, related: readonly string[]): Record<string, unkno
     owner: p.owner,
     topics: [...p.topics],
     ...(p.private === true ? { private: true } : {}),
+    // 0093: only when set, so a restore without them shares nothing.
+    ...(p.hand_topics && p.hand_topics.length > 0 ? { hand_topics: [...p.hand_topics] } : {}),
     ...(p.template ? { template: p.template } : {}),
     status: p.status,
     reviewed: day(p.reviewed),

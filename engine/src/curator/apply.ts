@@ -1,3 +1,4 @@
+import { withoutDoubledBullets } from "../entities/bullets.js";
 import { applyPatches } from "../entities/sections.js";
 import { withIdentities } from "./identity.js";
 import { matchListStyle } from "./liststyle.js";
@@ -64,7 +65,8 @@ export function updatedPage(
     generated,
     verified: page.verified,
     // A new line in a dated list takes the form of the lines already there (liststyle.ts).
-    body: applyPatches(page.body, matchListStyle(page.body, u.patches, labels)),
+    // One marker per bullet line: a "- - " line already on the page is mended on save (bullets.ts).
+    body: withoutDoubledBullets(applyPatches(page.body, matchListStyle(page.body, u.patches, labels))),
   };
 }
 
@@ -113,11 +115,11 @@ export function newPage(
   };
   // Never an empty section: a heading with nothing under it reads like a form.
   const sections = n.sections.filter((s) => !isEmptySection(s.text)).sort((a, b) => rank(a.heading) - rank(b.heading));
-  const body = [
+  const body = withoutDoubledBullets([
     `# ${n.title.trim()}`,
     ...sections.flatMap((s) => ["", `## ${s.heading.trim()}`, s.text.trim()]),
     "",
-  ].join("\n");
+  ].join("\n"));
   return {
     drawer: n.drawer,
     key: n.key,

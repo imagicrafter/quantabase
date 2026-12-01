@@ -71,6 +71,15 @@ export type AppStore = {
   readonly pageLinks: (email: string, id: string) => Promise<Row | null>;
   readonly pin: (email: string, id: string, pin: boolean) => Promise<boolean>;
   readonly markReviewed: (email: string, id: string) => Promise<boolean>;
+  // who reads a page (0093): its share list, and Share via tag
+  readonly shareState: (email: string, id: string) => Promise<Row | null>;
+  readonly sharePreview: (email: string, id: string, topic: string) => Promise<Row | null>;
+  /** What removing a source would open: {gains, readers}; null when there is no such page or source. */
+  readonly unlinkPreview: (email: string, id: string, item: string) => Promise<Row | null>;
+  /** Removes it; {changed: true, gains, readers} and nothing removed when `expected` is not what it opens now. */
+  readonly unlinkSource: (email: string, id: string, item: string, expected: readonly string[]) => Promise<Row>;
+  /** Tags the page's items; {changed: true, items, pages} and nothing tagged when `expected` is not the current list. */
+  readonly shareViaTag: (email: string, id: string, topic: string, expected: readonly string[]) => Promise<Row>;
   // possible duplicates (0067): the person's own pairs; merge or keep apart
   readonly duplicates: (email: string) => Promise<Row[]>;
   readonly duplicate: (email: string, id: string) => Promise<Row | null>;
@@ -215,6 +224,15 @@ export const liveStore: AppStore = {
   pageLinks: async (email, id) => obj(await rpc("app_page_links", { p_email: email, p_id: id })),
   pin: async (email, id, pin) => (await rpc("app_page_pin", { p_email: email, p_id: id, p_pin: pin })) === true,
   markReviewed: async (email, id) => (await rpc("app_page_mark_reviewed", { p_email: email, p_id: id })) === true,
+  shareState: async (email, id) => obj(await rpc("app_page_share_state", { p_email: email, p_page_id: id })),
+  sharePreview: async (email, id, topic) =>
+    obj(await rpc("app_page_share_preview", { p_email: email, p_page_id: id, p_topic: topic })),
+  unlinkPreview: async (email, id, item) =>
+    obj(await rpc("app_page_source_unlink_preview", { p_email: email, p_page_id: id, p_item: item })),
+  unlinkSource: async (email, id, item, expected) =>
+    obj(await rpc("app_page_source_unlink", { p_email: email, p_page_id: id, p_item: item, p_expected: expected })) ?? {},
+  shareViaTag: async (email, id, topic, expected) =>
+    obj(await rpc("app_page_share_via_tag", { p_email: email, p_page_id: id, p_topic: topic, p_expected: expected })) ?? {},
   duplicates: async (email) => list(await rpc("app_duplicates_list", { p_email: email })),
   duplicate: async (email, id) => obj(await rpc("app_duplicate_get", { p_email: email, p_id: id })),
   dismissDuplicate: async (email, id) => (await rpc("app_duplicate_dismiss", { p_email: email, p_id: id })) === true,

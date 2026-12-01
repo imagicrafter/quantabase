@@ -1,6 +1,6 @@
 -- page_read_guard_test.sql -- a static check of the final schema (0089):
 -- every page read for another person goes through _page_readable, which
--- applies the private flag. Fails when a function calls _page_visible
+-- applies the private flag and (0093) the share list. Fails when a function calls _page_visible
 -- directly, or reads the pages table (qualified or not, quoted or not, in
 -- FROM or JOIN) and tests topics (&& or = any on topics, a granted or held
 -- list, resolve_domains) without calling _page_readable. A function that
@@ -23,7 +23,7 @@ as $$
               (p.prosrc ~ '_page_visible\s*\(' and p.proname not in ('_page_visible', '_page_readable'))
               -- 2. Reads pages and tests topics without _page_readable.
               or (p.prosrc ~* '(from|join)\s+("?[a-z_]+"?\.)?"?pages"?(\s|$|\))'
-                  and p.prosrc ~* 'topics\s*&&|&&\s*[a-z_.]*topics|any\s*\(\s*[a-z_]+\.topics|_page_visible\s*\(|_granted|_held|resolve_domains'
+                  and p.prosrc ~* 'topics\s*&&|&&\s*[a-z_.]*topics|any\s*\(\s*[a-z_]+\.(share_)?topics|_page_visible\s*\(|_granted|_held|resolve_domains'
                   and p.prosrc !~ '_page_readable\s*\(')
           )
         order by 1);
@@ -43,14 +43,16 @@ create function workspace.zz_e(p_principal uuid, p_granted text[]) returns setof
   select p.id from workspace.pages p where workspace._page_visible(p.owner_principal_id, p.topics, p_granted, p_principal); $f$;
 create function workspace.zz_f(p_principal uuid, p_topic text) returns setof uuid language sql stable as $f$
   select p.id from workspace.pages p where p_topic = any (p.topics); $f$;
+create function workspace.zz_g(p_principal uuid, p_granted text[]) returns setof uuid language sql stable as $f$
+  select p.id from workspace.pages p where p.share_topics && p_granted; $f$;
 create function workspace.zz_ok(p_principal uuid, p_granted text[]) returns setof uuid language sql stable as $f$
   select p.id from workspace.pages p where workspace._page_readable(p, p_granted, p_principal); $f$;
 do $$
 declare
     v_flags text[] := pg_temp.page_read_flags(array[]::text[]);
 begin
-    assert array['zz_a', 'zz_b', 'zz_c', 'zz_d', 'zz_e', 'zz_f'] <@ v_flags,
-        format('the guard catches join, unqualified, held, quoted, direct and = any reads: %s', v_flags);
+    assert array['zz_a', 'zz_b', 'zz_c', 'zz_d', 'zz_e', 'zz_f', 'zz_g'] <@ v_flags,
+        format('the guard catches join, unqualified, held, quoted, direct, = any and share-list reads: %s', v_flags);
     assert not 'zz_ok' = any (v_flags), 'a reader through _page_readable passes';
 end $$;
 rollback;
@@ -65,8 +67,14 @@ declare
         'app_topic_catalogue',      -- the Engine owner's own pages (0089)
         'app_topic_pages',          -- the Engine owner's own pages (0089)
         'curator_topic_catalogue',  -- the Engine owner's own pages, for the filing prompt (0089)
+        'curator_topic_corpus',     -- the Engine owner's own business pages, for the taxonomy prompt (0090)
+        'curator_topic_create',     -- files the Engine owner's own untopiced pages under a new topic (0090)
         '_topic_remove',            -- changes the Engine owner's own pages (0089)
         '_admin_do_topic_merge',    -- previews and moves the Engine owner's own pages (0089)
+        'app_page_share_preview',   -- what tagging the caller's own page's items would share (0093)
+        '_page_share_others',       -- the owner's own other pages a Share via tag would share (0093)
+        'app_page_share_state',     -- the share list of the caller's own page (0093)
+        'app_page_share_via_tag',   -- tags the sources of the caller's own page (0093)
         -- No page is returned:
         '_tickets_sync'             -- counts reviews and items for ticket text (0084)
     ]);

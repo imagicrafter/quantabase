@@ -7,6 +7,7 @@ import { isLog, type EventsRule } from "./repair.js";
  * good content.
  *
  *   strip  "<Person> emailed|forwarded|cc'd|sent|shared <Person> ...: <fact>"
+ *          (or "<Person> sent the <thing> to <Person> ...: <fact>")
  *          loses the leading sending clause when what follows (after a
  *          colon, a dash, "that" or the first sentence) stands alone with
  *          its own subject (not a pronoun, at least three words)
@@ -22,8 +23,19 @@ import { isLog, type EventsRule } from "./repair.js";
 const PREFIX = /^((?:\*\*)?\d{4}-\d{2}-\d{2}(?:\s*\([^)]*\))?(?::\*\*|\*\*:?|:)?\s*(?:[-\u2013\u2014:]\s*)?)(.*)$/s;
 const SEND = "(?:e-?mailed|forwarded|cc'?d|cc'ed|sent|shared|messaged)";
 const NAME = "[A-Z][\\p{L}'-]*(?:\\s+[A-Z][\\p{L}'-]*){0,2}";
+const CC = "(?:\\s*\\((?:and\\s+)?cc'?d?\\s+[^)]*\\))?";
 /** "<Person> <verb> <Person>", optionally "(cc <Person>)": the clause that may go. */
-const LEAD = new RegExp(`^${NAME}\\s+(?:(?:also|then|again)\\s+)?${SEND}\\s+(?:to\\s+)?${NAME}(?:\\s*\\((?:and\\s+)?cc'?d?\\s+[^)]*\\))?(?=[\\s,.:;]|$)`, "u");
+const LEAD = new RegExp(`^${NAME}\\s+(?:(?:also|then|again)\\s+)?${SEND}\\s+(?:to\\s+)?${NAME}${CC}(?=[\\s,.:;]|$)`, "u");
+/**
+ * "<Person> sent the <thing> to <Person>" (rc.13): the same clause with its
+ * object first, a thing of one to three words after an article or a
+ * possessive ("the link", "the Zoom link", "her notes").
+ */
+const LEAD_OBJECT = new RegExp(
+  `^${NAME}\\s+(?:(?:also|then|again)\\s+)?${SEND}\\s+(?:the|a|an|his|her|their|our|my)\\s+(?:[\\p{L}'-]+\\s+){1,3}to\\s+${NAME}${CC}(?=[\\s,.:;]|$)`, "u",
+);
+/** A list marker the model left on the line ("- **2026-11-24:** ..."): not part of the line's text. */
+const MARKER = /^[-*]\s+(?=\S)/;
 /** Where the fact starts after the sending clause, earliest first. */
 const SPLITS: readonly RegExp[] = [/:\s+/, /\s+[\u2013\u2014-]\s+/, /\s+that\s+/i, /\.\s+/];
 const MIN_WORDS = 3;
@@ -52,10 +64,11 @@ function standingFact(after: string): string | null {
 
 /** The line without its sending clause, a drop of a pure activity line, or null (keep it as written). */
 export function factLine(line: string): LineFix {
-  const m = PREFIX.exec(line.trim());
+  const bare = line.trim().replace(MARKER, "");
+  const m = PREFIX.exec(bare);
   const prefix = m ? (m[1] ?? "") : "";
-  const rest = (m ? (m[2] ?? "") : line).trim();
-  const lead = LEAD.exec(rest);
+  const rest = (m ? (m[2] ?? "") : bare).trim();
+  const lead = LEAD.exec(rest) ?? LEAD_OBJECT.exec(rest);
   if (!lead) return null;
   const after = rest.slice(lead[0].length);
   const fact = standingFact(after);
@@ -87,7 +100,9 @@ export function activityGuard(patches: readonly Patch[], rule: EventsRule): Acti
     else if ("drop" in fix) judged.push(`${p.op} in "${p.section}": says who sent what to whom, not a fact; left out`);
     else {
       repaired.push(`${p.op} in "${p.section}": the sending clause was dropped`);
-      kept.push({ ...p, text: fix.text });
+      // A paragraph's own "- " stays (the Engine adds one only to append-bullet).
+      const marker = p.op === "append-paragraph" ? (MARKER.exec(p.text.trim())?.[0] ?? "") : "";
+      kept.push({ ...p, text: `${marker}${fix.text}` });
     }
   }
   return { patches: kept, repaired, judged };

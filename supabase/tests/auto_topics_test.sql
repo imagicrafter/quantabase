@@ -66,8 +66,9 @@ begin
     -- ── personal: whole and uncertain file under Personal only ──────────────
     v_r := workspace.curator_item_file(pg_temp.item('at-p1'), array['at-biz'], 'whole');
     assert pg_temp.topics(v_r) = array['personal'], format('whole -> personal only, got %s', v_r);
+    -- 0090: an unclear answer is not guessed: the item stays unfiled (owner-only).
     v_r := workspace.curator_item_file(pg_temp.item('at-p2'), array['at-biz'], 'not sure');
-    assert pg_temp.topics(v_r) = array['personal'] and v_r->>'personal' = 'whole', format('uncertain -> personal, got %s', v_r);
+    assert v_r->>'filed' = 'false' and pg_temp.topics(v_r) = array[]::text[], format('uncertain -> unfiled, got %s', v_r);
     v_r := workspace.curator_item_file(pg_temp.item('at-p3'), array['personal', 'at-biz'], 'mixed');
     assert pg_temp.topics(v_r) = array['at-biz'], format('mixed -> business only, got %s', v_r);
     v_r := workspace.curator_item_file(pg_temp.item('at-p4'), array['personal'], 'none');
@@ -190,7 +191,9 @@ begin
     -- ── a grant preview lists the topic's pages and needs the code ──────────
     v_r := workspace.admin_grant_preview('ann@quillhaven.example', 'rita@tallowmere.example', v_slug, true);
     v_text := v_r->>'preview';
-    assert v_text like '%holds 1 pages%' and v_text like '%Seed Co (organisations)%', format('preview lists pages: %s', v_text);
+    -- 0093: Seed Co was filed there by the curator (no source tag, no owner's act): a grant opens nothing.
+    assert v_text like '%holds 0 pages%' and v_text like '%1 more pages are filed under it%' and v_text not like '%Seed Co%',
+        format('preview counts by the share list: %s', v_text);
     v_ok := false;
     begin
         perform workspace.admin_grant_apply('ann@quillhaven.example', 'rita@tallowmere.example', v_slug, true, 'not-a-code');
@@ -266,8 +269,9 @@ begin
     assert (select topics from workspace.pages where key = 'kin.example') = array['personal'], 'personal page filed Personal only';
     assert (select count(*) from jsonb_array_elements(workspace.app_topic_pages('ann@quillhaven.example', '*personal'))) = 2, 'listed as personal (with the pottery page)';
     v_text := workspace.admin_grant_preview('bob@quillhaven.example', 'rita@tallowmere.example', 'personal', true)->>'preview';
-    assert v_text like '%holds 2 pages%' and v_text not like '%Family Reunion%',
-        format('another administrator gets the count, never titles they cannot see: %s', v_text);
+    -- 0093: a grant opens only the share list; Personal is never in it.
+    assert v_text like '%holds 0 pages%' and v_text like '%2 more pages%' and v_text not like '%Family Reunion%',
+        format('another administrator gets the counts, never titles they cannot see: %s', v_text);
 
     -- ── backfill requests ───────────────────────────────────────────────────
     perform workspace.app_topic_backfill_request('ann@quillhaven.example', 25);

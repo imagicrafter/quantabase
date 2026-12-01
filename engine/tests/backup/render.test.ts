@@ -228,3 +228,21 @@ describe("private pages (0089)", () => {
     expect(frontmatter(files.get("organisations/Bee.md") ?? "")).not.toHaveProperty("private");
   });
 });
+
+describe("hand topics (0093)", () => {
+  it("are written when set, so a restore shares a hand page again; a page without them says nothing", () => {
+    const files = renderVault({
+      pages: [page({ hand_topics: ["consulting"] }), page({ id: "00000000-0000-4000-8000-000000000002", key: "b.example", title: "Bee" })],
+      log: [], now: NOW, labels: {},
+    });
+    expect(frontmatter(files.get("organisations/Acme.md") ?? "")["hand_topics"]).toEqual(["consulting"]);
+    expect(frontmatter(files.get("organisations/Bee.md") ?? "")).not.toHaveProperty("hand_topics");
+  });
+
+  it("a field named hand_topics never stands in for them", () => {
+    const files = renderVault({ pages: [page({ fields: { hand_topics: "x" } })], log: [], now: NOW, labels: {} });
+    const fm = frontmatter(files.get("organisations/Acme.md") ?? "");
+    expect(fm).not.toHaveProperty("hand_topics");
+    expect(fm["field_hand_topics"]).toBe("x");
+  });
+});

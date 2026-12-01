@@ -29,6 +29,8 @@ function world() {
     remove: vi.fn().mockResolvedValue(4),
     setPersonal: vi.fn().mockResolvedValue(undefined),
     backfill: vi.fn().mockResolvedValue("req-1"),
+    stuckItems: vi.fn().mockResolvedValue([{ id: PAGE_ID, title: "Quarterly <review>", source: "gmail", tries: 8, received_at: "2026-11-20T09:00:00Z" }]),
+    retryItems: vi.fn().mockResolvedValue(1),
   } satisfies Record<keyof TopicsStore, unknown>;
   const routes = new Hono();
   addTopicRoutes(routes, (h) => admin(() => screens.deps, h), topics);
@@ -115,14 +117,64 @@ describe("the Topics screen", () => {
     const preview = await w.http.post("/setup/topics/backfill", { csrf, limit: "50" }, ASSERT.owner);
     const html = await preview.text();
     expect(html).toContain("File 50 pages?");
-    expect(html).toMatch(/5 calls/);
+    expect(html).toMatch(/3 calls/);
+    expect(html).toContain("Dry run first (changes nothing)");
     expect(html).toMatch(/Cost: <strong>about \$0\.\d{4}<\/strong>/);
     expect(html).toContain("Only the pages' topics change");
     expect(w.topics.backfill).not.toHaveBeenCalled();
     const yes = await w.http.post("/setup/topics/backfill", { csrf: csrfIn(html), limit: "50", confirm: "yes" }, ASSERT.owner);
     expect(yes.status).toBe(200);
-    expect(w.topics.backfill).toHaveBeenCalledWith(OWNER, 50);
+    expect(w.topics.backfill).toHaveBeenCalledWith(OWNER, 50, false);
     expect((await w.http.post("/setup/topics/backfill", { csrf, limit: "5000" }, ASSERT.owner)).status).toBe(400);
+  });
+
+  it("asks for a dry run that changes nothing, and shows its plan once done (0090)", async () => {
+    const w = world();
+    const csrf = csrfIn(await (await w.http.get("/setup/topics", ASSERT.owner)).text());
+    const dry = await w.http.post("/setup/topics/backfill", { csrf, limit: "400", confirm: "dry" }, ASSERT.owner);
+    expect(await dry.text()).toContain("dry run over up to 400 pages");
+    expect(w.topics.backfill).toHaveBeenCalledWith(OWNER, 400, true);
+    w.topics.catalogue.mockResolvedValue({ ...CATALOGUE, unfit: 7, min_pages: 3, backfill: {
+      requested_at: "2026-11-29T10:00:00Z", finished_at: "2026-11-29T10:05:00Z", dry_run: true, plan: {
+        pages_read: 395, partial: false, personal: 4, unfit: 21, usd: 0.0312, min_pages: 3,
+        to_topics: [{ slug: "client-work", name: "Client Work", pages: 40 }],
+        themes: [{ name: "Infrastructure", description: "Servers and job runners.", pages: 60, would_create: true },
+                 { name: "Tea", description: "Tea.", pages: 2, would_create: false }],
+        assignments: [{ title: "Job runner retry settings", topics: ["Infrastructure (new)"] }],
+      } } });
+    const html = await (await w.http.get("/setup/topics", ASSERT.owner)).text();
+    expect(html).toContain("Dry run: 395 pages read.");
+    expect(html).toContain("21 would fit nothing yet");
+    expect(html).toContain("<td>Infrastructure</td>");
+    expect(html).toContain("would be made");
+    expect(html).toContain("too few pages");
+    expect(html).toContain("Job runner retry settings: Infrastructure (new)");
+    expect(html).toContain("7 pages fit no topic yet");
+    w.topics.catalogue.mockResolvedValue({ ...CATALOGUE, backfill: {
+      requested_at: "2026-11-29T11:00:00Z", finished_at: "2026-11-29T11:05:00Z", dry_run: false, filed: 380,
+      plan: { from_dry_run: "req-dry", reused: 390, redecided: 5, themes: [] } } });
+    const live = await (await w.http.get("/setup/topics", ASSERT.owner)).text();
+    expect(live).toContain("390 pages followed the dry run's plan; 5 were decided again (new or changed since).");
+  });
+
+  it("shows items waiting to be sorted and the ones stuck after 8 tries, with a way to try them again", async () => {
+    const w = world();
+    w.topics.catalogue.mockResolvedValue({ ...CATALOGUE, items_waiting: 3, items_stuck: 1 });
+    const html = await (await w.http.get("/setup/topics", ASSERT.owner)).text();
+    expect(html).toContain("3 items waiting to be sorted; 1 stuck after 8 tries.");
+    expect(html).toContain('href="/setup/topics/stuck"');
+    const quiet = await (await world().http.get("/setup/topics", ASSERT.owner)).text();
+    expect(quiet).not.toContain("waiting to be sorted");
+    const list = await (await w.http.get("/setup/topics/stuck", ASSERT.owner)).text();
+    expect(list).toContain("Quarterly &lt;review&gt;");
+    expect(list).toContain("Try again");
+    expect(list).toContain("Try all again");
+    const one = await w.http.post("/setup/topics/retry", { csrf: csrfIn(list), item_id: PAGE_ID }, ASSERT.owner);
+    expect(one.status).toBe(200);
+    expect(w.topics.retryItems).toHaveBeenCalledWith(OWNER, PAGE_ID);
+    await w.http.post("/setup/topics/retry", { csrf: csrfIn(list), all: "yes" }, ASSERT.owner);
+    expect(w.topics.retryItems).toHaveBeenCalledWith(OWNER, null);
+    expect((await w.http.post("/setup/topics/retry", { csrf: csrfIn(list), item_id: "x" }, ASSERT.owner)).status).toBe(400);
   });
 
   it("lets the owner make a private page follow its topics, by an explicit click", async () => {

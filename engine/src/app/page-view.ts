@@ -11,8 +11,8 @@ import type { Row } from "./store.js";
  * links to, what links to it). And its edit form: the properties as a form
  * checked against the drawer's field schema, plus the Markdown body.
  *
- * Read-only in the form: key, owner, created, drawer, topics (topics are
- * access labels, changed by an administrator, not here).
+ * Read-only in the form: key, owner, created, drawer, topics (what the page
+ * is about; who reads it is the share list, share-view.ts).
  */
 
 export const MAX_BODY = 200_000;
@@ -70,7 +70,7 @@ export function propertiesHtml(p: Row, drawer: DrawerDef | undefined): string {
     propRow("aliases", "list", chips(strs(p["aliases"]))),
     propRow("tags", "list", chips(strs(p["tags"]))),
     propRow("related", "links", chips(strs(p["related"]), true)),
-    propRow("topics", "access", chips(strs(p["topics"]))),
+    propRow("topics", "about", chips(strs(p["topics"]))),
     ...known,
     ...extra,
     propRow("owner", "person", esc(p["owner"])),
@@ -117,12 +117,14 @@ export function lastChangeHtml(p: Row, history: readonly Row[]): string {
 
 export type ViewActions ={ readonly pinForm: string; readonly reviewForm: string; readonly reindexForm: string };
 
-export function pageViewHtml(p: Row, drawer: DrawerDef | undefined, links: Row | null, actions: ViewActions, history: readonly Row[] = []): string {
+export function pageViewHtml(
+  p: Row, drawer: DrawerDef | undefined, links: Row | null, actions: ViewActions, history: readonly Row[] = [], share = "",
+): string {
   const id = str(p["id"]);
   const pending = p["summary_pending"] === true ? ' <span class="badge warn">summary pending</span>' : "";
   const bar = `<div class="page-actions"><a class="button" href="/app/pages/${esc(id)}/edit">${icon("template", 16)}<span>Edit</span></a><a class="button secondary" href="/app/pages/${esc(id)}/history">${icon("clock", 16)}<span>History</span></a>${actions.pinForm}${actions.reviewForm}${actions.reindexForm}</div>`;
   const crumb = `<p class="hint crumbs"><a href="/app/knowledge">Knowledge</a> / <a href="/app/knowledge/${esc(p["drawer"])}">${esc(drawer?.label ?? p["drawer"])}</a>${pending}</p>`;
-  return `${crumb}${bar}${lastChangeHtml(p, history)}<div class="page-grid"><div class="page-main">${propertiesHtml(p, drawer)}<article class="card markdown">${renderMarkdown(str(p["body"]))}</article></div>${linksPanelHtml(links)}</div>`;
+  return `${crumb}${bar}${lastChangeHtml(p, history)}<div class="page-grid"><div class="page-main">${propertiesHtml(p, drawer)}${share}<article class="card markdown">${renderMarkdown(str(p["body"]))}</article></div>${linksPanelHtml(links)}</div>`;
 }
 
 // ── the edit form ───────────────────────────────────────────────────────────

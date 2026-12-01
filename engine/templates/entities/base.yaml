@@ -28,6 +28,9 @@ curator:
     - Announcements of a step done, unless they record a lasting decision or rule
     - Anything already on the page, even reworded
     - Vendor marketing, newsletters and product announcements, unless the owner asked about it or it changes a decision
+    # The owner's own life is personal, not the business (rc.13): their day
+    # job is not a client. A mention in passing in a business meeting is not it.
+    - "The owner's own job, career and private life when it is not about the business's clients or its work: their employer (its history, news, an acquisition, hiring there), a move between employers, pay, a job search, family, health and home. Write nothing about it and make no page for the employer or the people there. A business conversation that mentions in passing where someone works or used to work is not this: file its business facts as usual"
   # Name or embedding score at which a new page without a strong key is
   # filed on an existing page instead (a drawer may set its own).
   match_threshold: 0.9

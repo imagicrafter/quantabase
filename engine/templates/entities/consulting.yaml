@@ -59,6 +59,7 @@ drawers:
         - A project page does not replace the deal page; make both when both apply
         - Agreement on, or a proposal for, new paid work (a retainer, a new phase, a new SOW, a priced option or tiers) is a deal. Update the organisation's open deal; make a new deal only when its deal is won or lost. A decisions page may be made as well, never instead
         - 'A new deal always sets "organisation" to the organisation''s page key (from the addresses or the pages shown) and is titled "<Organisation>: <short plain description>", e.g. "Acme Co: Checklist PDF attachment script"'
+        - 'A deal''s "organisation" is the client who pays: the one who signs, pays or receives the invoice, and whom the work is for. A partner that introduced the client or delivers the work with the owner goes in "related" and may be named in the text, never in "organisation", unless the partner itself pays the owner'
     list_views:
       - { name: pipeline, filter: stage, sort: next_date, desc: false }
       - { name: by_value, sort: value, desc: true }
