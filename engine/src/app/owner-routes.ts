@@ -11,6 +11,8 @@ import {
   drawerFor, knowledgeDrawer, knowledgeHome, markReviewed, openByKey, pageAlone, pageEdit, pinPage,
 } from "./knowledge-routes.js";
 import { editedProperties, MAX_BODY } from "./page-view.js";
+import { sharePage } from "./share-view.js";
+import { unlinkSource } from "./unlink-view.js";
 import type { Row } from "./store.js";
 import { addSourceRoutes } from "./sources-routes.js";
 import { addDuplicateRoutes } from "./duplicates-routes.js";
@@ -28,6 +30,8 @@ import { addTicketRoutes } from "./tickets-routes.js";
  *   /app/pages                 find one of your pages
  *   /app/pages/:id             one page (properties, text, links)
  *   /app/pages/:id/edit        its properties form and Markdown text
+ *   POST /app/pages/:id/share  share via tag (share-view.ts)
+ *   POST /app/pages/:id/unlink remove a source (unlink-view.ts)
  *   /app/pages/:id/history     its versions
  *   /app/history/:id           one version, its diff to now; restore
  *   /app/sources...            your own source accounts and inclusion rules (sources-routes.ts)
@@ -321,6 +325,8 @@ export function makeOwnerRoutes(use: () => ScreenDeps): Hono {
   app.get("/pages/:id/edit", h(pageEdit));
   app.post("/pages/:id/pin", h(pinPage));
   app.post("/pages/:id/reviewed", h(markReviewed));
+  app.post("/pages/:id/share", h(sharePage));
+  app.post("/pages/:id/unlink", h(unlinkSource));
   app.post("/pages/:id", h(savePage));
   app.get("/pages/:id/history", h(history));
   app.get("/history/:id", h(version));

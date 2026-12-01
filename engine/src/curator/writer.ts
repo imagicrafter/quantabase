@@ -14,6 +14,7 @@ import { crmOnlyBlock, fieldsOnlyPlan, withKnownOrganisation } from "./crm.js";
 import { BULK_NOTE, isBulkMail } from "./bulk.js";
 import { askOnceMore } from "./retry.js";
 import { withPersonalSkip } from "./topics.js";
+import { ownerOnlyHint, withPersonalNotes } from "./personal.js";
 
 /**
  * The default curator (consensus off): an optional cheap triage, then one
@@ -49,11 +50,13 @@ function asIndexRow(p: PageRow): IndexRow {
 /** Triage over the matched pages and the index; null when it failed or could not be read. */
 async function runTriage(
   item: ClaimedItem, shortlist: readonly PageRow[], index: readonly IndexRow[], deps: CurateDeps, t: { readonly model: ModelBackend; readonly name: string },
+  hint = "",
 ): Promise<{ readonly triage: Triage | null; readonly usage: Usage; readonly rows: readonly IndexRow[] }> {
   const seen = new Set<string>();
   const rows = [...shortlist.map(asIndexRow), ...index].filter((r) => (seen.has(r.key) ? false : (seen.add(r.key), true)));
   try {
-    const reply = await t.model.complete(TRIAGE_SYSTEM, buildTriagePrompt(item, rows, deps.schema, undefined, deps.tuning?.deskEditor));
+    const prompt = buildTriagePrompt(item, rows, deps.schema, undefined, deps.tuning?.deskEditor);
+    const reply = await t.model.complete(TRIAGE_SYSTEM, hint ? `${prompt}\n\n${hint}` : prompt);
     const usage = addUsage(emptyUsage(), t.name, reply);
     const triage = reply.finish === "length" ? null : parseTriage(reply.text, {
       keys: rows.map((r) => r.key), drawers: deps.schema.drawers.map((d) => d.id), lines: itemLines(item.body).length,
@@ -118,9 +121,12 @@ export async function writeItem(
   lookup: (key: string) => Promise<PageRow | null>,
 ): Promise<Written> {
   const t = deps.writer?.triage;
-  const tri = t ? await runTriage(item, shortlist, index, deps, t) : { triage: null, usage: emptyUsage(), rows: index };
-  // A session note is kept, and its page hints lead (curator/session-note.ts).
+  // Only the owner in the item and no page named outright: a hint to check for the owner's own life (personal.ts).
+  // A session note (the owner's own Claude session) never gets it.
   const note = noteOf(item);
+  const hint = note ? "" : ownerOnlyHint(item, shortlist, accountPeople(deps.people ?? [], item.owner_email));
+  const tri = t ? await runTriage(item, shortlist, index, deps, t, hint) : { triage: null, usage: emptyUsage(), rows: index };
+  // A session note is kept, and its page hints lead (curator/session-note.ts).
   const triage = note ? withNoteHints(note, tri.triage, deps.schema.drawers.map((d) => d.id)) : tri.triage;
   if (triage && !triage.durable && !triage.crm) {
     return { stop: true, reason: `triage: ${triage.reason || "nothing durable"}`, usage: tri.usage };
@@ -129,15 +135,16 @@ export async function writeItem(
   const crmOnly = triage !== null && !triage.durable && triage.crm;
   const pages = await pagesFor(shortlist, triage, lookup);
   const source = writerSource(item.body, triage?.ranges ?? [], note ? NOTE_MAX_CHARS : undefined);
-  // A "mixed" item's PERSONAL PARTS rule (topics.ts) rides on every prompt, retries included.
-  const promptFor = (shown: readonly PageRow[]) => withPersonalSkip(buildWriterPrompt({
+  // A "mixed" item's PERSONAL PARTS rule (topics.ts), and a "whole" item's or
+  // an owner-only item's note (personal.ts), ride on every prompt, retries included.
+  const promptFor = (shown: readonly PageRow[]) => withPersonalNotes(withPersonalSkip(buildWriterPrompt({
     item, pages: shown, index: tri.rows, schema: deps.schema, source: source.text, excerpted: source.excerpted,
     ...(triage?.summary ? { summary: triage.summary } : {}),
     ...(triage ? { expected: triage.newPages } : {}),
     people: accountPeople(deps.people ?? [], item.owner_email),
     ...(crmOnly ? { crmOnly: crmOnlyBlock(deps.schema, triage?.crmReason ?? "") } : {}),
     ...(isBulkMail(item) ? { bulk: BULK_NOTE } : {}),
-  }), item.personal);
+  }), item.personal), item, hint);
   const user = promptFor(pages);
   let usage = tri.usage;
   try {

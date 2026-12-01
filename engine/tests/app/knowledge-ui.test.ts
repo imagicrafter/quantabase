@@ -212,6 +212,140 @@ describe("one page", () => {
     expect((await w.http.post(`/app/pages/${PAGE_ID}/pin`, { pin: "yes" }, ASSERT.reader)).status).toBe(403);
   });
 
+  it("shows who reads the page: an only-you badge and Share via tag, owner-only, with the form token (0093)", async () => {
+    const w = world();
+    const html = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
+    expect(html).toContain("Who reads this");
+    expect(html).toMatch(/clients<\/span> <span class="badge warn">only you/);
+    expect(html).toContain(`action="/app/pages/${PAGE_ID}/share"`);
+    expect(html).toContain("Share via tag: clients");
+    clean(html);
+    const csrf = csrfIn(html);
+    // No token: refused, nothing tagged.
+    expect((await w.http.post(`/app/pages/${PAGE_ID}/share`, { topic: "clients" }, ASSERT.reader)).status).toBe(403);
+    // A bad topic never reaches the database.
+    expect((await w.http.post(`/app/pages/${PAGE_ID}/share`, { csrf, topic: "Bad Topic!" }, ASSERT.reader)).status).toBe(400);
+    // The database's refusal is shown plainly.
+    const no = await w.http.post(`/app/pages/${PAGE_ID}/share`, { csrf, topic: "other" }, ASSERT.reader);
+    expect(no.status).toBe(400);
+    expect(await no.text()).toContain("not filed under that topic");
+    expect(w.fake.state.sharedVia).toEqual([]);
+  });
+
+  it("Share via tag first lists every other page it shares (title and drawer), and shares only on Share", async () => {
+    const w = world();
+    const csrf = csrfIn(await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text());
+    const confirm = await w.http.post(`/app/pages/${PAGE_ID}/share`, { csrf, topic: "clients", back: "https://evil.example/" }, ASSERT.reader);
+    expect(confirm.status).toBe(200);
+    const page = await confirm.text();
+    expect(page).toContain("tags the page's 2 source items with clients");
+    expect(page).toContain("This page becomes shared with clients too:");
+    expect(page).toContain('href="/app/pages/00000000-0000-4000-8000-0000000000e1"');
+    expect(page).toContain("Side &lt;Corp&gt;");
+    expect(page).toContain('<span class="hint">organisations</span>');
+    expect(page).toContain('name="confirm" value="yes"');
+    expect(page).toContain(`name="back" value="/app/pages/${PAGE_ID}"`);
+    clean(page);
+    expect(w.fake.state.sharedVia).toEqual([]);
+    // The list changed since: shown again, not shared.
+    const stale = await w.http.post(`/app/pages/${PAGE_ID}/share`, { csrf, topic: "clients", confirm: "yes", expected: "" }, ASSERT.reader);
+    expect(await stale.text()).toContain("changed since you looked");
+    expect(w.fake.state.sharedVia).toEqual([]);
+    // Share, with the list the owner saw.
+    const res = await w.http.post(`/app/pages/${PAGE_ID}/share`,
+      { csrf, topic: "clients", confirm: "yes", expected: "00000000-0000-4000-8000-0000000000e1", back: "/app/knowledge/organisations" }, ASSERT.reader);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/app/knowledge/organisations");
+    expect(w.fake.state.sharedVia).toEqual(["clients"]);
+  });
+
+  it("the confirm page says so when no other page becomes shared", async () => {
+    const w = world();
+    w.fake.state.sharePages = [];
+    const csrf = csrfIn(await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text());
+    const page = await (await w.http.post(`/app/pages/${PAGE_ID}/share`, { csrf, topic: "clients" }, ASSERT.reader)).text();
+    expect(page).toContain("No other page becomes shared.");
+  });
+
+  it("lists the page's sources with Remove source, and confirms who would gain access first", async () => {
+    const w = world();
+    const html = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
+    expect(html).toContain("Sources (1)");
+    expect(html).toContain("thread-&lt;1&gt;");
+    expect(html).toContain(`action="/app/pages/${PAGE_ID}/unlink"`);
+    clean(html);
+    const csrf = csrfIn(html);
+    const item = "00000000-0000-4000-8000-0000000000f1";
+    // No token, or not a source id: refused.
+    expect((await w.http.post(`/app/pages/${PAGE_ID}/unlink`, { item }, ASSERT.reader)).status).toBe(403);
+    expect((await w.http.post(`/app/pages/${PAGE_ID}/unlink`, { csrf, item: "nope" }, ASSERT.reader)).status).toBe(400);
+    // First the confirm page: the topics and the people who would gain access.
+    const confirm = await (await w.http.post(`/app/pages/${PAGE_ID}/unlink`, { csrf, item }, ASSERT.reader)).text();
+    expect(confirm).toContain("shared with <span class=\"chip\">clients</span>");
+    expect(confirm).toContain("Rita &lt;Fenn&gt;");
+    expect(confirm).toContain('name="expected" value="clients"');
+    clean(confirm);
+    expect(w.fake.state.unlinked).toEqual([]);
+    // A stale confirm (it saw no gain): shown again, nothing removed.
+    const stale = await (await w.http.post(`/app/pages/${PAGE_ID}/unlink`, { csrf, item, confirm: "yes", expected: "" }, ASSERT.reader)).text();
+    expect(stale).toContain("changed since you looked");
+    expect(w.fake.state.unlinked).toEqual([]);
+    const res = await w.http.post(`/app/pages/${PAGE_ID}/unlink`, { csrf, item, confirm: "yes", expected: "clients" }, ASSERT.reader);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(`/app/pages/${PAGE_ID}`);
+    expect(w.fake.state.unlinked).toEqual([item]);
+  });
+
+  it("accepts every topic slug the catalogue allows (its one rule, no length cap)", async () => {
+    const w = world();
+    const long = `t${"-x".repeat(40)}`; // 81 characters: the old 63-character pattern refused it
+    const csrf = csrfIn(await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text());
+    const share = await (await w.http.post(`/app/pages/${PAGE_ID}/share`, { csrf, topic: long }, ASSERT.reader)).text();
+    expect(share).not.toContain("That is not a topic.");
+    expect(w.fake.calls.some((c) => c.fn === "sharePreview" && c.args[2] === long)).toBe(true);
+    w.fake.state.unlinkGains = [long];
+    const res = await w.http.post(`/app/pages/${PAGE_ID}/unlink`,
+      { csrf, item: "00000000-0000-4000-8000-0000000000f1", confirm: "yes", expected: long }, ASSERT.reader);
+    expect(res.status).toBe(303);
+    expect(w.fake.state.unlinked).toEqual(["00000000-0000-4000-8000-0000000000f1"]);
+  });
+
+  it("a removal that opens nothing says so", async () => {
+    const w = world();
+    w.fake.state.unlinkGains = [];
+    const csrf = csrfIn(await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text());
+    const page = await (await w.http.post(`/app/pages/${PAGE_ID}/unlink`, { csrf, item: "00000000-0000-4000-8000-0000000000f1" }, ASSERT.reader)).text();
+    expect(page).toContain("No one new can read this page after it.");
+  });
+
+  it("shows how a topic was shared: via tag, by you, on a date", async () => {
+    const w = world();
+    w.fake.state.share = { share_topics: ["clients"], only_you: [], can_share: [], items: 2, private: false,
+      via_tag: [{ topic: "clients", at: "2026-11-30T15:00:00Z", by_owner: true }] };
+    const html = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
+    expect(html).toMatch(/Shared with clients via tag by you on [^<]*2026/);
+  });
+
+  it("a page shared by its tags shows no badge and no Share via tag; a private page says why", async () => {
+    const w = world();
+    w.fake.state.share = { share_topics: ["clients"], only_you: [], can_share: [], items: 1, private: false };
+    const html = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
+    expect(html).toContain("Shared with: <span class=\"chip\">clients</span>");
+    expect(html).not.toContain("only you</span>");
+    expect(html).not.toContain("Share via tag");
+    w.fake.state.share = { share_topics: [], only_you: ["clients"], can_share: [], items: 1, private: true };
+    const priv = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
+    expect(priv).toContain("This page is private");
+    expect(priv).not.toContain("Share via tag");
+  });
+
+  it("the drawer pane shows who reads the open page too", async () => {
+    const w = world();
+    const html = await (await w.http.get(`/app/knowledge/organisations?page=${PAGE_ID}`, ASSERT.reader)).text();
+    expect(html).toContain("Who reads this");
+    expect(html).toContain('name="back" value="/app/knowledge/organisations');
+  });
+
   it("saves properties checked against the drawer schema, through the hash-checked write", async () => {
     const w = world();
     const csrf = csrfIn(await (await w.http.get(`/app/pages/${PAGE_ID}/edit`, ASSERT.reader)).text());

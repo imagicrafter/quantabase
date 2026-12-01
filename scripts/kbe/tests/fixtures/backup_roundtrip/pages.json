@@ -125,6 +125,28 @@
       "created_at": "2026-10-06T00:00:00Z", "updated_at": "2026-10-06T00:00:00Z",
       "owner": "reader@example.com",
       "links": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "key": "concept:hand-shared", "drawer": "concepts", "template": null,
+      "title": "Hand Shared", "aliases": [], "description": "No sources; its owner filed it by hand",
+      "fields": {}, "topics": ["consulting"], "hand_topics": ["consulting"], "status": "unreviewed", "reviewed": null,
+      "tags": [], "related": [], "sources": [], "generated": null, "verified": [],
+      "body": "Shared through a topic its owner set.\n",
+      "created_at": "2026-10-07T00:00:00Z", "updated_at": "2026-10-07T00:00:00Z",
+      "owner": "owner@example.com",
+      "links": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "key": "concept:filed-only", "drawer": "concepts", "template": null,
+      "title": "Filed Only", "aliases": [], "description": "No sources; the curator filed it",
+      "fields": {}, "topics": ["consulting"], "status": "unreviewed", "reviewed": null,
+      "tags": [], "related": [], "sources": [], "generated": null, "verified": [],
+      "body": "Filed by the curator, never shared.\n",
+      "created_at": "2026-10-08T00:00:00Z", "updated_at": "2026-10-08T00:00:00Z",
+      "owner": "owner@example.com",
+      "links": []
     }
   ]
 }

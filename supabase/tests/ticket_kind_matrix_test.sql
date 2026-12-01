@@ -24,6 +24,13 @@ create table cron.job_run_details (jobid bigint, start_time timestamptz, status 
 create schema if not exists net;
 create table net._http_response (created timestamptz, timed_out boolean, error_msg text, status_code integer);
 
+-- A time p_ago before now, squeezed into this UTC month (the window
+-- _month_start and the ledger use), keeping the order of the times: right
+-- after midnight UTC on the 1st, a fixed "1 hour ago" is last month.
+create or replace function pg_temp.this_month(p_ago interval) returns timestamptz language sql as $$
+    select now() - p_ago * least(1.0, extract(epoch from now() - workspace._month_start()) / 7200.0);
+$$;
+
 do $$
 declare
     i      integer;
@@ -140,7 +147,7 @@ begin
     update workspace.pipeline_settings set budget_usd = 10, budget_pct = 80 where id;
     for i in 1..3 loop
         insert into workspace.curator_runs (status, started_at, finished_at, stats)
-        values ('ok', now() - interval '20 minutes' + i * interval '1 minute', now() - interval '19 minutes' + i * interval '1 minute',
+        values ('ok', pg_temp.this_month(interval '20 minutes' - i * interval '1 minute'), pg_temp.this_month(interval '19 minutes' - i * interval '1 minute'),
                 jsonb_build_object('usd', 3));
         perform workspace.curator_tickets_sync();
     end loop;
@@ -148,7 +155,7 @@ begin
     select ref into v_ref from workspace.pipeline_tickets where kind = 'budget_warn' and status = 'open';
     perform workspace.app_ticket_close('mx-boss@example.com', v_ref, null);
     insert into workspace.curator_runs (status, started_at, finished_at, stats)
-    values ('ok', now() - interval '10 minutes', now() - interval '9 minutes', jsonb_build_object('usd', 1));
+    values ('ok', pg_temp.this_month(interval '10 minutes'), pg_temp.this_month(interval '9 minutes'), jsonb_build_object('usd', 1));
     for i in 1..3 loop perform workspace.curator_tickets_sync(); end loop;
     assert (select count(*) from workspace.pipeline_tickets where kind = 'budget_warn' and status = 'open') = 0, 'budget_warn: stays closed';
     -- (a new month is a new key: budget_warn:YYYY-MM)

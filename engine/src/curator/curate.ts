@@ -9,6 +9,7 @@ import { judgeNewPage, judgeUpdate } from "./policy.js";
 import { removalShare, type Tuning } from "./tuning.js";
 import { dropRepeats } from "./dedupe.js";
 import { normKey, resolveCreates } from "./resolve.js";
+import { twinUpdate } from "./topic-twin.js";
 import { consult, type ConsultLabel } from "./consult.js";
 import { preferOpen } from "./consensus.js";
 import { logger } from "../log/logger.js";
@@ -28,6 +29,8 @@ import { fileOnSameMeeting } from "./meetings.js";
 import { seenPages } from "./deals.js";
 import { linkNewDeals } from "./deal-links.js";
 import { bulkKind, bulkNewPages } from "./bulk.js";
+import { withoutBusinessPages } from "./personal.js";
+import { TOPIC_TWIN_CODE, TOPIC_TWIN_REVIEW, TWIN_REASON, topicTwinOf, withoutSharedTwins } from "./twins.js";
 import { addUsage, emptyUsage, mergeUsage, totalTokens, totalUsd, type Usage } from "./usage.js";
 
 /**
@@ -189,17 +192,96 @@ async function handleUpdate(
   });
 }
 
+/**
+ * A business item filed automatically (0090): its new page is saved with no
+ * topics (owner-only) and filed by its own subject in the same run
+ * (topic-refile.ts), so a page about one thing never lands in a topic about
+ * another because its item did. Rule topics and personal items keep the
+ * item's topics, as before.
+ */
+export function withPageTopics(page: Record<string, unknown>, item: ClaimedItem): Record<string, unknown> {
+  if (!item.autoFiled || item.personal === "whole") return page;
+  return { ...page, topics: [], topics_pending: true };
+}
+
+/** The 0089 refusal of an untopiced new page: a database before 0090. */
+const BEFORE_0090 = /exactly the item'?s topic/;
+
+/**
+ * Save a new page. A page waiting untopiced (withPageTopics) that a
+ * database before 0090 refuses (an engine deployed before its migration) is
+ * saved once more with the item's topics, as 0089 wants. On a database with
+ * 0090 (probed once) such a refusal is a real one, with its own reason: it
+ * goes to the owner like any other.
+ */
+async function saveNew(item: ClaimedItem, page: Record<string, unknown>, deps: CurateDeps) {
+  try {
+    return await deps.store.savePage(item.id, page, null);
+  } catch (err) {
+    if (page["topics_pending"] !== true || !(err instanceof StoreError) || err.code !== "22023" || !BEFORE_0090.test(err.message)) throw err;
+    const has0090 = typeof deps.store.pendingPagesSupported === "function" ? await deps.store.pendingPagesSupported() : false;
+    if (has0090) {
+      logger.warn({ item: item.id, error: err.message }, "curator: untopiced new page refused");
+      throw err;
+    }
+    logger.warn({ item: item.id }, "curator: the database is before 0090; new page saved in the item's topics");
+    const rest = Object.fromEntries(Object.entries(page).filter(([k]) => k !== "topics_pending"));
+    return deps.store.savePage(item.id, { ...rest, topics: item.topics }, null);
+  }
+}
+
+/** A new page whose key is in another topic waits for the owner (0092); the code lets their yes make it. */
+function topicTwinReview(
+  item: ClaimedItem, n: PlannedNewPage, page: Record<string, unknown>, deps: CurateDeps, more: readonly string[] = [],
+): Promise<Step> {
+  return toReview(item, deps, {
+    itemId: item.id, pageId: null, pageKey: n.key, kind: "new_page", reasons: [TOPIC_TWIN_REVIEW, ...more],
+    proposal: { ref: sourceRef(item), page, reason_code: TOPIC_TWIN_CODE }, baseHash: null,
+  });
+}
+
+/**
+ * The owner's only page on this key is in another topic, and only they read
+ * it and the new content (0092, KBT01): the new page becomes an update of
+ * that page, as a create on a key in the item's own topics does
+ * (resolve.ts): its sections are added to the page's body, nothing is
+ * replaced. The database then moves the page to the item's topics.
+ */
+async function handleTopicTwin(
+  item: ClaimedItem, n: PlannedNewPage, pageId: string, page: Record<string, unknown>, deps: CurateDeps, gen: Generated,
+): Promise<Step> {
+  const twin = await deps.store.twinPage(item.id, pageId);
+  if (!twin) return topicTwinReview(item, n, page, deps);
+  if (alreadyHas(twin, item.id)) return { applied: [twin.id], queued: 0 };
+  const u = twinUpdate(twin, n, deps.schema);
+  const verdict = judgeUpdate(u, twin, deps.schema, item.released, removalShare(deps.tuning?.publisherAsk));
+  if (!verdict.apply) return topicTwinReview(item, n, page, deps, verdict.reasons);
+  try {
+    const next = shaped(updatedPage(twin, u, sourceRef(item), gen), n.update_line, item, deps);
+    const saved = await deps.store.mergeTwin(item.id, twin.id, next, twin.content_hash);
+    logger.info({ item: item.id, page: twin.id }, "curator: new page on a key in another topic became an update");
+    return { applied: [saved.id], queued: 0 };
+  } catch (err) {
+    if (!refused(err, item)) throw err;
+    return topicTwinReview(item, n, page, deps, [`could not apply: ${err.message}`]);
+  }
+}
+
 async function handleNewPage(item: ClaimedItem, n: PlannedNewPage, deps: CurateDeps, gen: Generated): Promise<Step> {
   const drawer = deps.schema.drawers.find((d) => d.id === n.drawer);
-  const page = shaped(newPage(n, drawer?.sections ?? [], item.topics, sourceRef(item), gen), n.update_line, item, deps);
+  const page = shaped(withPageTopics(newPage(n, drawer?.sections ?? [], item.topics, sourceRef(item), gen), item), n.update_line, item, deps);
   const judged = judgeNewPage(n, deps.schema, item.released);
   // A page a fields-only (CRM) item proposes always waits for the owner (crm.ts).
   const verdict = (n.review ?? []).length > 0 ? { apply: false, reasons: [...(judged.apply ? [] : judged.reasons), ...(n.review ?? [])] } : judged;
   if (verdict.apply) {
     try {
-      const saved = await deps.store.savePage(item.id, page, null);
+      const saved = await saveNew(item, page, deps);
       return { applied: [saved.id], queued: 0 };
     } catch (err) {
+      // The key is on the owner's page in another topic (0092).
+      const twin = topicTwinOf(err);
+      if (twin?.kind === "merge") return handleTopicTwin(item, n, twin.pageId, page, deps, gen);
+      if (twin?.kind === "review") return topicTwinReview(item, n, page, deps);
       // Creates on a key the owner already has in these topics became
       // patches before saving (resolve.ts); a refusal here is a page made
       // since, or another rule: a person decides.
@@ -354,10 +436,15 @@ async function applyPlan(
   const gen: Generated = { by: "curator", model: d.modelName, at: deps.now().toISOString() };
   const steps: Step[] = [];
   const touched = [...done];
+  let twins = 0;
+  let twinLines: readonly string[] = [];
   // The owner and account users never get a person page.
   const own = dropAccountPages(d.checked.plan, accountPeople(deps.people ?? [], item.owner_email), deps.schema);
+  // A personal item makes and changes no business page (personal.ts).
+  const drawerOf = (key: string) => [...d.shortlist, ...index].find((p) => p.key === key)?.drawer;
+  const personal = withoutBusinessPages(own.plan, item, deps.schema, drawerOf);
   // A model's last_contact more than a day ahead is left out (contacts.ts).
-  const start = withoutFutureContacts(own.plan, deps.now());
+  const start = withoutFutureContacts(personal, deps.now());
   const droppedAll = [...(start.dropped ?? []), ...own.dropped];
   const how = {
     consensus: d.label, ...spent(d.usage), routing: d.routing, ...d.agreed, ...(d.escalated ? { escalated: true } : {}),
@@ -386,7 +473,12 @@ async function applyPlan(
     const sorted = withoutBulkPages(named.plan, item, deps, pagesShown, index);
     // Fields-only (CRM): a create that became an update of an existing page is cut to fields again.
     const cut = d.crmOnly ? fieldsOnlyPlan(sorted, deps.schema, (key) => pagesShown.find((p) => p.key === key)?.drawer) : sorted;
-    const plan = await linkedByTitle(item, deps, dropRepeats(cut, pagesShown), pagesShown, index);
+    const linkedPlan = await linkedByTitle(item, deps, dropRepeats(cut, pagesShown), pagesShown, index);
+    // A private item never makes a private twin of a shared page (twins.ts, 0091).
+    const twinned = await withoutSharedTwins(linkedPlan, item, deps.store, deps.schema);
+    twins = twinned.twins;
+    twinLines = (twinned.plan.dropped ?? []).filter((l) => l.endsWith(TWIN_REASON));
+    const plan = twinned.plan;
     // The only labels a new dated list line may carry: exact titles the item knows.
     const labels = [item.title ?? "", ...pagesShown.map((p) => p.title), ...index.map((r) => r.title)].filter((t) => t.trim() !== "");
     for (const u of plan.updates) {
@@ -417,10 +509,15 @@ async function applyPlan(
   // no_change; readers that list failures filter on curator_outcome).
   const notes = d.checked.plan.notes;
   const narrative = outcome === "no_change" && d.checked.plan.judged === true;
-  await (narrative ? deps.store.done(item.id, outcome, pages, notes.slice(0, 500)) : deps.store.done(item.id, outcome, pages));
+  // A private item kept off a shared page says so on a "no change" (0085 stores it).
+  const twinOnly = outcome === "no_change" && !narrative && twins > 0;
+  const kept = narrative ? notes.slice(0, 500) : twinOnly ? TWIN_REASON : undefined;
+  await (kept !== undefined ? deps.store.done(item.id, outcome, pages, kept) : deps.store.done(item.id, outcome, pages));
   if (narrative) logger.info({ item: item.id }, "curator: narrative check left nothing to write; no change");
-  const reason = outcome === "no_change" && notes ? { reason: notes.slice(0, 300) } : {};
-  return { outcome, pages, queued, ...how, ...reason, ...(narrative ? { narrative: true } : {}) };
+  const said = twinOnly ? TWIN_REASON : notes;
+  const reason = outcome === "no_change" && said ? { reason: said.slice(0, 300) } : {};
+  const dropped = twinLines.length > 0 ? { dropped: [...(how.dropped ?? []), ...twinLines] } : {};
+  return { outcome, pages, queued, ...how, ...dropped, ...reason, ...(narrative ? { narrative: true } : {}) };
 }
 
 /**

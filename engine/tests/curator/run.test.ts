@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseSummary, runTick } from "../../src/curator/run.js";
+import { StoreError, TWIN_MERGE_CODE, TWIN_REVIEW_CODE } from "../../src/curator/store.js";
+import { TOPIC_TWIN_REVIEW } from "../../src/curator/twins.js";
 import { OVENS, PILOT, fakeStore, item, modelSaying, page } from "./fixtures.js";
 
 const embed = vi.fn().mockResolvedValue(Array(384).fill(0.01));
@@ -144,6 +146,53 @@ describe("runTick: curation", () => {
     await runTick("tick", deps);
     expect(f.store.markReview).toHaveBeenCalledWith("r1", "applied");
     expect(f.saves).toHaveLength(0);
+  });
+});
+
+describe("runTick: approved new pages that meet a page in another topic (0092)", () => {
+  const ref = { item: "item-9", source: "gmail", source_id: "t9", version: 1 };
+  const proposed = {
+    drawer: "projects", key: "project:kiln-buy", title: "Kiln purchase", fields: { status: "ordered" },
+    body: "# Kiln purchase\n\n## Timeline\n- 2026-11-18: ordered, delivery in May.\n",
+  };
+  const review = { id: "r1", item_id: "item-9", page_id: null, page_key: proposed.key, kind: "new_page" as const, proposal: { ref, page: proposed } };
+  const twin = page({
+    key: proposed.key, drawer: "projects", title: "Kiln purchase", topics: ["ct-work"],
+    body: "# Kiln purchase\n\n## Summary\nBuying a kiln.\n\n## Timeline\n- 2026-11-01: quote of 900.\n",
+  });
+
+  it("puts an old yes that now needs the owner back to pending with the reason code, never stale", async () => {
+    const { f, deps } = setup();
+    f.store.approvedReviews.mockResolvedValueOnce([review]);
+    f.store.savePage.mockRejectedValueOnce(new StoreError("curator_page_save", TWIN_REVIEW_CODE, "the same page exists in another topic"));
+    const stats = await runTick("tick", deps);
+    expect(f.store.retwinReview).toHaveBeenCalledWith("r1", TOPIC_TWIN_REVIEW);
+    expect(f.store.markReview).not.toHaveBeenCalled();
+    expect(stats).toMatchObject({ reviews_requeued: 1 });
+  });
+
+  it("merges an old yes into the owner-only page as an update: the old text stays", async () => {
+    const { f, deps } = setup();
+    f.store.approvedReviews.mockResolvedValueOnce([review]);
+    f.store.savePage.mockRejectedValueOnce(new StoreError("curator_page_save", TWIN_MERGE_CODE, "update that page", twin.id));
+    f.store.twinPage.mockResolvedValueOnce(twin);
+    await runTick("tick", deps);
+    expect(f.store.mergeTwin).toHaveBeenCalledTimes(1);
+    const [itemId, pageId, next, hash] = f.store.mergeTwin.mock.calls[0]!;
+    expect([itemId, pageId, hash]).toEqual(["item-9", twin.id, twin.content_hash]);
+    expect(next["body"]).toContain("quote of 900");
+    expect(next["body"]).toContain("Buying a kiln.");
+    expect(next["body"]).toContain("ordered, delivery in May");
+    expect(f.store.markReview).toHaveBeenCalledWith("r1", "applied");
+  });
+
+  it("asks again when the page to merge into is gone", async () => {
+    const { f, deps } = setup();
+    f.store.approvedReviews.mockResolvedValueOnce([review]);
+    f.store.savePage.mockRejectedValueOnce(new StoreError("curator_page_save", TWIN_MERGE_CODE, "update that page", twin.id));
+    await runTick("tick", deps);
+    expect(f.store.retwinReview).toHaveBeenCalledWith("r1", TOPIC_TWIN_REVIEW);
+    expect(f.store.markReview).not.toHaveBeenCalled();
   });
 });
 

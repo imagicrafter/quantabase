@@ -26,12 +26,15 @@ import { dashboardProblems, resolveStatusConfig } from "./status-view.js";
 /** The fall-through topic. Always exists, sensitive, owner-only. */
 export const UNCLASSIFIED = "unclassified";
 
+/**
+ * A topic slug: the one rule, the same as the database's
+ * (domains_slug_format, 0002). Every screen that takes a topic uses this.
+ */
+export const TOPIC_SLUG = /^[a-z][a-z0-9-]*$/;
+
 const Slug = z
   .string()
-  .regex(
-    /^[a-z][a-z0-9-]*$/,
-    "start with a letter; then lower-case letters, digits and dashes",
-  );
+  .regex(TOPIC_SLUG, "start with a letter; then lower-case letters, digits and dashes");
 
 /** A tag prefix such as "kx/": not empty, and it ends in a separator. */
 const Prefix = z

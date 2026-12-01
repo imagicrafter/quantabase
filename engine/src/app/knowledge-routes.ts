@@ -3,7 +3,7 @@ import type { DrawerDef } from "../entities/templates.js";
 import { viewPlan, type ViewPlan } from "../entities/views.js";
 import { logger } from "../log/logger.js";
 import { markHere } from "./chrome.js";
-import { UUID, readForm, type Allowed, type ScreenDeps } from "./guard.js";
+import { UUID, readForm, safeBack, type Allowed, type ScreenDeps } from "./guard.js";
 import { appLayout, esc, hidden, sendMessage, sendPage, when } from "./html.js";
 import { drawerIcon, icon } from "./icons.js";
 import { chosenDrawers, DRAWER_ID } from "./knowledge.js";
@@ -11,6 +11,7 @@ import { rowsOptionsFor, viewPaneHtml, viewTabsHtml } from "./list-views.js";
 import { renderMarkdown } from "./markdown.js";
 import { editFormHtml, lastChangeHtml, linksPanelHtml, pageViewHtml, propertiesHtml } from "./page-view.js";
 import type { DrawerQuery, Row } from "./store.js";
+import { shareHtml, shareStateOf } from "./share-view.js";
 
 /**
  * The Knowledge screens, built for thousands of pages:
@@ -27,6 +28,7 @@ import type { DrawerQuery, Row } from "./store.js";
  *   /app/open?key=...                  follow a [[link]] to your page on that key
  *   POST /app/pages/:id/pin            pin or unpin
  *   POST /app/pages/:id/reviewed       mark reviewed
+ *   POST /app/pages/:id/share          share via tag (share-view.ts, 0093)
  *
  * Not a wiki app on purpose: no page creation, no rich editor, no comments.
  * New knowledge comes in through Claude; these screens check and correct it.
@@ -208,7 +210,7 @@ export const knowledgeDrawer: Handler = async (c, me, deps) => {
     listOpen: c.req.query("list") !== "closed",
     viewOpen: c.req.query("view") !== "closed",
   };
-  const [result, viewRows, page, links, history] = await Promise.all([
+  const [result, viewRows, page, links, history, share] = await Promise.all([
     plan ? Promise.resolve<Row>({ total: 1 }) : deps.store.drawerPages(me.email, parsed),
     plan
       ? deps.store.entityRows(me.email, [id], rowsOptionsFor(plan)).then(
@@ -219,6 +221,7 @@ export const knowledgeDrawer: Handler = async (c, me, deps) => {
     v.open ? deps.store.pageView(me.email, v.open) : Promise.resolve(null),
     v.open ? deps.store.pageLinks(me.email, v.open) : Promise.resolve(null),
     v.open ? deps.store.history(me.email, v.open).catch(() => []) : Promise.resolve([]),
+    v.open ? deps.store.shareState(me.email, v.open).catch(() => null) : Promise.resolve(null),
   ]);
   if (!def && Number(result["total"] ?? 0) === 0) return sendMessage(c, "app", 404, "Not found", "There is no such drawer.");
   const label = def?.label ?? id;
@@ -231,7 +234,7 @@ export const knowledgeDrawer: Handler = async (c, me, deps) => {
     const tabs = `<nav class="tabs"><a href="${esc(drawerHref(v, { mode: null }))}"${v.edit ? "" : ' aria-current="page"'}>Preview</a><a href="${esc(drawerHref(v, { mode: "edit" }))}"${v.edit ? ' aria-current="page"' : ""}>Edit</a><a href="/app/pages/${esc(page["id"])}">Open alone</a></nav>`;
     viewer = v.edit
       ? tabs + editFormHtml(page, def, deps.csrf.token(me.email, `page:${str(page["id"])}`))
-      : `${tabs}${lastChangeHtml(page, history)}${propertiesHtml(page, def)}<article class="markdown">${renderMarkdown(str(page["body"]))}</article>${linksPanelHtml(links)}`;
+      : `${tabs}${lastChangeHtml(page, history)}${propertiesHtml(page, def)}${shareHtml(shareStateOf(share), str(page["id"]), deps.csrf.token(me.email, `page:${str(page["id"])}`), drawerHref(v))}<article class="markdown">${renderMarkdown(str(page["body"]))}</article>${linksPanelHtml(links)}`;
   }
   const back = drawerHref(v);
   const actions = page ? pageActions(me, deps, page, back) : null;
@@ -251,14 +254,16 @@ ${pane("view-pane", viewTitle, v.viewOpen, drawerHref(v, { view: v.viewOpen ? "c
 export const pageAlone: Handler = async (c, me, deps) => {
   const id = c.req.param("id") ?? "";
   if (!UUID.test(id)) return sendMessage(c, "app", 404, "Not found", "There is no such page.");
-  const [p, links, history] = await Promise.all([
+  const [p, links, history, share] = await Promise.all([
     deps.store.pageView(me.email, id),
     deps.store.pageLinks(me.email, id),
     deps.store.history(me.email, id).catch(() => []),
+    deps.store.shareState(me.email, id).catch(() => null),
   ]);
   if (!p) return sendMessage(c, "app", 404, "Not found", "You have no such page.");
   const { def } = await drawerFor(deps, str(p["drawer"]));
-  return show(c, `/app/pages/${id}`, str(p["title"]), pageViewHtml(p, def, links, pageActions(me, deps, p, `/app/pages/${id}`), history));
+  const shared = shareHtml(shareStateOf(share), id, deps.csrf.token(me.email, `page:${id}`), `/app/pages/${id}`);
+  return show(c, `/app/pages/${id}`, str(p["title"]), pageViewHtml(p, def, links, pageActions(me, deps, p, `/app/pages/${id}`), history, shared));
 };
 
 export const pageEdit: Handler = async (c, me, deps) => {
@@ -278,11 +283,6 @@ export const openByKey: Handler = async (c, me, deps) => {
   if (!hit) return sendMessage(c, "app", 404, "No page yet", `You have no page with the key ${key}. Ask your Claude to add it if it should exist.`);
   return c.redirect(`/app/pages/${str(hit["id"])}`, 302);
 };
-
-/** Only a same-site path back into the app. */
-function safeBack(raw: string | undefined, fallback: string): string {
-  return raw && /^\/app\/[A-Za-z0-9/_?=&%.:@-]*$/.test(raw) && !raw.startsWith("//") ? raw : fallback;
-}
 
 export const pinPage: Handler = async (c, me, deps) => {
   const id = c.req.param("id") ?? "";

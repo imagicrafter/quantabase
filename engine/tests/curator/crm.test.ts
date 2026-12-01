@@ -327,7 +327,8 @@ describe("a new list line matches the list (run 1, fix c)", () => {
       item: item(), pages: [page({ key: "quay.example.com", drawer: "organisations", title: "Quay Freight", body })],
       index: [], schema, source: "x", excerpted: false,
     });
-    expect(u).toContain('List format (Key Interactions; copy it): "- **2026-10-01 (Weekly sync):** Agreed the depot list."');
+    // The text only: the Engine adds the "- " (rc.13: a copied marker made "- - " lines).
+    expect(u).toContain('List format (Key Interactions; copy it as the append-bullet text, with no leading "- "): "**2026-10-01 (Weekly sync):** Agreed the depot list."');
     expect(writerSystem(schema)).toContain("copies the form of");
   });
 });

@@ -18,18 +18,29 @@ export class StoreError extends Error {
     readonly fn: string,
     readonly code: string | undefined,
     message: string,
+    /** The database's HINT, kept only for the 0092 twin codes (a page id). */
+    readonly hint?: string,
   ) {
     super(message);
   }
 }
+
+/** 0092: a new page's key is on an owner-only page in another topic (HINT: its id); update that page. */
+export const TWIN_MERGE_CODE = "KBT01";
+/** 0092: a new page's key is in another topic and merging could widen who reads it: the owner decides. */
+export const TWIN_REVIEW_CODE = "KBT02";
+const TWIN_CODES: readonly string[] = [TWIN_MERGE_CODE, TWIN_REVIEW_CODE];
 
 async function call(fn: string, args: Readonly<Record<string, unknown>> = {}): Promise<unknown> {
   const { data, error } = await db().rpc(fn, args);
   if (error) {
     // 22023 carries one of the database's own fixed RAISE texts (no
     // arguments, no page or mail content): log it so the failure is clear.
-    logger.warn({ fn, code: error.code, ...(error.code === "22023" ? { error: error.message.slice(0, 300) } : {}) }, "curator RPC failed");
-    throw new StoreError(fn, error.code, error.code === "22023" ? error.message : `${fn} failed`);
+    // The 0092 twin codes carry fixed texts too, and a page id as HINT.
+    const fixed = error.code === "22023" || TWIN_CODES.includes(error.code);
+    logger.warn({ fn, code: error.code, ...(fixed ? { error: error.message.slice(0, 300) } : {}) }, "curator RPC failed");
+    const hint = TWIN_CODES.includes(error.code) && typeof error.hint === "string" ? error.hint : undefined;
+    throw new StoreError(fn, error.code, fixed ? error.message : `${fn} failed`, hint);
   }
   return data;
 }
@@ -76,7 +87,13 @@ export type ClaimedItem = {
   readonly received_at: string;
   readonly released: boolean;
   /** Set by automatic topics (0089): "mixed" makes the writer leave the personal parts out. */
-  readonly personal?: "none" | "whole" | "mixed";
+  readonly personal?: "none" | "whole" | "mixed" | "unclear";
+  /**
+   * Filed automatically this run (no rule topics; 0090). A business item's
+   * new pages are then saved untopiced and filed on their own, by their own
+   * subject, never by the item's.
+   */
+  readonly autoFiled?: boolean;
 };
 
 /** A full page row from curator_candidates: what a save needs to rebuild it. */
@@ -116,6 +133,26 @@ export type QueuedSummary = {
   readonly body: string;
   readonly summary_queued_at: string;
 };
+
+function toClaimed(r: Record<string, unknown>): ClaimedItem {
+  return {
+    id: str(r["id"]),
+    owner_email: strOrNull(r["owner_email"]),
+    source: str(r["source"]),
+    source_id: str(r["source_id"]),
+    version: typeof r["version"] === "number" ? r["version"] : 1,
+    title: strOrNull(r["title"]),
+    body: str(r["body"]),
+    topics: list(r["topics"]),
+    metadata: obj(r["metadata"]),
+    source_created_at: strOrNull(r["source_created_at"]),
+    received_at: str(r["received_at"]),
+    released: r["released"] === true,
+  };
+}
+
+/** The 0090 probe, once per process (pendingPagesSupported). */
+let probe: Promise<boolean> | undefined;
 
 function toPageRow(r: Record<string, unknown>): PageRow {
   return {
@@ -221,21 +258,35 @@ export const store = {
   },
 
   async claim(limit: number): Promise<readonly ClaimedItem[]> {
-    return rows(await call("curator_claim", { p_limit: limit, p_lease_seconds: 600 })).map((r) => ({
-      id: str(r["id"]),
-      owner_email: strOrNull(r["owner_email"]),
-      source: str(r["source"]),
-      source_id: str(r["source_id"]),
-      version: typeof r["version"] === "number" ? r["version"] : 1,
-      title: strOrNull(r["title"]),
-      body: str(r["body"]),
-      topics: list(r["topics"]),
-      metadata: obj(r["metadata"]),
-      source_created_at: strOrNull(r["source_created_at"]),
-      received_at: str(r["received_at"]),
-      released: r["released"] === true,
-    }));
+    return rows(await call("curator_claim", { p_limit: limit, p_lease_seconds: 600 })).map(toClaimed);
   },
+
+  /** Items whose filing failed and whose retry is due (0090): only what the filing prompt reads. */
+  async itemFileDue(limit: number): Promise<readonly ClaimedItem[]> {
+    return rows(await call("curator_item_file_due", { p_limit: limit })).map(toClaimed);
+  },
+
+  /** The filing call failed or was unusable: the item waits for a retry (backoff), its pages with it. */
+  async itemFileLater(itemId: string): Promise<boolean> {
+    return (await call("curator_item_file_later", { p_item_id: itemId })) === true;
+  },
+
+  /** Does the database have 0090 (untopiced new pages)? Asked once per process. */
+  pendingPagesSupported(): Promise<boolean> {
+    probe ??= call("curator_topic_pages", { p_limit: 1, p_mode: "due", p_after: null }).then(
+      () => true,
+      (err: unknown) => {
+        probe = undefined;
+        if (err instanceof StoreError && err.code === MISSING_FUNCTION) {
+          probe = Promise.resolve(false);
+          return false;
+        }
+        return true;
+      },
+    );
+    return probe;
+  },
+
 
   async flag(itemId: string, reason: string): Promise<void> {
     await call("curator_flag", { p_item_id: itemId, p_reason: reason });
@@ -347,6 +398,22 @@ export const store = {
     }
   },
 
+  /**
+   * A private item's new page against the pages others can read (0091):
+   * "key" (same key or known address), "name" (title or alias only) or
+   * null. `strong`: an email or domain drawer with a real key (key only).
+   * Null before 0091 is applied (the rc.12 behaviour).
+   */
+  async sharedTwin(itemId: string, drawer: string, key: string, title: string, strong: boolean): Promise<"key" | "name" | null> {
+    try {
+      const r = await call("curator_shared_twin", { p_item_id: itemId, p_drawer: drawer, p_key: key, p_title: title, p_strong: strong });
+      return r === "key" || r === "name" ? r : null;
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return null;
+      throw err;
+    }
+  },
+
   /** The nightly look-alike scan (0067): new pairs, -1 when not due. */
   async duplicatesScan(fallback: number, byDrawer: Record<string, number>, force = false): Promise<number> {
     const n = await call("curator_duplicates_scan", { p_default: fallback, p_thresholds: byDrawer, p_force: force });
@@ -357,6 +424,26 @@ export const store = {
     return rows(
       await call("curator_candidates", { p_item_id: itemId, p_keys: keys, p_query: query, p_limit: limit }),
     ).map(toPageRow);
+  },
+
+  /** The owner-only page a KBT01 named (0092), for the curator to update; null when it is not one. */
+  async twinPage(itemId: string, pageId: string): Promise<PageRow | null> {
+    const r = rows(await call("curator_topic_twin_page", { p_item_id: itemId, p_page_id: pageId }))[0];
+    return r ? toPageRow(r) : null;
+  },
+
+  /** An approval from before 0092 that now needs the owner: back to pending with the twin code (0092). */
+  async retwinReview(id: string, reason: string): Promise<boolean> {
+    return (await call("curator_review_retwin", { p_id: id, p_reason: reason })) === true;
+  },
+
+  /** Save the update of that page and move it to the item's topics (0092). */
+  async mergeTwin(itemId: string, pageId: string, page: Record<string, unknown>, expectedHash: string): Promise<SaveRow> {
+    const r = rows(await call("curator_topic_twin_merge", {
+      p_item_id: itemId, p_page_id: pageId, p_page: page, p_expected_hash: expectedHash,
+    }))[0];
+    if (!r) throw new StoreError("curator_topic_twin_merge", undefined, "the page could not be saved");
+    return { id: str(r["id"]), changed: r["changed"] === true, created: r["created"] === true };
   },
 
   async savePage(itemId: string, page: Record<string, unknown>, expectedHash: string | null): Promise<SaveRow> {
@@ -432,19 +519,56 @@ export const store = {
     const p = r["personal"];
     return {
       filed: r["filed"] === true, topics: list(r["topics"]), personal: p === "none" || p === "whole" || p === "mixed" ? p : null,
-      keptOffShared: r["kept_off_shared"] === true,
+      keptOffShared: r["kept_off_shared"] === true, unclear: r["unclear"] === true,
     };
   },
 
-  /** The oldest open request to file existing pages (marked started), or null. */
-  async backfillNext(): Promise<{ readonly id: string; readonly limit: number } | null> {
+  /** The oldest open request to file existing pages (marked started), or null. A dry run writes nothing (0090). */
+  async backfillNext(): Promise<BackfillRequest | null> {
     try {
       const r = obj(await call("curator_backfill_next"));
-      return str(r["id"]) ? { id: str(r["id"]), limit: Math.max(0, Number(r["limit"] ?? 0) || 0) } : null;
+      if (!str(r["id"])) return null;
+      const plan = r["plan"] && typeof r["plan"] === "object" && !Array.isArray(r["plan"]) ? obj(r["plan"]) : null;
+      return { id: str(r["id"]), limit: Math.max(0, Number(r["limit"] ?? 0) || 0), dryRun: r["dry_run"] === true, plan };
     } catch (err) {
       if (err instanceof StoreError && err.code === MISSING_FUNCTION) return null;
       throw err;
     }
+  },
+
+  /**
+   * The owner's untopiced pages not filed, after `after` (a cursor, by id):
+   * "all" for a filing request, "due" for the automatic pass (0090).
+   */
+  async topicPages(limit: number, mode: "all" | "due", after: string | null): Promise<readonly TopicPage[]> {
+    return rows(await call("curator_topic_pages", { p_limit: limit, p_mode: mode, p_after: after })).map((r) => ({
+      id: str(r["id"]), drawer: str(r["drawer"]), title: str(r["title"]), description: str(r["description"]),
+      text: str(r["text"]), private: r["private"] === true, hash: str(r["hash"]),
+    }));
+  },
+
+  /** The owner's business pages (title, drawer, short summary) the taxonomy pass reads; never private or personal ones. */
+  async topicCorpus(limit: number): Promise<readonly CorpusPage[]> {
+    return rows(await call("curator_topic_corpus", { p_limit: limit })).map((r) => ({
+      title: str(r["title"]), drawer: str(r["drawer"]), text: str(r["text"]),
+    }));
+  },
+
+  /** Make (or find) a business topic and file these pages under it; the database checks every page and the min. */
+  async topicCreate(name: string, description: string, pageIds: readonly string[]): Promise<TopicMade> {
+    const r = obj(await call("curator_topic_create", { p_name: name, p_description: description, p_page_ids: pageIds }));
+    return { status: str(r["status"]) || "refused", slug: str(r["slug"]) || null, filed: Number(r["filed"] ?? 0) || 0 };
+  },
+
+  /** The unfit pages for the gap pass, when one is due (at most once every 20 hours); null otherwise. */
+  async topicGapClaim(limit: number): Promise<{ readonly min: number; readonly pages: readonly GapPage[] } | null> {
+    const r = await call("curator_topic_gap_claim", { p_limit: limit });
+    if (!r || typeof r !== "object") return null;
+    const o = obj(r);
+    return {
+      min: Number(o["min"] ?? 3) || 3,
+      pages: rows(o["pages"]).map((p) => ({ id: str(p["id"]), title: str(p["title"]), drawer: str(p["drawer"]), text: str(p["text"]) })),
+    };
   },
 
   async backfillPages(limit: number): Promise<readonly { id: string; drawer: string; title: string; description: string; text: string }[]> {
@@ -453,14 +577,24 @@ export const store = {
     }));
   },
 
-  /** File one unfiled page: only its topics change. False when it was left as it was. */
-  async pageFile(pageId: string, topics: readonly string[], personal: string, newTopic: { name: string; description: string } | null): Promise<boolean> {
+  /**
+   * File one unfiled page: only its topics change. False when it was left as
+   * it was; with no topic decided it is tried again later (0090).
+   */
+  async pageFile(pageId: string, topics: readonly string[], personal: string, newTopic: { name: string; description: string } | null = null): Promise<boolean> {
     return (await call("curator_page_file", { p_page_id: pageId, p_topics: topics, p_personal: personal, p_new: newTopic })) === true;
   },
 
-  /** `read`: pages the run looked at (the owner's limit counts these, not only the ones changed). */
-  async backfillFinish(id: string, filed: number, read: number, done: boolean, error?: string): Promise<void> {
-    await call("curator_backfill_finish", { p_id: id, p_filed: filed, p_read: read, p_done: done, p_error: error ?? null });
+  /** Pages a failed model call read: one try each, retried later (0090), so one bad batch never blocks the rest. */
+  async pageRetryLater(pageIds: readonly string[]): Promise<number> {
+    return Number(await call("curator_page_retry_later", { p_page_ids: pageIds })) || 0;
+  },
+
+  /** `read`: pages the run looked at (the owner's limit counts these). `plan`: a dry run's report, or the themes a resumed run reuses. */
+  async backfillFinish(id: string, filed: number, read: number, done: boolean, error?: string, plan?: Record<string, unknown>): Promise<void> {
+    await call("curator_backfill_finish", {
+      p_id: id, p_filed: filed, p_read: read, p_done: done, p_error: error ?? null, p_plan: plan ?? null,
+    });
   },
 
   async writeSummary(pageId: string, queuedAt: string, summary: string, embedding: readonly number[]): Promise<boolean> {
@@ -477,10 +611,36 @@ export const store = {
 
 export type Store = typeof store;
 
+export type BackfillRequest = {
+  readonly id: string;
+  readonly limit: number;
+  readonly dryRun: boolean;
+  readonly plan: Record<string, unknown> | null;
+};
+
+/** An untopiced page a filing pass reads (curator_topic_pages, 0090). */
+export type TopicPage = {
+  readonly id: string;
+  readonly drawer: string;
+  readonly title: string;
+  readonly description: string;
+  /** Its summary, else its description, else the start of its body. */
+  readonly text: string;
+  readonly private: boolean;
+  /** Its content hash: a dry run's decision is followed only while it is unchanged (R3). */
+  readonly hash: string;
+};
+
+export type CorpusPage = { readonly title: string; readonly drawer: string; readonly text: string };
+export type GapPage = { readonly id: string; readonly title: string; readonly drawer: string; readonly text: string };
+export type TopicMade = { readonly status: string; readonly slug: string | null; readonly filed: number };
+
 export type FiledItem = {
   readonly filed: boolean;
   readonly topics: readonly string[];
   readonly personal: "none" | "whole" | "mixed" | null;
   /** A private item filed under a topic others read: it never updates those shared pages. */
   readonly keptOffShared?: boolean;
+  /** Recorded "unclear" (0090): not filed; its pages are treated as personal. */
+  readonly unclear?: boolean;
 };

@@ -16,7 +16,12 @@ export type TopicsStore = {
   readonly clearPrivate: (email: string, pageId: string) => Promise<boolean>;
   readonly remove: (email: string, topic: string) => Promise<number>;
   readonly setPersonal: (email: string, topic: string, personal: boolean) => Promise<void>;
-  readonly backfill: (email: string, limit: number) => Promise<string>;
+  /** Ask the curator to file existing pages; a dry run only writes a plan (0090). */
+  readonly backfill: (email: string, limit: number, dryRun?: boolean) => Promise<string>;
+  /** Items whose filing failed 8 times (0090): not filed, their pages owner-only. */
+  readonly stuckItems: (email: string) => Promise<Row[]>;
+  /** "Try again": one stuck item, or all (null), start over. How many. */
+  readonly retryItems: (email: string, itemId: string | null) => Promise<number>;
 };
 
 const rows = (data: unknown): Row[] => (Array.isArray(data) ? (data as Row[]) : []);
@@ -35,5 +40,8 @@ export const liveTopicsStore: TopicsStore = {
   remove: async (email, topic) => Number(await appRpc("app_topic_delete", { p_email: email, p_topic: topic })) || 0,
   setPersonal: async (email, topic, personal) =>
     void (await appRpc("app_topic_personal_set", { p_email: email, p_topic: topic, p_personal: personal })),
-  backfill: async (email, limit) => String(await appRpc("app_topic_backfill_request", { p_email: email, p_limit: limit })),
+  stuckItems: async (email) => rows(await appRpc("app_topic_items_stuck", { p_email: email })),
+  retryItems: async (email, itemId) => Number(await appRpc("app_topic_item_retry", { p_email: email, p_item_id: itemId })) || 0,
+  backfill: async (email, limit, dryRun = false) =>
+    String(await appRpc("app_topic_backfill_request", { p_email: email, p_limit: limit, p_dry_run: dryRun })),
 };

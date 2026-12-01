@@ -28,6 +28,13 @@ insert into workspace.principals
 insert into workspace.access_grants (principal_id, domain)
 select p.id, 'ci-clients' from workspace.principals p where p.handle in ('ci-owner', 'ci-admin');
 
+-- A time p_ago before now, squeezed into this UTC month (the window
+-- _month_start and the ledger use), keeping the order of the times: right
+-- after midnight UTC on the 1st, a fixed "1 hour ago" is last month.
+create or replace function pg_temp.this_month(p_ago interval) returns timestamptz language sql as $$
+    select now() - p_ago * least(1.0, extract(epoch from now() - workspace._month_start()) / 7200.0);
+$$;
+
 do $$
 declare
     v        jsonb;
@@ -79,7 +86,7 @@ begin
         (v_owner, 'projects',      'ci-secret',    'Secret Fixture',    'Secret widgets.',            array['ci-private'], 'ci-h4', 'Secret.', v_emb, null);
 
     insert into workspace.curator_runs (mode, status, started_at, finished_at, stats)
-    values ('tick', 'ok', now() - interval '1 hour', now() - interval '59 minutes',
+    values ('tick', 'ok', pg_temp.this_month(interval '1 hour'), pg_temp.this_month(interval '59 minutes'),
             jsonb_build_object('summaries', 6, 'summary_failed', 2, 'index_failed', 1,
                                'usd', 1.5, 'usd_summaries', 0.25, 'summary_model', 'openai-gpt-oss-120b',
                                'writer_model', 'anthropic-claude-sonnet-5.5', 'usd:anthropic-claude-sonnet-5.5', 1.0));
@@ -98,7 +105,7 @@ begin
     assert (select step from workspace.pipeline_tickets where kind = 'summary_failed' and status = 'open') = 'cataloguer', 'cataloguer fault';
     assert (select step from workspace.pipeline_tickets where kind = 'index_failed' and status = 'open') = 'index_clerk', 'index clerk fault';
     insert into workspace.curator_runs (mode, status, started_at, finished_at, stats)
-    values ('tick', 'ok', now() - interval '5 minutes', now() - interval '4 minutes', jsonb_build_object('summaries', 3));
+    values ('tick', 'ok', pg_temp.this_month(interval '5 minutes'), pg_temp.this_month(interval '4 minutes'), jsonb_build_object('summaries', 3));
     perform workspace.curator_tickets_sync();
     assert (select status from workspace.pipeline_tickets where kind = 'summary_failed') = 'open', 'fault stays open';
     assert (select cleared_at from workspace.pipeline_tickets where kind = 'summary_failed') is not null, 'looks fixed';
@@ -106,7 +113,7 @@ begin
     -- once no page waits, a fault looks fixed even without a new run
     delete from workspace.pipeline_tickets;
     insert into workspace.curator_runs (mode, status, started_at, finished_at, stats)
-    values ('tick', 'ok', now() - interval '2 minutes', now() - interval '1 minute', jsonb_build_object('summary_failed', 1));
+    values ('tick', 'ok', pg_temp.this_month(interval '2 minutes'), pg_temp.this_month(interval '1 minute'), jsonb_build_object('summary_failed', 1));
     perform workspace.curator_tickets_sync();
     assert (select cleared_at from workspace.pipeline_tickets where kind = 'summary_failed') is null, 'fault raised again';
     update workspace.pages set summary_queued_at = null where summary_queued_at is not null;

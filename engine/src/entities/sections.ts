@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bulletText } from "./bullets.js";
 import { McpAppError } from "../mcp/errors.js";
 
 /**
@@ -128,7 +129,8 @@ function applyOne(lines: readonly string[], p: Patch): string[] {
   switch (p.op) {
     case "append-bullet":
       if (/[\r\n]/.test(p.text)) throw bad("A bullet must be one line");
-      return appendTo(lines, p.section, [`- ${p.text.trim()}`], false);
+      // The text is the line without its marker: one the model sent is not doubled (bullets.ts).
+      return appendTo(lines, p.section, [`- ${bulletText(p.text)}`], false);
     case "append-paragraph":
       return appendTo(lines, p.section, p.text.trimEnd().split("\n"), true);
     case "replace-line":
