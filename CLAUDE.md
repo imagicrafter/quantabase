@@ -81,3 +81,14 @@ stop and explain, not to comply.
   config key or a command, update the docs in the same change.
 - Do not add owner-specific values (names, emails, hostnames, topic names)
   anywhere in this repository.
+- **This repository is public.** No real person, client, organisation,
+  hostname, account id, meeting or document in code, tests, fixtures, docs,
+  commit messages, PR or issue text, or branch names, even when the session
+  is working on a real Engine's data. Use made-up ones: Acme, Northwind,
+  Contoso, `example.com`, `alice@example.com`. Describe a real problem in
+  general terms ("a meeting page with two owners"), never by its real names.
+- Before the first push from a clone, run `sh scripts/dev/setup-hooks.sh`.
+  If the pre-push scrub blocks a push, fix the commits (amend or rebase).
+  Never push with `--no-verify` unless the person says to.
+- Branch from `development` and open pull requests into `development`
+  (see `docs/releasing.md`). Commit with a GitHub noreply email.
