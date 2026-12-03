@@ -49,6 +49,24 @@ describe("the shared shell", () => {
     noScriptNoStyle(html);
   });
 
+  it("shows the Quantabase marks for the page's theme, and the tab icons", () => {
+    for (const [html, prefix] of [
+      [appLayout("app", "/app", "Home", ""), "/app/assets/"],
+      [layout("Set up", ""), "/setup/assets/"],
+    ] as const) {
+      // Dark is the default theme: white marks, with black ones in light mode.
+      expect(html).toContain(`<img src="${prefix}quantabase-logo-light.png?v=`);
+      expect(html).toMatch(new RegExp(`media="\\(prefers-color-scheme: light\\)" srcset="${prefix}quantabase-logo-dark\\.png\\?v=`));
+      expect(html).toContain(`alt="Quantabase"`);
+      expect(html).toContain(`<img src="${prefix}quantabase-icon-light.png?v=`);
+      expect(html).toContain(`<link rel="icon" href="${prefix}favicon.ico?v=`);
+      expect(html).toContain(`<link rel="icon" type="image/png" sizes="32x32" href="${prefix}favicon-32.png?v=`);
+      expect(html).toContain(`<link rel="apple-touch-icon" href="${prefix}apple-touch-icon.png?v=`);
+      expect(html).not.toContain('<span class="eyebrow">');
+      noScriptNoStyle(html);
+    }
+  });
+
   it("setup screens use the same shell with the setup menu", () => {
     const html = layout("Set up sign-in", "<p>x</p>");
     expect(html).toContain('class="sidebar"');

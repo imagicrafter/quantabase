@@ -85,6 +85,8 @@ a:hover { text-decoration: underline; }
   border: 1px solid var(--line);
   color: var(--accent);
 }
+.logo .brand-mark img { display: block; width: 24px; height: 24px; }
+.brand-text .wordmark img { display: block; height: 14px; width: auto; margin-bottom: 3px; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.25; }
 .brand-text strong { font-size: 1.05rem; }
 .eyebrow {

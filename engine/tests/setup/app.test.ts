@@ -186,6 +186,29 @@ describe("setup mode: no sign-in settings anywhere", () => {
     }
   });
 
+  // /app/assets uses the same handler (src/index.ts); /app itself is closed in setup mode.
+  it("serves the brand images before sign-in, by name only", async () => {
+    const engine = useEngine();
+    for (const [name, type] of [
+      ["quantabase-logo-dark.png", "image/png"],
+      ["quantabase-logo-light.png", "image/png"],
+      ["quantabase-icon-dark.png", "image/png"],
+      ["quantabase-icon-light.png", "image/png"],
+      ["favicon.ico", "image/x-icon"],
+      ["favicon-32.png", "image/png"],
+      ["apple-touch-icon.png", "image/png"],
+    ]) {
+      const res = await engine.get(`/setup/assets/${name}?v=1`, PLATFORM_HOST);
+      expect(res.status, name).toBe(200);
+      expect(res.headers.get("Content-Type")).toBe(type);
+      expect(res.headers.get("Cache-Control")).toContain("immutable");
+      expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(100);
+    }
+    for (const name of ["brand", "..%2fbrand%2ffavicon.ico", "quantabase-logo.png"]) {
+      expect((await engine.get("/setup/assets/" + name, PLATFORM_HOST)).status, name).toBe(404);
+    }
+  });
+
   it("limits the size of a form post", async () => {
     const engine = useEngine();
     const res = await engine.post(
