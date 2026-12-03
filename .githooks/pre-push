@@ -1,0 +1,14 @@
+#!/bin/sh
+# Quantabase pre-push scrub. Turn it on once per clone:
+#   sh scripts/dev/setup-hooks.sh
+# It blocks a push whose commits match your private pattern list or add a
+# secret file. See "Contributing, and keeping your data out of the repo" in
+# README.md. `git push --no-verify` skips it; you are then responsible for
+# anything that leaks.
+root=$(git rev-parse --show-toplevel) || exit 1
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "scrub: push blocked: python3 is not installed, so the check cannot run" >&2
+  exit 1
+fi
+PYTHONPATH="$root/scripts${PYTHONPATH:+:$PYTHONPATH}" \
+  exec python3 -m dev.scrub --root "$root" hook "$@"

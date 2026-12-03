@@ -4,6 +4,8 @@
 !.env.example
 *token*.json
 service-account*.json
+# Your private scrub list (names you must never publish). See scripts/dev/scrub.py.
+.scrub-patterns.local
 
 # Build output / deps
 node_modules/
