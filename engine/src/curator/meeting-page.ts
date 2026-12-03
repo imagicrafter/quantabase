@@ -202,24 +202,63 @@ function relinked(plan: Plan, from: readonly string[], to: string): Plan {
   };
 }
 
+/** The first sentence of the summary, short enough for a description. */
+export function meetingDescription(m: ParsedMeeting): string | undefined {
+  const text = (m.summary || m.overview).replace(/\s+/g, " ").trim();
+  if (text === "") return undefined;
+  const first = /^(.+?[.!?])(\s|$)/.exec(text)?.[1] ?? text;
+  return first.length <= 140 ? first : `${first.slice(0, 139).trimEnd()}…`;
+}
+
+/** The keys in the plan of pages a meeting links to (its drawer's links_to: organisations, projects), by drawer. */
+function linkedKeys(plan: Plan, schema: EntitySchema, drawerId: string): ReadonlyMap<string, readonly string[]> {
+  const targets = schema.drawers.filter((d) => (schema.drawers.find((m) => m.id === drawerId)?.curator?.links_to ?? []).includes(d.id));
+  const keys = [...plan.updates.map((u) => u.key), ...plan.newPages.map((n) => n.key)].map((k) => k.toLowerCase());
+  const byDrawer = new Map<string, readonly string[]>();
+  for (const d of targets) {
+    const prefix = keyPrefix(d);
+    const mine = keys.filter((k) => (d.key_rule.kind === "domain" ? /^[a-z0-9.-]+\.[a-z]{2,}$/.test(k) : prefix !== null && k.startsWith(`${prefix}:`)));
+    if (mine.length > 0) byDrawer.set(d.id, [...new Set(mine)]);
+  }
+  return byDrawer;
+}
+
+/** A meeting page for a webhook meeting the model made no page for: fields and links from the rest of its plan. */
+function ownMeetingPage(plan: Plan, item: ClaimedItem, schema: EntitySchema, drawer: string): PlannedNewPage {
+  const links = linkedKeys(plan, schema, drawer);
+  const one = (id: string) => (links.get(id)?.length === 1 ? links.get(id)?.[0] : undefined);
+  const org = one("organisations");
+  const project = one("projects");
+  const description = meetingDescription(parseMeetingBody(item.body));
+  return {
+    drawer, key: "", title: "", fields: { ...(org ? { organisation: org } : {}), ...(project ? { project } : {}) },
+    related: [...links.values()].flat().slice(0, 8), sections: [],
+    ...(description ? { description } : {}),
+  };
+}
+
 /**
- * The plan with the model's new meeting page keyed by the Fireflies meeting
- * id and, for a webhook item, rebuilt in the fixed shape. Any other meeting
- * pages it proposed for this item are left out (a second page for one
- * meeting), and links to them point at the meeting key. No meeting page
- * proposed, no page made: whether a meeting gets a page stays the model's
- * call. Its review reasons are kept. A body not in the webhook's shape, or a
- * partly personal item, keeps the model's sections (the writer left the
- * personal parts out of those); only the key and title change. Runs before
- * the shared-twin check, so that check sees the final key and title.
+ * The plan with the Fireflies meeting page keyed by the meeting id and, for a
+ * webhook item, built in the fixed shape. Every webhook meeting with a
+ * transcript gets its page, as the old kb-engine did, even when the model only
+ * changed other pages; its fields and links then come from those pages. Any
+ * other meeting pages the model proposed for this item are left out (a second
+ * page for one meeting), and links to them point at the meeting key. The
+ * model's review reasons are kept. A wholly personal item makes no page; a
+ * partly personal item, or a body not in the webhook's shape, gets a page only
+ * when the model proposed one, and keeps the model's sections (the writer left
+ * the personal parts out of those). Runs before the shared-twin check, so that
+ * check sees the final key and title.
  */
 export async function withMeetingPage(
   plan: Plan, item: ClaimedItem, schema: EntitySchema, lookup: (key: string) => Promise<PageRow | null>,
 ): Promise<Plan> {
   const meeting = firefliesMeeting(item, schema);
   if (!meeting || isWholePersonal(item)) return plan;
-  const theirs = plan.newPages.find((n) => n.drawer === meeting.drawer);
-  if (!theirs) return plan;
+  const parsed = parseMeetingBody(item.body);
+  const whole = item.metadata["via"] === "webhook" && parsed.hasTranscript && (item.personal ?? "none") === "none";
+  const proposed = plan.newPages.find((n) => n.drawer === meeting.drawer);
+  if (!proposed && !whole) return plan;
   const mine = plan.newPages.filter((n) => n.drawer === meeting.drawer).map((n) => n.key);
   const others = plan.newPages.filter((n) => n.drawer !== meeting.drawer);
   const part = partOf(item);
@@ -227,13 +266,12 @@ export async function withMeetingPage(
   if (later || plan.updates.some((u) => u.key.toLowerCase() === meeting.key) || (await lookup(meeting.key))) {
     return relinked({ ...plan, newPages: others }, mine, meeting.key);
   }
-  const parsed = parseMeetingBody(item.body);
-  const whole = item.metadata["via"] === "webhook" && parsed.hasTranscript && (item.personal ?? "none") === "none";
+  const theirs = proposed ?? ownMeetingPage(plan, item, schema, meeting.drawer);
   const day = (item.source_created_at ?? "").slice(0, 10);
   const page: PlannedNewPage = {
     ...theirs,
     key: meeting.key,
-    title: meetingTitle(item, theirs.title),
+    title: meetingTitle(item, proposed?.title),
     fields: { ...(/^\d{4}-\d{2}-\d{2}$/.test(day) ? { date: day } : {}), ...theirs.fields },
     ...(whole ? { sections: [...meetingSections(parsed, meeting.id, part)], fixed: true } : {}),
   };

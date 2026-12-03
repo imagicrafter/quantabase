@@ -234,11 +234,14 @@ the model's key point there. For a webhook item, the page is built from the
 item in a fixed shape, not written by the model
 (`engine/src/curator/meeting-page.ts`): Summary, Overview, Notes, Topics,
 Action Items, Keywords, Attendees, Transcript and Source (the Fireflies link
-and duration). The model still decides whether the meeting gets a page at
-all (personal items, private twins and review reasons work as for any
-page), and gives it its description, fields (organisation, project) and
-links. A partly personal item, or a body not in the webhook's shape, keeps
-the model's sections. A title that is only a Google Meet code is replaced by
+and duration). Every webhook meeting with a transcript gets its page, as
+the old kb-engine did, even when the model only changed other pages; the
+model's description, fields (organisation, project) and links are used when
+it proposed a page, else they come from the organisation and project pages
+it changed. A wholly personal item makes no page, and private twins and
+review reasons work as for any page. A partly personal item, or a body not
+in the webhook's shape, gets a page only when the model proposed one, and
+keeps the model's sections. A title that is only a Google Meet code is replaced by
 the model's title, or "Meeting on <date>". Text from the meeting has hidden
 characters and role tags defanged and its headings pushed down before it is
 written. A transcript that would take the page past its size limit is cut,
