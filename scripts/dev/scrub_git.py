@@ -79,10 +79,15 @@ def git(root: Path, *args: str, check: bool = True) -> Optional[str]:
 
 
 def new_commit_args(update: RefUpdate, remote: str) -> tuple[str, ...]:
-    """rev-list arguments that select the commits this update sends."""
+    """rev-list arguments that select the commits this update makes public.
+
+    A commit any branch of the remote already has (as last fetched) is
+    public already, so it is left out: moving `stable` to `main` checks
+    nothing again.
+    """
     if update.creates:
         return (update.local_sha, "--not", f"--remotes={remote}")
-    return (f"{update.remote_sha}..{update.local_sha}",)
+    return (update.local_sha, "--not", update.remote_sha, f"--remotes={remote}")
 
 
 def commits(root: Path, rev_args: tuple[str, ...]) -> tuple[str, ...]:
