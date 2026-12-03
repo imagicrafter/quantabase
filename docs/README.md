@@ -49,6 +49,8 @@ Start with the page that matches what you are doing.
 | [`../engine/deploy/cloudflare-access-setup.md`](../engine/deploy/cloudflare-access-setup.md) | Setting up the Cloudflare side by hand |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | What changed in each release |
 | [`../SECURITY.md`](../SECURITY.md) | How to report a vulnerability |
+| [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Keeping your data out of the repo, setup, pull requests, contributor terms |
+| [`../TRADEMARKS.md`](../TRADEMARKS.md) | The Quantabase name and logos, which the MIT licence does not cover |
 
 ## Checked against the code
 
