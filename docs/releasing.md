@@ -27,9 +27,10 @@ cannot be force-pushed or deleted.
 
 ## Cutting a release
 
-1. On a branch from `development`, set the version in both `VERSION` and
-   `engine/package.json` (`scripts/kbe/tests/test_version.py` keeps them
-   equal).
+1. On a branch from `development`, set the version in `VERSION`, in the
+   README's "Status" line, and in `engine/package.json` and its lock file
+   with `cd engine && npm version <version> --no-git-tag-version`
+   (`scripts/kbe/tests/test_version.py` keeps them equal).
 2. Add a `## <version> - <date>` entry at the top of `CHANGELOG.md`. The
    Engine's **Updates** screen shows owners every entry newer than the
    version they run, so write it for them: what changed for them, and an
