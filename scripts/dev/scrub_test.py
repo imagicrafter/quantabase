@@ -121,6 +121,16 @@ def test_name_in_a_commit_message_blocks(repo: Path, capsys) -> None:
     assert "message:3  (pattern 2)" in capsys.readouterr().err
 
 
+def test_name_in_the_author_or_committer_blocks(repo: Path, capsys) -> None:
+    _git(repo, "config", "user.email", "me@northwind.example")
+    commit(repo, "src/a.py", "x = 1\n", "plain")
+    assert hook(repo, push_stdin(repo)) == 1
+    err = capsys.readouterr().err
+    assert "author/committer:1  (pattern 2)" in err
+    assert "author/committer:2  (pattern 2)" in err
+    assert "northwind" not in err.lower()
+
+
 def test_name_in_the_branch_name_blocks(repo: Path, capsys) -> None:
     _git(repo, "switch", "-q", "-c", "feat/northwind-fix")
     stdin = push_stdin(repo, "feat/northwind-fix", ZERO)

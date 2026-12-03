@@ -113,6 +113,9 @@ def scan_commit(root: Path, commit: str, patterns: Sequence[Pattern]) -> list[Fi
         enumerate(scrub_git.message(root, commit).splitlines(), start=1),
         patterns,
     )
+    # Line 1 is the author, line 2 the committer: a personal address there is
+    # as public as one in the message.
+    found += scan_text(f"commit {commit[:9]} author/committer", scrub_git.identities(root, commit), patterns)
     for change in scrub_git.changes(root, commit):
         found += scan_change(change, patterns)
     return found

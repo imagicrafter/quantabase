@@ -217,8 +217,8 @@ does not undo that.
 sh scripts/dev/setup-hooks.sh
 ```
 
-Before each push it checks the files, commit messages and branch name you
-are pushing. It always looks for `.env` and key files, and for secrets when
+Before each push it checks the files, commit messages, author and committer
+(name and email) and branch name you are pushing. It always looks for `.env` and key files, and for secrets when
 [gitleaks](https://github.com/gitleaks/gitleaks) is installed. To also check
 for your own private names (clients, people, hosts, account ids), list them
 one regular expression per line in `.scrub-patterns.local` at the repository
