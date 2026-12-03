@@ -214,10 +214,11 @@ the account, its rules and the items kept stay.
 
 **A delivery.** Fireflies posts `{event, meeting_id, timestamp}` (V1:
 `{meetingId, eventType}`). The Engine checks the signature, answers at once,
-then makes ONE GraphQL call for that meeting (sentences, summary,
-participants, date, title, channels) and builds the body the way the ingest
-skill does: the participants line, the summary (overview, notes, action
-items, keywords), then the full transcript, one `speaker: text` line each. The
+then makes ONE GraphQL call for that meeting (sentences with their start
+times, summary, participants, date, duration, title, channels) and builds the
+body: the participants line and the duration, the summary (short summary,
+overview, detailed notes, topic bullets, action items, keywords), then the
+full transcript, one `speaker [mm:ss]: text` line each. The
 item goes through the same database path as `record_source_item`, so **these
 rules decide** exactly as for the plugin: kept under the rule's topic or
 private, or left out (nothing stored) when no rule includes it. Source id =
@@ -226,6 +227,25 @@ changed meeting is a new version. The item's metadata also carries
 `meeting_id` (the base id, on every part too), which the curator matches
 meeting pages by. A bot joining, an unknown event, or a test
 id Fireflies does not know stores nothing.
+
+**The meeting page.** A page the curator makes for a Fireflies meeting is
+keyed `meeting:<Fireflies id>`, whatever key the model chose, and links to
+the model's key point there. For a webhook item, the page is built from the
+item in a fixed shape, not written by the model
+(`engine/src/curator/meeting-page.ts`): Summary, Overview, Notes, Topics,
+Action Items, Keywords, Attendees, Transcript and Source (the Fireflies link
+and duration). The model still decides whether the meeting gets a page at
+all (personal items, private twins and review reasons work as for any
+page), and gives it its description, fields (organisation, project) and
+links. A partly personal item, or a body not in the webhook's shape, keeps
+the model's sections. A title that is only a Google Meet code is replaced by
+the model's title, or "Meeting on <date>". Text from the meeting has hidden
+characters and role tags defanged and its headings pushed down before it is
+written. A transcript that would take the page past its size limit is cut,
+with a line saying the rest is on Fireflies. A meeting that already has a
+page, or a later part of a long meeting, makes no second page. If Fireflies
+refuses the detailed notes, duration or timestamps, the Engine asks once
+more without them.
 
 **Nothing cut.** A body over the 500,000-character item limit is stored in
 linked parts: part 1 keeps the meeting id, part k is `<id>#part<k>`, each
