@@ -1,4 +1,5 @@
 import type { EntitySchema } from "../entities/templates.js";
+import { withMeetingPage } from "./meeting-page.js";
 import { alreadyHas, newPage, sourceRef, updatedPage, withUpdateLine, type Generated } from "./apply.js";
 import { inline, screen } from "./guard.js";
 import { itemKeys, sourceKeyRules } from "./keys.js";
@@ -473,7 +474,11 @@ async function applyPlan(
     const sorted = withoutBulkPages(named.plan, item, deps, pagesShown, index);
     // Fields-only (CRM): a create that became an update of an existing page is cut to fields again.
     const cut = d.crmOnly ? fieldsOnlyPlan(sorted, deps.schema, (key) => pagesShown.find((p) => p.key === key)?.drawer) : sorted;
-    const linkedPlan = await linkedByTitle(item, deps, dropRepeats(cut, pagesShown), pagesShown, index);
+    // A Fireflies meeting's page is keyed by its meeting id and, from the webhook, built
+    // from the item in a fixed shape (meeting-page.ts); before the title links and the
+    // shared-twin check, so both see its final key and title.
+    const meetingPlan = await withMeetingPage(dropRepeats(cut, pagesShown), item, deps.schema, lookupFor(item, deps));
+    const linkedPlan = await linkedByTitle(item, deps, meetingPlan, pagesShown, index);
     // A private item never makes a private twin of a shared page (twins.ts, 0091).
     const twinned = await withoutSharedTwins(linkedPlan, item, deps.store, deps.schema);
     twins = twinned.twins;

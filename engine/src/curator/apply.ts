@@ -114,7 +114,8 @@ export function newPage(
     return i === -1 ? sectionOrder.length : i;
   };
   // Never an empty section: a heading with nothing under it reads like a form.
-  const sections = n.sections.filter((s) => !isEmptySection(s.text)).sort((a, b) => rank(a.heading) - rank(b.heading));
+  const kept = n.sections.filter((s) => !isEmptySection(s.text));
+  const sections = n.fixed ? kept : [...kept].sort((a, b) => rank(a.heading) - rank(b.heading));
   const body = withoutDoubledBullets([
     `# ${n.title.trim()}`,
     ...sections.flatMap((s) => ["", `## ${s.heading.trim()}`, s.text.trim()]),
