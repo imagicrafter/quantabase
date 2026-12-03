@@ -3,7 +3,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main, stable]
+    branches: [main, stable, development]
 
 permissions:
   contents: read
@@ -77,15 +77,6 @@ jobs:
       - run: python -m pytest scripts pullers -q --ignore=scripts/knowledge/access_test.py
         env:
           PYTHONPATH: scripts:.
-      # The public release (imagicrafter/quantabase) is this tree minus the
-      # release tooling: it must pass the scrub check on every change, so no
-      # private name can reach a release. Skipped where the tooling is absent
-      # (the public repository itself).
-      - name: the public release tree passes the scrub check
-        if: hashFiles('scripts/release/scrub-patterns.txt') != ''
-        run: python -m release.public --repo . --ref HEAD --out "$RUNNER_TEMP/qb-release"
-        env:
-          PYTHONPATH: scripts:.
       # Each job must start with nothing but pullers/requirements.txt and
       # this repository: no settings file, no code from anywhere else.
       - name: every puller starts from a clean checkout
@@ -107,3 +98,23 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
             detect --source /repo --redact --no-banner
+      # The same check the pre-push hook runs, without anyone's private list:
+      # no .env, key or scrub-list file in the new commits. It catches what a
+      # skipped hook let through; the hook is what stops it (see README).
+      - name: no secret files in the new commits
+        env:
+          PYTHONPATH: scripts
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$AFTER"
+          else
+            range="$AFTER^!"  # new branch or force push: the pushed tip only
+          fi
+          python3 -m dev.scrub range "$range"

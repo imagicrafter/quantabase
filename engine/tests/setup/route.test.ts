@@ -89,7 +89,8 @@ describe("GET /setup in setup mode", () => {
       }),
     );
     const html = await res.text();
-    expect(html).not.toContain("<img");
+    // The page has its own logo images; the injected one must not appear.
+    expect(html).not.toContain("<img src=x");
     expect(html).not.toContain("evil");
     expect(html).toMatch(/not opened on a usable address/);
     expect(html).not.toContain('name="origin"');

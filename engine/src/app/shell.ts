@@ -141,8 +141,15 @@ export function setupMenu(): string {
   return `<div class="card"><h2>Setup screens</h2><ul class="tiles">${links}</ul><p class="hint"><a href="/app">Open the app</a></p></div>`;
 }
 
+/** A brand image for the page's theme: white marks by default (dark), black in light mode. */
+function themed(asset: (name: string) => string, stem: string, alt: string, cls: string): string {
+  return `<picture class="${cls}"><source media="(prefers-color-scheme: light)" srcset="${asset(`${stem}-dark.png`)}"><img src="${asset(`${stem}-light.png`)}" alt="${alt}"></picture>`;
+}
+
 export function shell(area: Area, here: string, title: string, body: string, withNav = true, version: string = setupAssetVersion()): string {
-  const css = area === "setup" ? "/setup/assets/setup.css" : "/app/assets/setup.css";
+  const base = area === "setup" ? "/setup/assets/" : "/app/assets/";
+  const asset = (name: string) => `${base}${name}?v=${encodeURIComponent(version)}`;
+  const css = `${base}setup.css`;
   const sub = area === "setup" ? "Setup" : "Your knowledge";
   return guardEmails(`<!doctype html>
 <html lang="en">
@@ -153,12 +160,15 @@ export function shell(area: Area, here: string, title: string, body: string, wit
 <meta name="robots" content="noindex">
 <title>${esc(title)} · ${PRODUCT_NAME}</title>
 <link rel="stylesheet" href="${css}?v=${encodeURIComponent(version)}">
+<link rel="icon" href="${asset("favicon.ico")}" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="${asset("favicon-32.png")}">
+<link rel="apple-touch-icon" href="${asset("apple-touch-icon.png")}">
 </head>
 <body>
 <!--email_off-->
 <div class="app-shell">
 <aside class="sidebar">
-<a class="brand" href="${area === "setup" ? "/setup" : "/app"}"><span class="logo">${icon("book", 22)}</span><span class="brand-text"><span class="eyebrow">${PRODUCT_NAME}</span><strong>${sub}</strong></span></a>
+<a class="brand" href="${area === "setup" ? "/setup" : "/app"}"><span class="logo">${themed(asset, "quantabase-icon", "", "brand-mark")}</span><span class="brand-text">${themed(asset, "quantabase-logo", esc(PRODUCT_NAME), "wordmark")}<strong>${sub}</strong></span></a>
 ${withNav ? navHtml(APP_NAV, here) : ""}
 ${withNav ? (area === "setup" ? engineNavHtml(here) : MARK_ADMIN) : ""}
 ${MARK_USER}

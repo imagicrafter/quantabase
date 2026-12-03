@@ -15,6 +15,7 @@ Start with the page that matches what you are doing.
 | Check health, update, back up, restore, remove | [operations.md](operations.md) |
 | Give a support person access to the issue log | [care-plan.md](care-plan.md) |
 | Feed my Engine from my own Claude, install the plugin, schedule ingest | [plugin.md](plugin.md) |
+| Contribute code, or cut a release | [releasing.md](releasing.md) |
 
 ## All pages
 
@@ -33,6 +34,7 @@ Start with the page that matches what you are doing.
 | [security.md](security.md) | Sign-in, setup mode, the setup page, the Cloudflare token, what is and is not verified against a live account, source text and the model, mail |
 | [care-plan.md](care-plan.md) | Optional read-only support access to the issue log |
 | [plugin.md](plugin.md) | The Claude plugin: ingest skill, scheduled tasks, install on Pro and Team, the A4 test |
+| [releasing.md](releasing.md) | The `development`, `main` and `stable` branches, the pre-push scrub, cutting a release |
 
 ## Elsewhere in the repository
 
@@ -47,6 +49,8 @@ Start with the page that matches what you are doing.
 | [`../engine/deploy/cloudflare-access-setup.md`](../engine/deploy/cloudflare-access-setup.md) | Setting up the Cloudflare side by hand |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | What changed in each release |
 | [`../SECURITY.md`](../SECURITY.md) | How to report a vulnerability |
+| [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Keeping your data out of the repo, setup, pull requests, contributor terms |
+| [`../TRADEMARKS.md`](../TRADEMARKS.md) | The Quantabase name and logos, which the MIT licence does not cover |
 
 ## Checked against the code
 
