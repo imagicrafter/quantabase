@@ -9,6 +9,24 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## 1.0.0-rc.14 - 2026-12-02
+
+**Updating:** Force Rebuild and Deploy. No database update in this release.
+
+- **The Quantabase logo.** The sidebar shows the Quantabase mark and
+  wordmark (white in dark mode, black in light mode), and every app and
+  setup page has a Quantabase browser-tab and home-screen icon.
+- **Development happens in this repository.** Pull requests go into the
+  `development` branch; releases go from `development` to `main` and then
+  `stable`. See [`docs/releasing.md`](docs/releasing.md).
+- **A pre-push check for contributors.** `sh scripts/dev/setup-hooks.sh`
+  turns on a hook that blocks a push carrying your own private names (from a
+  git-ignored list you keep), an `.env` or key file, or a secret. See
+  "Contributing, and keeping your data out of the repo" in the README and
+  [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- **Name and logos.** The code stays MIT licensed; the Quantabase name and
+  logos are covered by [`TRADEMARKS.md`](TRADEMARKS.md).
+
 ## 1.0.0-rc.13 - 2026-12-01
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,
