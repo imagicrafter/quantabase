@@ -185,7 +185,11 @@ docs/                documentation
 python3 -m venv .venv && .venv/bin/pip install -r pullers/requirements.txt pytest
 PYTHONPATH=scripts:. .venv/bin/python -m pytest scripts pullers -q --ignore=scripts/knowledge/access_test.py
 cd engine && npm ci && npm test
+sh scripts/dev/setup-hooks.sh   # the pre-push scrub; see docs/releasing.md
 ```
+
+Pull requests go into `development`. Branches and releases:
+[`docs/releasing.md`](docs/releasing.md).
 
 ## Status
 

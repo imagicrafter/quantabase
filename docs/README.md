@@ -15,6 +15,7 @@ Start with the page that matches what you are doing.
 | Check health, update, back up, restore, remove | [operations.md](operations.md) |
 | Give a support person access to the issue log | [care-plan.md](care-plan.md) |
 | Feed my Engine from my own Claude, install the plugin, schedule ingest | [plugin.md](plugin.md) |
+| Contribute code, or cut a release | [releasing.md](releasing.md) |
 
 ## All pages
 
@@ -33,6 +34,7 @@ Start with the page that matches what you are doing.
 | [security.md](security.md) | Sign-in, setup mode, the setup page, the Cloudflare token, what is and is not verified against a live account, source text and the model, mail |
 | [care-plan.md](care-plan.md) | Optional read-only support access to the issue log |
 | [plugin.md](plugin.md) | The Claude plugin: ingest skill, scheduled tasks, install on Pro and Team, the A4 test |
+| [releasing.md](releasing.md) | The `development`, `main` and `stable` branches, the pre-push scrub, cutting a release |
 
 ## Elsewhere in the repository
 
