@@ -106,6 +106,12 @@ def message(root: Path, commit: str) -> str:
     return git(root, "log", "-1", "--format=%B", commit) or ""
 
 
+def identities(root: Path, commit: str) -> tuple[tuple[int, str], ...]:
+    """(1, author) and (2, committer), each as `name <email>`."""
+    out = git(root, "log", "-1", "--format=%an <%ae>%n%cn <%ce>", commit) or ""
+    return tuple(enumerate(out.splitlines()[:2], start=1))
+
+
 def _diff_text(root: Path, commit: str) -> str:
     parents = (git(root, "rev-list", "--parents", "-n1", commit) or "").split()[1:]
     common = ("-U0", "--no-color", "--no-renames", "--no-ext-diff", "--no-textconv")

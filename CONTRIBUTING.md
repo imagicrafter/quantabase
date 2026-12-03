@@ -15,7 +15,8 @@ undo that.
   sh scripts/dev/setup-hooks.sh
   ```
 
-  It checks the files, commit messages and branch name of every push. It
+  It checks the files, commit messages, author and committer and branch
+  name of every push. It
   always blocks `.env`, `*.pem`, `*.key` and `.scrub-patterns.local` files,
   and runs [gitleaks](https://github.com/gitleaks/gitleaks) for secrets when
   it is installed.
@@ -25,6 +26,11 @@ undo that.
   people, hostnames, account ids, your own domains. The file is git-ignored.
   The hook reports the file, the line and the pattern number, never the
   matched text.
+- **Commit with a private email.** Your commit email is public. Use your
+  GitHub noreply address (`git config user.email
+  <id>+<user>@users.noreply.github.com`), and turn on GitHub's **Keep my
+  email addresses private** setting, which also covers merges made on
+  GitHub.
 - **Use made-up data** in tests, fixtures, examples and docs: Acme,
   Northwind, Contoso, `example.com`, `alice@example.com`. Never a real
   person, client, address, meeting or document, not even "just for now".
