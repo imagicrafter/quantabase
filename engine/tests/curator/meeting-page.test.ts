@@ -128,10 +128,21 @@ describe("withMeetingPage", () => {
     expect(n.sections.map((s) => s.heading)).toContain("Transcript");
   });
 
-  it("makes no page when the model made none, and keeps other drawers' pages", async () => {
+  it("makes the page for a webhook meeting even when the model made none, with fields and links from its plan", async () => {
+    const project = { key: "project:acme-retainer", patches: [], fields: {}, related: [] };
     const person = modelPage({ drawer: "people", key: "pat@acme.example", title: "Pat" });
-    const p = plan([person]);
-    expect(await withMeetingPage(p, meetingItem(), schema, none)).toBe(p);
+    const out = await withMeetingPage(plan([person], { updates: [project] }), meetingItem(), schema, none);
+    expect(out.newPages.map((n) => n.key)).toEqual(["meeting:01abc", "pat@acme.example"]);
+    expect(out.newPages[0]).toMatchObject({
+      title: "Retainer sync", description: "They agreed the retainer tiers.", fixed: true,
+      fields: { date: "2026-12-01", project: "project:acme-retainer" }, related: ["project:acme-retainer"],
+    });
+  });
+
+  it("makes no page the model did not propose for a partly personal or non-webhook meeting", async () => {
+    const p = plan([]);
+    expect(await withMeetingPage(p, meetingItem({ personal: "mixed" }), schema, none)).toBe(p);
+    expect(await withMeetingPage(p, meetingItem({ metadata: { meeting_id: "01ABC" } }), schema, none)).toBe(p);
   });
 
   it("drops a second meeting page the model proposed for the same item", async () => {
