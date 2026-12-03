@@ -1,4 +1,9 @@
-# Quantabase
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="engine/public/brand/quantabase-logo-light.png">
+    <img src="engine/public/brand/quantabase-logo-dark.png" alt="Quantabase" width="360">
+  </picture>
+</h1>
 
 Quantabase (repository and package name: `kb-engine`) is a private knowledge Engine for one person or one small organisation. It
 reads the places your knowledge already lives, writes a short summary of
@@ -197,6 +202,40 @@ Version `1.0.0-rc.13`, a release candidate. Known limits are listed in
 [`CHANGELOG.md`](CHANGELOG.md) and in
 [`docs/manual.md`](docs/manual.md#10-known-limits).
 
+## Contributing, and keeping your data out of the repo
+
+Quantabase is a knowledge engine. While you build or test it, it sits next
+to real mail, meetings, documents, client names and people. That makes it
+easy to paste real data into a code comment, a test, a doc, a commit message
+or a branch name without noticing. This repository is public: anything you
+push here can be seen, copied and indexed at once, and removing it later
+does not undo that.
+
+**We strongly recommend the pre-push hook.** Run this once after you clone:
+
+```
+sh scripts/dev/setup-hooks.sh
+```
+
+Before each push it checks the files, commit messages and branch name you
+are pushing. It always looks for `.env` and key files, and for secrets when
+[gitleaks](https://github.com/gitleaks/gitleaks) is installed. To also check
+for your own private names (clients, people, hosts, account ids), list them
+one regular expression per line in `.scrub-patterns.local` at the repository
+root. That file is git-ignored and is never pushed. The hook reports the
+file, the line and the pattern number only, never the matched text.
+
+**You are responsible for what you push.** The hook is a safety net, not a
+guarantee. It only knows the patterns you give it, and
+`git push --no-verify` skips it. The maintainers do not review pushes for
+personal or client data and accept no responsibility for any data that
+reaches this repository from your machine. The software is provided "as
+is", without warranty or liability (see [`LICENSE`](LICENSE)). Use made-up
+names in tests and examples (Acme, Northwind, `example.com`).
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the rest, and
+[`docs/releasing.md`](docs/releasing.md) for branches and releases.
+
 ## Security
 
 To report a vulnerability, use GitHub's private reporting on this
@@ -205,4 +244,6 @@ repository (the **Security** tab, **Report a vulnerability**). See
 
 ## Licence
 
-MIT. See [`LICENSE`](LICENSE).
+The code is MIT licensed. See [`LICENSE`](LICENSE). The Quantabase name,
+wordmark and QB mark are not covered by that licence: see
+[`TRADEMARKS.md`](TRADEMARKS.md).
