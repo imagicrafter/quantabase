@@ -13,7 +13,7 @@ nc = load("note_check")
 
 TRANSCRIPT = {
     "owner": ["ok, let's ship 2.0 on Dec 1 instead", "Plan the **release**  please"],
-    "assistant": ["One option is a nightly export to the shared drive.", "Use `kbe db migrate` — it’s safe."],
+    "assistant": ["One option is a nightly export to the shared drive.", "Use `qbe db migrate` — it’s safe."],
 }
 
 NOTE = {
@@ -87,7 +87,7 @@ def test_a_quote_must_come_from_the_named_speaker():
 def test_quotes_match_across_spacing_typography_and_markdown():
     note = _note()
     note["items"][0]["quotes"] = [{"who": "owner", "text": "Plan the release please"},
-                                  {"who": "assistant", "text": "Use kbe db migrate - it's safe."}]
+                                  {"who": "assistant", "text": "Use qbe db migrate - it's safe."}]
     assert nc.check_note(note, TRANSCRIPT).errors == []
 
 

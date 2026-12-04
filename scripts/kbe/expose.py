@@ -1,11 +1,11 @@
-"""`kbe db expose-schema` -- let the project's REST API serve the schema.
+"""`qbe db expose-schema` -- let the project's REST API serve the schema.
 
 A Supabase project only answers REST calls for the schemas on its "exposed
 schemas" list. The service and the jobs reach the database through that API,
 so the chosen schema (KB_SCHEMA) has to be on the list.
 
-    kbe db expose-schema [--project-ref REF] [--dry-run]
-    kbe db expose-schema --check
+    qbe db expose-schema [--project-ref REF] [--dry-run]
+    qbe db expose-schema --check
 
 With SUPABASE_ACCESS_TOKEN in the local env file this reads the project's
 API settings, adds the schema (never removing one that is there), and writes
@@ -70,7 +70,7 @@ def dashboard_steps(name: str, ref: str | None) -> list[str]:
         "  2. Go to Project Settings, then Data API.",
         f'  3. Under "Exposed schemas", add {name}. Leave the others as they are.',
         "  4. Save.",
-        "Then run: python -m kbe db expose-schema --check",
+        "Then run: python -m qbe db expose-schema --check",
     ]
 
 
@@ -129,7 +129,7 @@ def check(values: Mapping[str, str], name: str, out: Callable[[str], None]) -> i
     except KbeError as error:
         raise KbeError(
             f'The REST API did not answer for the schema "{name}". If it says the '
-            "schema must be one of a list, run `kbe db expose-schema`. "
+            "schema must be one of a list, run `qbe db expose-schema`. "
             f"{error}"
         ) from error
     out(f'The schema "{name}" is served by the REST API.')

@@ -1,6 +1,6 @@
-"""`kbe tokens mint` -- a new bearer token for one principal, never printed.
+"""`qbe tokens mint` -- a new bearer token for one principal, never printed.
 
-    kbe tokens mint (--embed | --handle HANDLE | --email EMAIL)
+    qbe tokens mint (--embed | --handle HANDLE | --email EMAIL)
                     [--write-env] [--clipboard | --out FILE] [--dry-run] [--yes]
 
 The token is made here. Only its SHA-256 goes to the database (over the
@@ -72,7 +72,7 @@ def _find(psql: pg.Psql, schema: str, column: str, value: str) -> tuple[str, str
     )
     if len(rows) != 1:
         raise KbeError(
-            f"No active person or service has that {column}. See: python -m kbe people list"
+            f"No active person or service has that {column}. See: python -m qbe people list"
         )
     return rows[0][0], rows[0][1]
 
@@ -186,7 +186,7 @@ def register(groups: argparse._SubParsersAction) -> None:
     who = mint.add_mutually_exclusive_group(required=True)
     who.add_argument("--embed", action="store_true",
                      help=f"the service's embed-only principal ({EMBED_HANDLE})")
-    who.add_argument("--handle", help="a principal's handle (see `kbe people list --json`)")
+    who.add_argument("--handle", help="a principal's handle (see `qbe people list --json`)")
     who.add_argument("--email", help="a person's sign-in address")
     mint.add_argument("--write-env", action="store_true",
                       help="write the token into the local env file")

@@ -1,4 +1,4 @@
-"""What `kbe sources list` shows: the enabled sources and each one's last run.
+"""What `qbe sources list` shows: the enabled sources and each one's last run.
 
 The sources come from the config applied in the database; the runs from the
 `connector_state` table, read as `kb_ingest`. A stored error message is never
@@ -42,7 +42,7 @@ def enabled_sources(config: Mapping[str, Any] | None) -> dict[str, bool]:
     if not config:
         raise KbeError(
             "No Engine config has been applied to this database yet. Run: "
-            "python -m kbe config apply <path to engine.yaml>"
+            "python -m qbe config apply <path to engine.yaml>"
         )
     declared = config.get("sources")
     sources = declared if isinstance(declared, Mapping) else {}

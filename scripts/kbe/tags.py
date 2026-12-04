@@ -1,4 +1,4 @@
-"""`kbe tags` -- see how documents are tagged, and tag the untagged ones.
+"""`qbe tags` -- see how documents are tagged, and tag the untagged ones.
 
     python -m kbe.tags audit [--source S] [--limit N] [--json]
     python -m kbe.tags suggest --source S --out proposals.csv [--limit N]
@@ -7,7 +7,7 @@
 
 `apply` is a dry run unless `--write` is given. See docs/tagging.md.
 
-Mounted as `python -m kbe tags ...` and following the CLI's conventions:
+Mounted as `python -m qbe tags ...` and following the CLI's conventions:
 handlers are `(args, ctx) -> exit code`, the database client is built from the
 local env file (`--env-file` is honoured), output goes through `ctx.out`, and
 an expected failure is raised as `KbeError`. `python -m kbe.tags ...` still
@@ -66,7 +66,7 @@ def run_suggest(
         f"{len(proposals)} untagged {args.source} item(s) looked at, "
         f"{with_topic} with a proposed topic. Wrote {target}.\n"
         "Nothing was changed at the source. Review the file, then run "
-        f"`kbe tags apply {target}` (a dry run)."
+        f"`qbe tags apply {target}` (a dry run)."
     )
     return 0
 
@@ -183,7 +183,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def register(subparsers: Any) -> argparse.ArgumentParser:
-    """Mount `tags` as a group of the `kbe` command."""
+    """Mount `tags` as a group of the `qbe` command."""
     parser = subparsers.add_parser(
         "tags",
         help="audit, suggest and apply source tags",
@@ -198,7 +198,7 @@ def register(subparsers: Any) -> argparse.ArgumentParser:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="kbe tags", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="qbe tags", description=__doc__.split("\n\n")[0])
     parser.add_argument(
         "--env-file", metavar="PATH",
         help="local env file holding credentials (default: KBE_ENV_FILE, then the repo's own)",
@@ -208,12 +208,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None, ctx: Context | None = None) -> int:
-    """`python -m kbe.tags`: the same commands, reported the way `kbe` does."""
+    """`python -m kbe.tags`: the same commands, reported the way `qbe` does."""
     args = build_parser().parse_args(argv)
     try:
         return run(args, ctx or context.build(args.env_file))
     except KbeError as error:
-        sys.stderr.write(f"kbe tags: {error}\n")
+        sys.stderr.write(f"qbe tags: {error}\n")
         return error.exit_code
 
 

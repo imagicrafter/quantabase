@@ -1,4 +1,4 @@
-"""`kbe tags audit` -- how every source's documents got their topics.
+"""`qbe tags audit` -- how every source's documents got their topics.
 
 Reads `workspace.documents` (whole, live documents only) and counts them by
 `tag_source`, then lists what a person should look at: items with no tag, and

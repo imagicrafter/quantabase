@@ -1,4 +1,4 @@
-"""`kbe people`: preview first, a yes, then apply with the returned code."""
+"""`qbe people`: preview first, a yes, then apply with the returned code."""
 
 from __future__ import annotations
 

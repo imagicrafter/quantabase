@@ -21,7 +21,7 @@ The shape of the file is written once, as the zod schema in `engine/src/config/e
 | --- | --- | --- |
 | The schema (the source of truth) | `engine/src/config/engine-config.ts`, `engine/src/config/dashboard-schema.ts` | the service |
 | The generated schema | `config/schema.json` | editors, the Python validator |
-| The Python validator | `scripts/knowledge/engine_config.py`, `scripts/knowledge/engine_config_schema.py` | the `kbe` CLI, the scheduled jobs |
+| The Python validator | `scripts/knowledge/engine_config.py`, `scripts/knowledge/engine_config_schema.py` | the `qbe` CLI, the scheduled jobs |
 | The shared test files | `config/fixtures/valid/*.yaml`, `config/fixtures/invalid/*.yaml` | both test suites |
 
 `config/schema.json` is generated from the zod schema (`npm run gen:schema` in `engine/`). Do not edit it by hand; a test fails when it is stale. The Python validator checks a file against that generated schema with the `jsonschema` package, so it accepts the same keys, types and forms as the service, the whole `dashboard` section included. The rules a schema file cannot hold (the [cross-field rules](#cross-field-rules)) are written once on each side.
@@ -45,13 +45,13 @@ The service and the jobs do not read the file from disk. They read the copy stor
 **Check a file.** Nothing is changed.
 
 ```
-python -m kbe config validate .kb-engine/engine.yaml
+python -m qbe config validate .kb-engine/engine.yaml
 ```
 
 **Apply a file by hand.**
 
 ```
-python -m kbe config apply .kb-engine/engine.yaml
+python -m qbe config apply .kb-engine/engine.yaml
 ```
 
 `config apply` does three things in order (`scripts/kbe/config_cmd.py`):
@@ -62,7 +62,7 @@ python -m kbe config apply .kb-engine/engine.yaml
 
 `--via api` reaches the database through the REST API with `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_JWT_SECRET`. `--via db` uses `KBE_DATABASE_URL`. The default, `--via auto`, uses the API when its three values are set and the database URL otherwise. Both act as the `kb_ingest` role.
 
-**Automatic apply.** The wiki job has the knowledge repo checked out. On each run, before it ingests any page, it calls `apply_from_checkout` in `pullers/config_sync.py` (called from `pullers/wiki.py`). `kbe deploy render` schedules the wiki job once a day at 11:00 UTC. The function does this:
+**Automatic apply.** The wiki job has the knowledge repo checked out. On each run, before it ingests any page, it calls `apply_from_checkout` in `pullers/config_sync.py` (called from `pullers/wiki.py`). `qbe deploy render` schedules the wiki job once a day at 11:00 UTC. The function does this:
 
 | Situation | What the job does |
 | --- | --- |
@@ -138,7 +138,7 @@ One entry per topic. The code name for a topic is "domain".
 
 | Key | Type | Default | Meaning and rules |
 | --- | --- | --- | --- |
-| `sources.wiki.enabled` | boolean | `false` | Turns the wiki source on. In server mode (`kbe deploy render --server-mode`) each enabled source gets one scheduled job. |
+| `sources.wiki.enabled` | boolean | `false` | Turns the wiki source on. In server mode (`qbe deploy render --server-mode`) each enabled source gets one scheduled job. |
 | `sources.wiki.repo` | string or null | `null` | The knowledge repo on GitHub as `owner/name`, for example `acme/knowledge`. Required when `sources.wiki.enabled` is `true`. |
 | `sources.wiki.default_domain` | string or null | `null` | The topic given to a page with no topic tag. Must be a declared topic. `null` leaves such pages in `unclassified`. |
 
@@ -158,7 +158,7 @@ One entry per topic. The code name for a topic is "domain".
 | `sources.fireflies.enabled` | boolean | `false` | Turns the meetings source on. |
 | `sources.fireflies.default_domain` | string or null | `null` | The topic given to a meeting with no topic tag and no mapped channel. Must be a declared topic. `null` leaves such meetings in `unclassified`. |
 | `sources.fireflies.channels` | map of string to string | `{}` | Channel name to topic id. A meeting in a listed channel gets that topic. Each value must be a declared topic. The channel name is free text. |
-| `sources.fireflies.write_meeting_pages` | boolean | `true` | Whether meeting pages are written to the knowledge repo. When `true`, `kbe deploy render` gives the meetings job the `GITHUB_TOKEN` secret it needs to push them. |
+| `sources.fireflies.write_meeting_pages` | boolean | `true` | Whether meeting pages are written to the knowledge repo. When `true`, `qbe deploy render` gives the meetings job the `GITHUB_TOKEN` secret it needs to push them. |
 | `sources.fireflies.shared_meetings.enabled` | boolean | `false` | Also take meetings that someone else recorded and shared with the owner. |
 | `sources.fireflies.shared_meetings.trusted_domains` | list of strings | `[]` | The only organizer email domains whose shared meetings are taken. Each entry is a lower-case domain such as `example.com`. An empty list accepts none. |
 
@@ -169,7 +169,7 @@ One entry per topic. The code name for a topic is "domain".
 | `sources.gmail.enabled` | boolean | `false` | Turns the mail source on. Only labelled threads are indexed. |
 | `sources.gmail.prefix` | string or null | `null` | Tag prefix for mail labels. `null` uses `tagging.prefix`. Same rules as `tagging.prefix`. |
 | `sources.gmail.mailboxes` | list of objects | `[]` | Whose mailbox is read. At most one entry: one mailbox is supported for now. An empty list means the owner's mailbox (`engine.owner.email`). |
-| `sources.gmail.mailboxes[].email` | string | required | The address of the mailbox. The stored Gmail sign-in must be for this address; `kbe sources gmail check` confirms it. Stored in lower case. |
+| `sources.gmail.mailboxes[].email` | string | required | The address of the mailbox. The stored Gmail sign-in must be for this address; `qbe sources gmail check` confirms it. Stored in lower case. |
 | `sources.gmail.mailboxes[].owner_email` | string or null | `null` | The person who owns the threads read from this mailbox. `null` means the Engine owner. Stored in lower case. |
 
 Who can see a mail thread is stricter than for other sources. The owner of the mailbox sees their own threads. Anyone else sees a thread only when it has been approved in review, they hold one of its topics, and its owner is still an active person. An administrator gets no way round this: an administrator sees approved mail in the topics an administrator holds (every topic that is not sensitive), and nothing else. See [security.md](security.md).
@@ -178,7 +178,7 @@ Who can see a mail thread is stricter than for other sources. The owner of the m
 
 | Key | Type | Default | Meaning and rules |
 | --- | --- | --- | --- |
-| `models.distill.backend` | string | `do` | Which provider writes the retrieval summaries. Not empty. A deployed job can run `do` or `anthropic`; `kbe deploy render` refuses any other value. The render step copies it to the job as `KNOWLEDGE_MODEL_BACKEND`. |
+| `models.distill.backend` | string | `do` | Which provider writes the retrieval summaries. Not empty. A deployed job can run `do` or `anthropic`; `qbe deploy render` refuses any other value. The render step copies it to the job as `KNOWLEDGE_MODEL_BACKEND`. |
 | `models.distill.id` | string | `openai-gpt-oss-120b` | The model id at that provider. Not empty. Copied to the job as `KNOWLEDGE_MODEL_ID`. |
 
 ### `dashboard`
@@ -309,7 +309,7 @@ Scheduled agents and their jobs. An Engine that names none shows no Workers menu
 
 | Key | Type | Default | Meaning and rules |
 | --- | --- | --- | --- |
-| `support.care_plan.enabled` | boolean | `false` | Whether the owner intends this Engine to be on a care plan. It gives nobody access by itself: support access exists only after `kbe support enable`. The status page compares the two on its Support menu and says so when they disagree (set here but no support login, or a support login that is not set here). See [care-plan.md](care-plan.md). |
+| `support.care_plan.enabled` | boolean | `false` | Whether the owner intends this Engine to be on a care plan. It gives nobody access by itself: support access exists only after `qbe support enable`. The status page compares the two on its Support menu and says so when they disagree (set here but no support login, or a support login that is not set here). See [care-plan.md](care-plan.md). |
 
 <!-- config-keys:end -->
 
@@ -349,11 +349,11 @@ Use an `https://` address and a plain GitHub `owner/name`, and the two agree.
 
 Never commit a real value. Never paste one into a chat. The two example files, `.env.example` and `engine/.env.example`, hold placeholders only. Each lists every variable its side reads; a test fails when one is missing.
 
-A line that still holds its placeholder (`NAME=<what goes here>`) and a line with nothing after the `=` both count as not set. So does a real value left inside the brackets: replace the whole `<...>`, brackets included. This holds for the `kbe` CLI (`scripts/kbe/secrets.py`) and for the jobs and scripts (`scripts/knowledge/env_file.py`). The command that needs a missing value names it.
+A line that still holds its placeholder (`NAME=<what goes here>`) and a line with nothing after the `=` both count as not set. So does a real value left inside the brackets: replace the whole `<...>`, brackets included. This holds for the `qbe` CLI (`scripts/kbe/secrets.py`) and for the jobs and scripts (`scripts/knowledge/env_file.py`). The command that needs a missing value names it.
 
-`python -m kbe env check` reads the local env file and says what each line holds, by name only: `set`, `empty`, `still the example placeholder`, `wrapped in <...> (remove the brackets)` or `not in the file`. It never shows a value or a length. It groups the names by when they are needed (now, filled in by a later step, optional; the table is in `scripts/kbe/env_check.py`) and fails when a value needed now is missing or mis-shaped, or when any value is still wrapped in `<...>`.
+`python -m qbe env check` reads the local env file and says what each line holds, by name only: `set`, `empty`, `still the example placeholder`, `wrapped in <...> (remove the brackets)` or `not in the file`. It never shows a value or a length. It groups the names by when they are needed (now, filled in by a later step, optional; the table is in `scripts/kbe/env_check.py`) and fails when a value needed now is missing or mis-shaped, or when any value is still wrapped in `<...>`.
 
-`python -m kbe deploy secrets push` sets the deployed app's secrets from the local env file, so they are not typed into the dashboard. A secret is looked up under its own name, with one exception: `EMBED_TOKEN` on the service takes the value of `KNOWLEDGE_EMBED_TOKEN`. `SETUP_CODE` is never kept in the env file; `--setup-code-from-clipboard` takes it from the clipboard. Without `--yes` the command only previews, by name. DigitalOcean does not reveal whether a secret already holds a value, so the push sets every secret that has a local value, each time, and leaves the others as they are. It is safe to run again. For how secrets are stored and rotated, see [security.md](security.md).
+`python -m qbe deploy secrets push` sets the deployed app's secrets from the local env file, so they are not typed into the dashboard. A secret is looked up under its own name, with one exception: `EMBED_TOKEN` on the service takes the value of `KNOWLEDGE_EMBED_TOKEN`. `SETUP_CODE` is never kept in the env file; `--setup-code-from-clipboard` takes it from the clipboard. Without `--yes` the command only previews, by name. DigitalOcean does not reveal whether a secret already holds a value, so the push sets every secret that has a local value, each time, and leaves the others as they are. It is safe to run again. For how secrets are stored and rotated, see [security.md](security.md).
 
 "Secret" in the tables means the value must be stored as a secret on the deployment platform and never shown.
 
@@ -375,8 +375,8 @@ Read from the process environment and checked at boot by `engine/src/env.ts`. A 
 | `KB_SCHEMA` | optional | no | `workspace` | The database schema that holds the knowledge index. See [`KB_SCHEMA` rules](#kb_schema-rules). |
 | `SUPABASE_JWT_SECRET` | required | yes | none | Project JWT secret, at least 32 characters. Signs short-lived tokens for the read-only `kb_engine` role. The service never holds the service-role key. |
 | `SUPABASE_ANON_KEY` | required | no | none | The publishable anon key, at least 20 characters. Used to reach the embed function. |
-| `EMBED_TOKEN` | optional | yes | none | Token of the service's own principal, which may embed and nothing else. At least 10 characters. Leave it unset on an Engine set up from the app's Database screen: that screen makes the token and keeps it in Supabase Vault (`kbe_embed_token`), and the service reads it from there. Mint it with `python -m kbe tokens mint --embed --write-env --clipboard`: the token goes into the local env file (as `KNOWLEDGE_EMBED_TOKEN`) and onto the clipboard, and is never printed. `kbe deploy secrets push` sets it on the service from there. |
-| `SETUP_CODE` | optional | yes | none | The one-time code that opens setup. 32 to 256 letters, digits, `-` or `_`. `python -m kbe access setup` makes it, sets it on the app, uses it and blanks it again, without showing it. For the setup page it is made by `python -m kbe access init --clipboard` (or `--out FILE`), which stores only its SHA-256 in the database and never prints the code unless `--show` is given. Unset or empty: the setup page refuses to work. |
+| `EMBED_TOKEN` | optional | yes | none | Token of the service's own principal, which may embed and nothing else. At least 10 characters. Leave it unset on an Engine set up from the app's Database screen: that screen makes the token and keeps it in Supabase Vault (`kbe_embed_token`), and the service reads it from there. Mint it with `python -m qbe tokens mint --embed --write-env --clipboard`: the token goes into the local env file (as `KNOWLEDGE_EMBED_TOKEN`) and onto the clipboard, and is never printed. `qbe deploy secrets push` sets it on the service from there. |
+| `SETUP_CODE` | optional | yes | none | The one-time code that opens setup. 32 to 256 letters, digits, `-` or `_`. `python -m qbe access setup` makes it, sets it on the app, uses it and blanks it again, without showing it. For the setup page it is made by `python -m qbe access init --clipboard` (or `--out FILE`), which stores only its SHA-256 in the database and never prints the code unless `--show` is given. Unset or empty: the setup page refuses to work. |
 | `CF_ACCESS_TEAM_DOMAIN` | optional | no | none | Sign-in team domain, `https://<team>.cloudflareaccess.com`. The issuer of sign-in assertions and the host their signing keys are fetched from. |
 | `CF_ACCESS_AUD` | optional | no | none | AUD tag of the sign-in application in front of `/mcp`. |
 | `OAUTH_RESOURCE_URL` | optional | no | none | The canonical connector URL, for example `https://engine.example.com/mcp`. Must be a URL and should end in `/mcp`. |
@@ -398,13 +398,13 @@ The optional `PRE_DEPLOY` job (`.do/migrate-job.yaml`, `engine/src/app/migrate-j
 | Variable | Required | Secret | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `SUPABASE_DB_URL` | optional | yes | none | The database owner's Supabase **Session pooler** connection string (port 5432, with the database password). Set on the job component only, encrypted. Unset or empty: the job logs `auto-update off` and exits 0. The transaction pooler (port 6543) is refused. |
-| `KB_SCHEMA` | optional | no | `workspace` | Only the default schema is updated automatically; any other value fails the job (use `kbe db migrate`). |
+| `KB_SCHEMA` | optional | no | `workspace` | Only the default schema is updated automatically; any other value fails the job (use `qbe db migrate`). |
 
 ### The scheduled jobs and `scripts/knowledge`
 
 These programs read a local file named `.env` at the root of the repository, through `dotenv_values`. Nothing in the file is exported into a process. Copy `.env.example` to `.env` for local runs.
 
-A deployed job gets its values from the platform as process environment. The job's start command first writes the selected variables into `.env`, then runs the job (`engine/deploy/do-app-spec.template.yaml`). `kbe deploy render --server-mode` writes one job per enabled source and gives each job only the variables that source needs; without `--server-mode` it writes no jobs.
+A deployed job gets its values from the platform as process environment. The job's start command first writes the selected variables into `.env`, then runs the job (`engine/deploy/do-app-spec.template.yaml`). `qbe deploy render --server-mode` writes one job per enabled source and gives each job only the variables that source needs; without `--server-mode` it writes no jobs.
 
 The "Read from" column says where the code looks: `file` is the `.env` file, `process` is the process environment.
 
@@ -420,10 +420,10 @@ The "Read from" column says where the code looks: `file` is the `.env` file, `pr
 | `GITHUB_TOKEN` | required for the wiki job and for meeting pages | yes | none | file | Token used to clone and push the knowledge repo. A fine-grained token for that one repo with contents read and write. |
 | `GH_TOKEN` | optional | yes | none | file | Used when `GITHUB_TOKEN` is not set. |
 | `KNOWLEDGE_HANDLE` | optional | no | the owner's handle | process | Whose access `python -m knowledge.search` searches with. A principal handle. `--handle` overrides it. |
-| `KNOWLEDGE_TOKEN_<HANDLE>` | required for search | yes | none | file | That principal's token. The name ends in the handle in upper case, with every character that is not a letter or digit written as `_` (`first.last` gives `KNOWLEDGE_TOKEN_FIRST_LAST`). Written by `python -m kbe tokens mint --handle <handle> --write-env`. |
+| `KNOWLEDGE_TOKEN_<HANDLE>` | required for search | yes | none | file | That principal's token. The name ends in the handle in upper case, with every character that is not a letter or digit written as `_` (`first.last` gives `KNOWLEDGE_TOKEN_FIRST_LAST`). Written by `python -m qbe tokens mint --handle <handle> --write-env`. |
 | `KNOWLEDGE_EMBED_BACKEND` | optional | no | `local` | file | `remote` calls the embed function. `local` needs `sentence-transformers` on the machine. Deployed jobs use `remote`. |
 | `KNOWLEDGE_EMBED_URL` | required when the backend is `remote` | no | none | file | Address of the embed function: `https://<project-ref>.supabase.co/functions/v1/embed`. |
-| `KNOWLEDGE_EMBED_TOKEN` | required when the backend is `remote` | yes | none | file | Token of a principal allowed to embed. The same value as `EMBED_TOKEN`. `python -m kbe tokens mint --embed --write-env` writes it here. |
+| `KNOWLEDGE_EMBED_TOKEN` | required when the backend is `remote` | yes | none | file | Token of a principal allowed to embed. The same value as `EMBED_TOKEN`. `python -m qbe tokens mint --embed --write-env` writes it here. |
 | `KNOWLEDGE_MODEL_BACKEND` | optional | no | `do` | file | Provider that writes the summaries. On a deployed job the render step sets it from `models.distill.backend`. |
 | `KNOWLEDGE_MODEL_ID` | optional | no | `openai-gpt-oss-120b` | file | Model id. On a deployed job the render step sets it from `models.distill.id`. |
 | `DO_INFERENCE_KEY` | required when the backend is `do` | yes | none | file | Key for DigitalOcean serverless inference. |
@@ -433,18 +433,18 @@ The "Read from" column says where the code looks: `file` is the `.env` file, `pr
 | `FIREFLIES_RETENTION_DRY_RUN` | optional | no | off | file | `1`, `true` or `yes` makes retention report what it would remove and remove nothing. The example file sets it to `true`. |
 | `FIREFLIES_RETENTION_DAYS` | optional | no | `90` | file | Age in days after which a transcript may be removed. Values below 30 are raised to 30. A value that is not a number reads as 90. |
 | `FIREFLIES_UPSTREAM_DELETE_EXECUTE` | optional | no | off | caller passes it | Read by `execute_enabled()` in `pullers/fireflies_upstream_delete.py`. `1`, `true` or `yes` allows real deletes in that module's own sweep. No scheduled job calls that function in this release; retention is governed by the three variables above. |
-| `DRIVE_TOKEN_JSON_B64` | required for the Drive job | yes | none | file | Base64 of the Drive OAuth token JSON. Made by `python -m kbe sources drive auth`. The job decodes it in memory; no token file is written. |
+| `DRIVE_TOKEN_JSON_B64` | required for the Drive job | yes | none | file | Base64 of the Drive OAuth token JSON. Made by `python -m qbe sources drive auth`. The job decodes it in memory; no token file is written. |
 | `DRIVE_TOKEN_CLIENT_JSON_B64` | required for the Drive job | yes | none | file | Base64 of the OAuth client JSON, made by the same command. Used for the client id and secret when the token JSON does not carry them. No file is written. |
-| `GMAIL_TOKEN_JSON_B64` | required for the mail job | yes | none | file | Base64 of the Gmail OAuth token file. Made by `python -m kbe sources gmail auth`. Only needed when `sources.gmail.enabled` is `true`. The job writes it to `/tmp/gmail-token.json` if that file does not exist. |
-| `CF_ACCESS_TEAM_DOMAIN` | optional | no | none | file, then process | Read by the setup gate in `pullers/access_gate.py`. A job ingests nothing until sign-in settings exist. They exist when the database holds them, or when this variable and `CF_ACCESS_AUD` are both set on the job. `kbe deploy render` sets both only when asked to keep sign-in settings in the environment. |
+| `GMAIL_TOKEN_JSON_B64` | required for the mail job | yes | none | file | Base64 of the Gmail OAuth token file. Made by `python -m qbe sources gmail auth`. Only needed when `sources.gmail.enabled` is `true`. The job writes it to `/tmp/gmail-token.json` if that file does not exist. |
+| `CF_ACCESS_TEAM_DOMAIN` | optional | no | none | file, then process | Read by the setup gate in `pullers/access_gate.py`. A job ingests nothing until sign-in settings exist. They exist when the database holds them, or when this variable and `CF_ACCESS_AUD` are both set on the job. `qbe deploy render` sets both only when asked to keep sign-in settings in the environment. |
 | `CF_ACCESS_AUD` | optional | no | none | file, then process | See `CF_ACCESS_TEAM_DOMAIN`. |
 | `OBS_COMMIT` | optional | no | the local git commit | file | The commit to stamp on run events when git is not available. At most 40 characters are kept. |
 
-The embed function (`supabase/functions/embed`) reads `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `KB_SCHEMA` from its own environment. The platform provides the first two. `python -m kbe db deploy-functions` sets `KB_SCHEMA` as a function secret when it is not the default. When the schema is the default, it removes a `KB_SCHEMA` secret the function still holds from an earlier setup.
+The embed function (`supabase/functions/embed`) reads `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `KB_SCHEMA` from its own environment. The platform provides the first two. `python -m qbe db deploy-functions` sets `KB_SCHEMA` as a function secret when it is not the default. When the schema is the default, it removes a `KB_SCHEMA` secret the function still holds from an earlier setup.
 
-The full access suite (`python -m knowledge.access_test`, run by hand on an Engine that has content) reads three more names from the process environment only: `ACCESS_TEST_OWNER_HANDLE`, `ACCESS_TEST_READER_HANDLE` and `ACCESS_TEST_SENSITIVE_QUERY`. `kbe verify` does not use them: it runs the same suite with `--roles-only`, which needs no token.
+The full access suite (`python -m knowledge.access_test`, run by hand on an Engine that has content) reads three more names from the process environment only: `ACCESS_TEST_OWNER_HANDLE`, `ACCESS_TEST_READER_HANDLE` and `ACCESS_TEST_SENSITIVE_QUERY`. `qbe verify` does not use them: it runs the same suite with `--roles-only`, which needs no token.
 
-### The `kbe` CLI
+### The `qbe` CLI
 
 The CLI reads credentials from one local env file: `--env-file`, then `KBE_ENV_FILE`, then `.env` at the root of the repository. It reads the file with `dotenv_values` and exports nothing. A value reaches a child program only through that child's environment and is never printed.
 
@@ -453,19 +453,19 @@ The CLI reads credentials from one local env file: `--env-file`, then `KBE_ENV_F
 | `KBE_ENV_FILE` | optional | no | `<repo>/.env` | process | Path of the env file to use. `--env-file` wins over it. |
 | `KBE_STATE_FILE` | optional | no | `<repo>/.kb-engine-local/state.json` | process | Path of the file where the CLI keeps non-secret setup answers and progress. |
 | `KBE_PSQL` | optional | no | found on `PATH`, then in the usual install folders | process | Path of the `psql` program to use. |
-| `KBE_DATABASE_URL` | required for `kbe db migrate`, `kbe db adopt`, the SQL checks in `kbe verify`, `kbe people`, `kbe issues`, `kbe tokens`, `kbe support`, and `--via db` | yes | none | file | Direct Postgres connection string: `postgresql://<user>:<password>@<host>:5432/postgres`. Passed to `psql` as `PG*` variables in the child's environment, never on the command line. Only the URL options `sslmode`, `sslrootcert`, `connect_timeout`, `options` and `application_name` are accepted. |
+| `KBE_DATABASE_URL` | required for `qbe db migrate`, `qbe db adopt`, the SQL checks in `qbe verify`, `qbe people`, `qbe issues`, `qbe tokens`, `qbe support`, and `--via db` | yes | none | file | Direct Postgres connection string: `postgresql://<user>:<password>@<host>:5432/postgres`. Passed to `psql` as `PG*` variables in the child's environment, never on the command line. Only the URL options `sslmode`, `sslrootcert`, `connect_timeout`, `options` and `application_name` are accepted. |
 | `SUPABASE_URL` | required for `--via api` | no | none | file | The Supabase project URL. Also the fallback source of the project ref. |
 | `SUPABASE_ANON_KEY` | required for `--via api` | no | none | file | The publishable anon key. |
 | `SUPABASE_JWT_SECRET` | required for `--via api` | yes | none | file | Signs a five-minute token for the `kb_ingest` role. |
 | `KB_SCHEMA` | optional | no | `workspace` | file and process | The schema every command works on. See [`KB_SCHEMA` rules](#kb_schema-rules). |
-| `SUPABASE_PROJECT_REF` | optional | no | taken from `SUPABASE_URL` | file | Project ref for `kbe db deploy-functions` and `kbe db expose-schema`. Order: `--project-ref`, the saved state, this variable, then the host name in `SUPABASE_URL`. 15 to 30 lower-case letters and digits. |
-| `SUPABASE_ACCESS_TOKEN` | optional | yes | none | file | A Supabase personal access token. `kbe db deploy-functions` passes it to the `supabase` program; without it, run `supabase login` first. `kbe db expose-schema` uses it to add the schema to the project's exposed schemas; without it, the command prints the dashboard steps. |
-| `GITHUB_TOKEN` | optional | yes | none | file | Checked by `kbe sources` for the wiki source. `GH_TOKEN` is accepted in its place. |
-| `FIREFLIES_API_KEY` | optional | yes | none | file | Checked by `kbe sources` for the meetings source. |
-| `DRIVE_TOKEN_JSON_B64` | optional | yes | none | file | Checked by `kbe sources` for the Drive source. Produced by `kbe sources drive auth`. |
-| `DRIVE_TOKEN_CLIENT_JSON_B64` | optional | yes | none | file | Produced by `kbe sources drive auth` together with the token. |
-| `GMAIL_TOKEN_JSON_B64` | optional | yes | none | file | Checked by `kbe sources gmail check`. Produced by `kbe sources gmail auth`. |
-| `KNOWLEDGE_EMBED_TOKEN` | optional | yes | none | file | Written by `kbe tokens mint --embed --write-env`. `kbe deploy secrets push` sets it on every job, and on the service as `EMBED_TOKEN`. |
+| `SUPABASE_PROJECT_REF` | optional | no | taken from `SUPABASE_URL` | file | Project ref for `qbe db deploy-functions` and `qbe db expose-schema`. Order: `--project-ref`, the saved state, this variable, then the host name in `SUPABASE_URL`. 15 to 30 lower-case letters and digits. |
+| `SUPABASE_ACCESS_TOKEN` | optional | yes | none | file | A Supabase personal access token. `qbe db deploy-functions` passes it to the `supabase` program; without it, run `supabase login` first. `qbe db expose-schema` uses it to add the schema to the project's exposed schemas; without it, the command prints the dashboard steps. |
+| `GITHUB_TOKEN` | optional | yes | none | file | Checked by `qbe sources` for the wiki source. `GH_TOKEN` is accepted in its place. |
+| `FIREFLIES_API_KEY` | optional | yes | none | file | Checked by `qbe sources` for the meetings source. |
+| `DRIVE_TOKEN_JSON_B64` | optional | yes | none | file | Checked by `qbe sources` for the Drive source. Produced by `qbe sources drive auth`. |
+| `DRIVE_TOKEN_CLIENT_JSON_B64` | optional | yes | none | file | Produced by `qbe sources drive auth` together with the token. |
+| `GMAIL_TOKEN_JSON_B64` | optional | yes | none | file | Checked by `qbe sources gmail check`. Produced by `qbe sources gmail auth`. |
+| `KNOWLEDGE_EMBED_TOKEN` | optional | yes | none | file | Written by `qbe tokens mint --embed --write-env`. `qbe deploy secrets push` sets it on every job, and on the service as `EMBED_TOKEN`. |
 
 ### `KB_SCHEMA` rules
 
@@ -478,8 +478,8 @@ The CLI reads credentials from one local env file: `--env-file`, then `KBE_ENV_F
 - A bad name stops the program. It is never replaced by the default. The embed function answers with an error for a bad name.
 - An empty value counts as unset. So does an unfilled `<...>` placeholder in the local env file.
 - The Python programs accept the value from the `.env` file or from the process environment. If both are set and differ, the program stops.
-- `kbe db migrate --schema <name>` may name the schema for a first run. If `KB_SCHEMA` is already set to another value, the command refuses.
-- Use the same value in four places: the service, every deployed job, the local env file of the CLI, and the embed function. To move the embed function to the same value, run `python -m kbe db deploy-functions`. Going back to the default works the same way: the command removes the function's old `KB_SCHEMA` setting.
-- The REST API serves only schemas on the project's exposed list. `python -m kbe db expose-schema` adds the schema. `python -m kbe db expose-schema --check` confirms it is served.
+- `qbe db migrate --schema <name>` may name the schema for a first run. If `KB_SCHEMA` is already set to another value, the command refuses.
+- Use the same value in four places: the service, every deployed job, the local env file of the CLI, and the embed function. To move the embed function to the same value, run `python -m qbe db deploy-functions`. Going back to the default works the same way: the command removes the function's old `KB_SCHEMA` setting.
+- The REST API serves only schemas on the project's exposed list. `python -m qbe db expose-schema` adds the schema. `python -m qbe db expose-schema --check` confirms it is served.
 
 <!-- env-vars:end -->

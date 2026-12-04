@@ -81,9 +81,9 @@ export function renameWarning(stored: string, other: string): string {
 <p>Sign-in (Cloudflare Access) is set up for <span class="mono">${s}</span>, but this Engine is also being reached as <span class="mono">${o}</span>. Sign-in does not follow a rename: on <span class="mono">${o}</span> nobody can sign in until it is moved.</p>
 <p>If you renamed the Engine, move sign-in to the new address:</p>
 <ol>
-<li>On the machine that holds the Engine's tooling, run <code>python -m kbe access reopen --clipboard</code>. It reopens setup and copies a new one-time code.</li>
+<li>On the machine that holds the Engine's tooling, run <code>python -m qbe access reopen --clipboard</code>. It reopens setup and copies a new one-time code.</li>
 <li>DigitalOcean: your app, <strong>Settings → Environment Variables</strong>: set <code>SETUP_CODE</code> to that code and save (the app redeploys).</li>
-<li>Make a fresh Cloudflare API token, open <span class="mono">https://${s}/setup</span> (sign-in stays on the old address until the new setup finishes), and run setup with the hostname <span class="mono">${o}</span>. Or do it in one command: <code>python -m kbe access setup --host ${o}</code>.</li>
+<li>Make a fresh Cloudflare API token, open <span class="mono">https://${s}/setup</span> (sign-in stays on the old address until the new setup finishes), and run setup with the hostname <span class="mono">${o}</span>. Or do it in one command: <code>python -m qbe access setup --host ${o}</code>.</li>
 <li>DigitalOcean: <strong>Settings → Domains</strong>: make sure <span class="mono">${o}</span> is listed, then check Health ("Hostname reaches the app").</li>
 <li>In Claude, change the connector address to <span class="mono">https://${o}/mcp</span>.</li>
 </ol>

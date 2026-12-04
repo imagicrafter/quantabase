@@ -29,8 +29,8 @@ python -m kbe --help
   [configuration.md](configuration.md) lists every variable.
 - **Progress** is kept in `.kb-engine-local/state.json` (git-ignored, no
   secrets): which phases passed and non-secret answers such as the hostname.
-- **Checks.** `python -m kbe verify --phases <id>` runs a phase's checks.
-  `python -m kbe verify --list` lists the phases. SQL checks run in a
+- **Checks.** `python -m qbe verify --phases <id>` runs a phase's checks.
+  `python -m qbe verify --list` lists the phases. SQL checks run in a
   transaction that is rolled back. A check that cannot run is reported as
   skipped, and a skip counts as a failure.
 - **Changes outside this machine** have `--dry-run`, and ask before acting
@@ -78,7 +78,7 @@ The phases, and the chapter for each:
 | 17 | `tagging` | either | 15 |
 | 18 | `verification` | agent | 7, 15, 16, 17 |
 
-Chapters 2 to 7 are all done by one command, `kbe db migrate`. They are
+Chapters 2 to 7 are all done by one command, `qbe db migrate`. They are
 separate phases because each proves a different property of the database.
 
 ---
@@ -88,7 +88,7 @@ separate phases because each proves a different property of the database.
 **For:** the tools every later step calls.
 
 ```
-python -m kbe doctor
+python -m qbe doctor
 ```
 
 It checks `git`, `gh` and its login, `doctl` and its login, Node.js 22 or
@@ -98,7 +98,7 @@ account name.
 
 `doctor` accepts either database tool. A full setup needs both: `psql` for
 every database command, and the `supabase` command line for
-`kbe db deploy-functions`.
+`qbe db deploy-functions`.
 
 Then make `.env` from `.env.example`. The person fills in the Supabase
 values: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET`,
@@ -109,7 +109,7 @@ Clear every line that is not filled in yet: delete the `<your-...>`
 placeholder and leave the line empty after the `=`. A placeholder left in
 place counts as a value.
 
-**Check:** `kbe doctor` exits 0.
+**Check:** `qbe doctor` exits 0.
 
 ## 2. Raw captures (`bronze`)
 
@@ -117,8 +117,8 @@ place counts as a value.
 to 7.
 
 ```
-python -m kbe db migrate --dry-run
-python -m kbe db migrate
+python -m qbe db migrate --dry-run
+python -m qbe db migrate
 ```
 
 Every file in `supabase/migrations/` is applied in filename order, each in
@@ -127,19 +127,19 @@ The first file creates the schema and the vector extension, so the files
 apply to an empty database.
 
 - **An existing database** built before this tool is marked first:
-  `python -m kbe db adopt --through NNNN`, then `kbe db migrate` for the
+  `python -m qbe db adopt --through NNNN`, then `qbe db migrate` for the
   rest.
 - **Another schema name.** With `KB_SCHEMA` set, each file is rewritten for
   that name as it is applied.
-- **Serving the schema.** The service, the jobs and `kbe config apply`
+- **Serving the schema.** The service, the jobs and `qbe config apply`
   reach the database through the project's REST API, which serves only the
   schemas on the project's "exposed schemas" list. A new Supabase project
   does not list `workspace`, so do this on every new setup, whatever the
   schema is called:
 
   ```
-  python -m kbe db expose-schema
-  python -m kbe db expose-schema --check
+  python -m qbe db expose-schema
+  python -m qbe db expose-schema --check
   ```
 
   With `SUPABASE_ACCESS_TOKEN` in `.env` the first command makes the change
@@ -149,7 +149,7 @@ apply to an empty database.
   a migrate into another.
 
 **Check:** the constraint that limits `raw_captures.source` to known sources
-exists, and `kbe db migrate --dry-run` says nothing is left to apply.
+exists, and `qbe db migrate --dry-run` says nothing is left to apply.
 
 **Raw captures** hold each item as the source gave it. Documents are built
 from them, so a document can be rebuilt without asking the source again.
@@ -209,7 +209,7 @@ a second time harmless.
 Engine's one config file, `.kb-engine/engine.yaml`.
 
 ```
-python -m kbe repo init --create acme/knowledge --engine-id acme --engine-name "Acme's Quantabase" --owner-email owner@example.com --owner-name "Pat Owner" --topic consulting=Consulting --topic properties="Rental Properties" --topic private=Private:sensitive --sources drive,fireflies --dry-run
+python -m qbe repo init --create acme/knowledge --engine-id acme --engine-name "Acme's Quantabase" --owner-email owner@example.com --owner-name "Pat Owner" --topic consulting=Consulting --topic properties="Rental Properties" --topic private=Private:sensitive --sources drive,fireflies --dry-run
 ```
 
 Run it with `--dry-run` first, then without. It builds the config from the
@@ -229,13 +229,13 @@ the tag prefix, the status page) are edited in the file afterwards. Every
 key is in [configuration.md](configuration.md). After an edit:
 
 ```
-python -m kbe config validate ~/knowledge-acme/.kb-engine/engine.yaml
+python -m qbe config validate ~/knowledge-acme/.kb-engine/engine.yaml
 ```
 
 then commit and push. Add `KNOWLEDGE_WIKI_ROOT=<path of the clone>` to
 `.env` so local checks read this clone.
 
-**Check:** `kbe repo status`: the clone exists, has nothing uncommitted,
+**Check:** `qbe repo status`: the clone exists, has nothing uncommitted,
 matches `origin/main`, and its config is valid.
 
 ## 9. The config (`config`)
@@ -244,8 +244,8 @@ matches `origin/main`, and its config is valid.
 database.
 
 ```
-python -m kbe config apply ~/knowledge-acme/.kb-engine/engine.yaml --dry-run
-python -m kbe config apply ~/knowledge-acme/.kb-engine/engine.yaml
+python -m qbe config apply ~/knowledge-acme/.kb-engine/engine.yaml --dry-run
+python -m qbe config apply ~/knowledge-acme/.kb-engine/engine.yaml
 ```
 
 It validates the file, shows a diff against what the database holds (topics
@@ -273,7 +273,7 @@ vector for search.
 Deploy the embed function:
 
 ```
-python -m kbe db deploy-functions
+python -m qbe db deploy-functions
 ```
 
 It needs the `supabase` command line and a login (`supabase login`, or
@@ -286,14 +286,14 @@ service record. The database already has a record for the service, named
 `kb-engine`, which can embed and read nothing. Make its token:
 
 ```
-python -m kbe tokens mint --embed --write-env --clipboard
+python -m qbe tokens mint --embed --write-env --clipboard
 ```
 
 The token is written to `.env` as `KNOWLEDGE_EMBED_TOKEN` and
 `KNOWLEDGE_TOKEN_KB_ENGINE`, and copied to the clipboard. It is never
 printed; the command has no flag that prints it. The same value is later
 set on the app as `EMBED_TOKEN` on the service and `KNOWLEDGE_EMBED_TOKEN`
-on each job (`python -m kbe deploy secrets push` takes it from `.env`). Running the command
+on each job (`python -m qbe deploy secrets push` takes it from `.env`). Running the command
 again replaces the token, and the old one stops working.
 
 Summaries are written by the model named in `models.distill` (by default a
@@ -312,15 +312,15 @@ nothing to compare.
 enabled source.
 
 ```
-python -m kbe deploy render --host engine.example.com --server-mode
-python -m kbe deploy apply --dry-run
-python -m kbe deploy apply
+python -m qbe deploy render --host engine.example.com --server-mode
+python -m qbe deploy apply --dry-run
+python -m qbe deploy apply
 ```
 
 `render` fills `engine/deploy/do-app-spec.template.yaml` from the config
 and writes `.kb-engine-local/do-app-spec.yaml`. Every secret is declared
 with no value. `apply` creates the app with `doctl` and lists the app's
-secrets by name and by where each value comes from. No `kbe` command takes a
+secrets by name and by where each value comes from. No `qbe` command takes a
 secret value as an argument.
 
 - The app builds from the public repository's `stable` branch. To build
@@ -335,8 +335,8 @@ secret value as an argument.
 **The secrets** are set from the local env file:
 
 ```
-python -m kbe deploy secrets push
-python -m kbe deploy secrets push --yes
+python -m qbe deploy secrets push
+python -m qbe deploy secrets push --yes
 ```
 
 The first line previews, one line per secret and by name only: `will set`
@@ -347,9 +347,9 @@ every declared secret, set or not), so the push sets every secret that has a
 local value, each time. It is safe to run again.
 `EMBED_TOKEN` on the service takes `KNOWLEDGE_EMBED_TOKEN` from the file.
 `SETUP_CODE` is not kept in the file and is not set here:
-`python -m kbe access setup` (chapter 13) makes it and sets it by itself.
+`python -m qbe access setup` (chapter 13) makes it and sets it by itself.
 (For the setup page instead, add `--setup-code-from-clipboard` right after
-`python -m kbe access init --clipboard`.) The fallback for any secret is the DigitalOcean dashboard (the
+`python -m qbe access init --clipboard`.) The fallback for any secret is the DigitalOcean dashboard (the
 app, Settings, the component, Environment Variables, as Encrypted).
 
 **The person** confirms the billing estimate: one service on the smallest
@@ -376,8 +376,8 @@ carries a value.
 **For:** a running service that can reach the database.
 
 ```
-python -m kbe deploy redeploy
-python -m kbe deploy status
+python -m qbe deploy redeploy
+python -m qbe deploy status
 ```
 
 `status` shows the active deployment, the app's own address
@@ -403,8 +403,8 @@ token. Neither is given to an agent, and neither is ever printed.
 ### The usual way: one command
 
 ```
-python -m kbe access setup --dry-run --level owner
-python -m kbe access setup --yes --level owner
+python -m qbe access setup --dry-run --level owner
+python -m qbe access setup --yes --level owner
 ```
 
 `--level` is `owner`, `people` (with `--emails a@x.com,b@x.com`) or `domain`
@@ -435,7 +435,7 @@ will do. The second does this:
    change in Cloudflare. With `--yes` it then applies; without, in a
    terminal, it asks once.
 5. Blanks `SETUP_CODE` on the app, clears the clipboard, and prints the
-   same lines as `kbe access status`.
+   same lines as `qbe access status`.
 6. Says what the app read back from Cloudflare: one line when Managed
    OAuth, Claude's redirect addresses and the second factor are all in
    place, otherwise one line for each that is not, with where to click.
@@ -469,7 +469,7 @@ The same, by hand, in a browser.
 1. **The setup code.** The person runs:
 
    ```
-   python -m kbe access init --clipboard
+   python -m qbe access init --clipboard
    ```
 
    It makes a long random code, stores only its hash in the database, and
@@ -522,24 +522,24 @@ Afterwards the person deletes the token in Cloudflare (with an end date it
 also stops working by itself).
 
 - **Lockout.** Five wrong codes in 15 minutes lock the page for an hour.
-  `python -m kbe access reopen` makes a new code and clears the lock, and so
-  does running `python -m kbe access setup` again.
-- **Changing it later.** `kbe access reopen`, a new `SETUP_CODE`, a fresh
+  `python -m qbe access reopen` makes a new code and clears the lock, and so
+  does running `python -m qbe access setup` again.
+- **Changing it later.** `qbe access reopen`, a new `SETUP_CODE`, a fresh
   token, and the page again. The settings in force stay until the new setup
   finishes. Reopened by mistake, or done without the page?
-  `python -m kbe access close` ends the reopened setup and keeps every
+  `python -m qbe access close` ends the reopened setup and keeps every
   stored setting (the session length included; migration 0082).
 - **Missing bypass applications.** An Engine set up before the curator
   timer or the Fireflies webhook bypass existed:
-  `python -m kbe access add-bypass --dry-run`, then without `--dry-run`. It adds only those two
+  `python -m qbe access add-bypass --dry-run`, then without `--dry-run`. It adds only those two
   rules and applications, with a one-time token, and changes nothing else.
 - **Applications made by hand.** A deployment whose Cloudflare applications
   already exist skips the page:
-  `python -m kbe access adopt --team-domain https://<team>.cloudflareaccess.com --aud <AUD> --status-aud <AUD> --host engine.example.com`.
+  `python -m qbe access adopt --team-domain https://<team>.cloudflareaccess.com --aud <AUD> --status-aud <AUD> --host engine.example.com`.
   [`engine/deploy/cloudflare-access-setup.md`](../engine/deploy/cloudflare-access-setup.md)
   describes making them by hand.
 
-**Checks:** `kbe access status` reports setup complete with both
+**Checks:** `qbe access status` reports setup complete with both
 applications stored; the hostname does not answer `/mcp` without a sign-in;
 the app's own address no longer serves `/mcp`.
 
@@ -550,15 +550,15 @@ on its job.
 
 | Source | Credential | Check |
 |---|---|---|
-| Wiki | `GITHUB_TOKEN`: a fine-grained token for the knowledge repo only, Contents read and write | `python -m kbe sources wiki check` |
-| Fireflies | `FIREFLIES_API_KEY` | `python -m kbe sources fireflies check` |
-| Drive | Two values made by a browser sign-in (below) | `python -m kbe sources drive check` |
-| Gmail (optional) | One value made by a browser sign-in (below) | `python -m kbe sources gmail check` |
+| Wiki | `GITHUB_TOKEN`: a fine-grained token for the knowledge repo only, Contents read and write | `python -m qbe sources wiki check` |
+| Fireflies | `FIREFLIES_API_KEY` | `python -m qbe sources fireflies check` |
+| Drive | Two values made by a browser sign-in (below) | `python -m qbe sources drive check` |
+| Gmail (optional) | One value made by a browser sign-in (below) | `python -m qbe sources gmail check` |
 
 The Drive sign-in is the person's:
 
 ```
-python -m kbe sources drive auth --client-secret ~/Downloads/client_secret.json --out ~/drive-secrets.env
+python -m qbe sources drive auth --client-secret ~/Downloads/client_secret.json --out ~/drive-secrets.env
 ```
 
 It asks for read-only access and writes `DRIVE_TOKEN_JSON_B64` and
@@ -571,7 +571,7 @@ The Gmail sign-in works the same way, and is needed only when
 config names (by default the owner's):
 
 ```
-python -m kbe sources gmail auth --client-secret ~/Downloads/client_secret.json --out ~/gmail-secret.env
+python -m qbe sources gmail auth --client-secret ~/Downloads/client_secret.json --out ~/gmail-secret.env
 ```
 
 It asks for read-only access and writes one value, `GMAIL_TOKEN_JSON_B64`,
@@ -584,9 +584,9 @@ A check makes one small read and prints `ok` or `FAILED` with a reason. It
 never prints what the source returned.
 
 After the source credentials are in `.env`:
-`python -m kbe deploy secrets push --yes` sets them on the jobs and starts a
+`python -m qbe deploy secrets push --yes` sets them on the jobs and starts a
 new deployment. If they were entered in the dashboard instead:
-`python -m kbe deploy redeploy`.
+`python -m qbe deploy redeploy`.
 
 **Check:** every enabled source's credential makes one read.
 
@@ -600,16 +600,16 @@ nothing until sign-in is set up. To run one now from this machine:
 ```
 python -m pullers.runner --source wiki --dry-run
 python -m pullers.runner --source wiki
-python -m kbe sources list
+python -m qbe sources list
 ```
 
 Before or after this, add any people who should see results (they see
 nothing until granted a topic):
 
 ```
-python -m kbe people add reader@example.com --name "Sam Reader"
-python -m kbe people grant reader@example.com consulting
-python -m kbe people list
+python -m qbe people add reader@example.com --name "Sam Reader"
+python -m qbe people grant reader@example.com consulting
+python -m qbe people list
 ```
 
 Each change shows the database's own preview and asks. At the "owner only"
@@ -643,7 +643,7 @@ address; the owner's record has an identity pinned from a first sign-in.
 `unclassified` and only the owner sees it.
 
 ```
-python -m kbe tags audit
+python -m qbe tags audit
 ```
 
 [tagging.md](tagging.md) explains where a tag goes in each source. The
@@ -659,7 +659,7 @@ decided; `unclassified` exists and is sensitive.
 
 ```
 (cd engine && npm ci)
-python -m kbe verify
+python -m qbe verify
 ```
 
 No token is minted for this, and the Engine needs no document of its own.
@@ -677,5 +677,5 @@ No token is minted for this, and the Engine needs no document of its own.
   with a valid token and no grant, an administrator without a grant by
   name, an unknown token), and rolls everything back.
 
-When `kbe verify` passes with nothing skipped, the Engine is set up.
+When `qbe verify` passes with nothing skipped, the Engine is set up.
 [operations.md](operations.md) covers what comes after.

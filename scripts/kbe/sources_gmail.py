@@ -1,8 +1,8 @@
-"""`kbe sources gmail` -- the one-time Google sign-in for the Gmail puller, and
+"""`qbe sources gmail` -- the one-time Google sign-in for the Gmail puller, and
 a check that the stored sign-in works.
 
-    kbe sources gmail auth --client-secret FILE (--clipboard | --out FILE)
-    kbe sources gmail check
+    qbe sources gmail auth --client-secret FILE (--clipboard | --out FILE)
+    qbe sources gmail check
 
 The sign-in is READ-ONLY (`gmail.readonly`): the Engine can never send, change
 or delete mail. One value comes out, the base64 of the token JSON:
@@ -75,9 +75,9 @@ def next_steps(names: Sequence[str]) -> list[str]:
         "dashboard (App -> Settings -> the job -> Environment Variables):",
         *(f"  {name}" for name in names),
         "The job exists only when the config has sources.gmail.enabled: true "
-        "(apply the config, then python -m kbe deploy render and apply).",
+        "(apply the config, then python -m qbe deploy render and apply).",
         "To check it from this machine, also put it in your local env file and "
-        "run: python -m kbe sources gmail check",
+        "run: python -m qbe sources gmail check",
     ]
 
 

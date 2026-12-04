@@ -1,4 +1,4 @@
-"""`kbe deploy`: render, apply (create and update), status, redeploy -- doctl is a fake."""
+"""`qbe deploy`: render, apply (create and update), status, redeploy -- doctl is a fake."""
 
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ def test_render_writes_a_private_file_and_remembers_the_answers(repo):
                        "engine_source": "public@stable", "server_mode": True,
                        "db_auto_update": False}
     text = "\n".join(seen)
-    assert "SETUP_CODE" in text and "kbe access init" in text and "puller-wiki" in text
+    assert "SETUP_CODE" in text and "qbe access init" in text and "puller-wiki" in text
     assert "deploy apply" in text
 
 
@@ -274,7 +274,7 @@ def test_create_records_the_app_and_lists_the_secrets(repo):
     assert saved["answers"]["do_default_hostname"] == HOSTNAME
     assert state.phase_done(saved, "deploy")
     text = "\n".join(seen)
-    assert "SETUP_CODE  <-" in text and "kbe access init" in text
+    assert "SETUP_CODE  <-" in text and "qbe access init" in text
     assert "puller-drive" in text and "DRIVE_TOKEN_JSON_B64  <-" in text
     _never_claims_set_or_not(text)
     assert f"open setup at exactly this address: https://{HOSTNAME}/setup" in text
@@ -302,7 +302,7 @@ def test_doctl_failures_are_clear_and_redacted(repo, capsys):
     missing = {"doctl": proc.ProcResult(proc.NOT_FOUND, "", "doctl: not installed")}
     ctx, _, _ = _ctx(repo, missing)
     assert cli.main(["deploy", "apply", "--yes"], ctx) == 1
-    assert "kbe doctor" in capsys.readouterr().err
+    assert "qbe doctor" in capsys.readouterr().err
 
     garbled = {"doctl apps create": proc.ProcResult(0, "not json", "")}
     ctx, _, _ = _ctx(repo, garbled)

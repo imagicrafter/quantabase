@@ -1,4 +1,4 @@
-"""One setting, KB_SCHEMA, decides the schema for every `kbe` command."""
+"""One setting, KB_SCHEMA, decides the schema for every `qbe` command."""
 
 from __future__ import annotations
 

@@ -31,7 +31,7 @@ insert into workspace.issues (id, category, title, detail, source, dedupe_key, s
     ('00000000-0000-0000-0000-0000000000a2', 'unknown_tag', 'drive has items with an unknown tag',
      '2 item(s)', 'drive', 'unknown-tag-drive', 'closed', now());
 
--- 1. Privileges: no application role may call these. Only `kbe issues`
+-- 1. Privileges: no application role may call these. Only `qbe issues`
 --    does, over the owner's direct connection; the service lists issues
 --    through issues_summary and never needs the detail text.
 do $$

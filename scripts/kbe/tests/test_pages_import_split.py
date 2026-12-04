@@ -1,4 +1,4 @@
-"""`kbe pages import`: a body over the database's limit is split into linked parts.
+"""`qbe pages import`: a body over the database's limit is split into linked parts.
 
 Nothing is ever cut: joining the parts' bodies without their link lines gives
 the original back exactly.

@@ -1,11 +1,11 @@
-"""`kbe repo` -- the private knowledge repository.
+"""`qbe repo` -- the private knowledge repository.
 
-    kbe repo init (--create OWNER/NAME | --use URL-OR-OWNER/NAME) [--adopt]
+    qbe repo init (--create OWNER/NAME | --use URL-OR-OWNER/NAME) [--adopt]
                   --engine-id ID --engine-name NAME --owner-email EMAIL
                   [--owner-name NAME ...] [--topic id=Label[:sensitive] ...]
                   [--sources wiki,drive,fireflies,gmail] [--path DIR]
                   [--dry-run] [--yes]
-    kbe repo status [--path DIR]
+    qbe repo status [--path DIR]
 
 The knowledge repo holds the wiki pages and the Engine config
 (.kb-engine/engine.yaml). `init` builds that config from the flags, checks
@@ -45,7 +45,7 @@ class Plan:
 def _answers(args: argparse.Namespace) -> repo_config.Answers:
     missing = [flag for name, flag in _REQUIRED if not (getattr(args, name) or "").strip()]
     if missing:
-        raise UsageError(f"Missing: {', '.join(missing)}. See `kbe repo init --help`.")
+        raise UsageError(f"Missing: {', '.join(missing)}. See `qbe repo init --help`.")
     return repo_config.Answers(
         engine_id=args.engine_id.strip(),
         engine_name=args.engine_name.strip(),
@@ -151,7 +151,7 @@ def _next_steps(plan: Plan) -> list[str]:
         f'"Open folder as vault", and pick {plan.path}.',
         "",
         "Next, apply the config to the database:",
-        f"  python -m kbe config apply {plan.path / repo_config.CONFIG_FILE}",
+        f"  python -m qbe config apply {plan.path / repo_config.CONFIG_FILE}",
     ]
 
 
@@ -186,7 +186,7 @@ def _status_path(args: argparse.Namespace, ctx: Context) -> Path:
     given = args.path or state.answer(state.load(ctx.state_file), PATH_ANSWER)
     if not given:
         raise UsageError(
-            "No knowledge repo is recorded yet. Pass --path, or run `kbe repo init` first."
+            "No knowledge repo is recorded yet. Pass --path, or run `qbe repo init` first."
         )
     path = Path(given).expanduser()
     return path if path.is_absolute() else Path.cwd() / path
@@ -291,5 +291,5 @@ def register(groups: argparse._SubParsersAction) -> None:
         "Exits 1 if any check fails.",
     )
     status.add_argument("--path", metavar="DIR",
-                        help="the clone (default: the path `kbe repo init` recorded)")
+                        help="the clone (default: the path `qbe repo init` recorded)")
     status.set_defaults(func=_cmd_status)

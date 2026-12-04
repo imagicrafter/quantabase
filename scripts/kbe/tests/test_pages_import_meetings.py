@@ -1,4 +1,4 @@
-"""`kbe pages import`: a meeting is matched by its key only (migration 0079).
+"""`qbe pages import`: a meeting is matched by its key only (migration 0079).
 
 A recurring meeting has the same title every week but a new meeting id (or,
 without an id, a new date in its date-slug key). Matching it to an earlier

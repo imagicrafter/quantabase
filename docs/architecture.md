@@ -10,14 +10,14 @@ For sign-in and the setup page in detail, see [security.md](security.md).
 |---|---|---|---|
 | The service | A Node.js web service. Serves the connector (`/mcp`), the status page (`/status`), the setup page (`/setup`) and `/health` | One DigitalOcean App Platform service, smallest instance size, one instance | `engine/` |
 | The Claude plugin (default ingest) | Each person's own Claude copies new items from their connectors into the Engine with `record_source_item`, on a scheduled task on the smallest model. See [plugin.md](plugin.md) | The person's Claude | `plugin/qb-engine/` |
-| The jobs (pullers), optional server mode (off by default; `kbe deploy render --server-mode`) | One scheduled Python job per enabled source. Reads the source with the owner's own credential, stores what changed | DigitalOcean App Platform scheduled jobs in the same app, once a day | `pullers/`, `scripts/knowledge/` |
+| The jobs (pullers), optional server mode (off by default; `qbe deploy render --server-mode`) | One scheduled Python job per enabled source. Reads the source with the owner's own credential, stores what changed | DigitalOcean App Platform scheduled jobs in the same app, once a day | `pullers/`, `scripts/knowledge/` |
 | The database | One Postgres schema: raw captures, documents, people, grants, review state, settings, the issue log, run events | The owner's Supabase project | `supabase/migrations/` |
 | The embed function | Turns text into a 384-number vector. Called by the service (for a query) and by the jobs (for documents) | A Supabase edge function in the same project | `supabase/functions/embed/` |
 | The summary model | Writes the short summary ("distillation") of each document | DigitalOcean serverless inference, called by the jobs | `scripts/knowledge/distill.py`, `model_client.py` |
 | The curator | Turns raw items into small page changes, queues large ones for a yes, writes page summaries. Started by a Supabase cron poke on `/internal/curator/tick` | Inside the service; the model is DigitalOcean serverless inference (`curator_settings.model`), key in Supabase Vault | `engine/src/curator/`, migration 0053 |
 | Sign-in | Two Cloudflare Access applications in front of the hostname, and the DNS record | The owner's Cloudflare account | created by `engine/src/setup/` |
 | The knowledge repo | A private GitHub repository: Markdown pages and `.kb-engine/engine.yaml` | The owner's GitHub account, and a local clone | template in `templates/knowledge-repo/` |
-| The command line | `kbe`: sets an Engine up and looks after it | The owner's machine | `scripts/kbe/` |
+| The command line | `qbe`: sets an Engine up and looks after it | The owner's machine | `scripts/kbe/` |
 
 Nothing owner-specific is in this repository. The topics, the sources, the
 owner and the hostname come from the config file in the knowledge repo and
@@ -120,7 +120,7 @@ role, and calls the project's REST API with it.
 | Role | Used by | Can | Cannot |
 |---|---|---|---|
 | `kb_engine` | The service | Call the read functions, which filter by the caller's identity; call the admin and issue-report functions | Read or write any table directly. It holds zero table grants |
-| `kb_ingest` | The jobs, and `kbe config apply` | Insert and update what ingestion writes; read and apply the config | Delete. Content that is gone is marked, never removed |
+| `kb_ingest` | The jobs, and `qbe config apply` | Insert and update what ingestion writes; read and apply the config | Delete. Content that is gone is marked, never removed |
 
 A third role is optional:
 
@@ -131,8 +131,8 @@ A third role is optional:
 The service-role key is not used by the service or the jobs. It stays on the
 owner's machine for the admin scripts (minting a token, the access tests).
 The direct database connection (`KBE_DATABASE_URL`) is also used only on the
-owner's machine, by `kbe db`, `kbe people`, `kbe support` and the SQL checks
-of `kbe verify`.
+owner's machine, by `qbe db`, `qbe people`, `qbe support` and the SQL checks
+of `qbe verify`.
 
 `kb_engine` holding no table grants can be checked:
 
@@ -141,7 +141,7 @@ select count(*) from information_schema.role_table_grants where grantee = 'kb_en
 -- 0
 ```
 
-`python -m kbe verify --phases access_control` runs this check.
+`python -m qbe verify --phases access_control` runs this check.
 
 ## Where each setting lives
 
@@ -181,11 +181,11 @@ pullers/             one module per source, and the shared runner
 scripts/knowledge/   the library the jobs use: ingest, tags, summaries, review
 scripts/kbe/         the kbe command line
 scripts/obs/         the run-event log
-supabase/migrations/ the database, applied in order by `kbe db migrate`
+supabase/migrations/ the database, applied in order by `qbe db migrate`
 supabase/functions/  the embed function
 supabase/tests/      SQL tests, run against a throwaway database
 config/              the example config and its generated schema
-setup/manifest.yaml  the setup phases and the checks `kbe verify` runs
+setup/manifest.yaml  the setup phases and the checks `qbe verify` runs
 templates/           the starter knowledge repo
 docs/                this documentation
 .claude/skills/      the guided setup, administration and tagging skills

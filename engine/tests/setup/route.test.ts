@@ -271,7 +271,7 @@ describe("POST /setup/preview", () => {
     });
     const res = await world.post("/setup/preview", { ...CHOICES, code: CODE });
     expect(res.status).toBe(409);
-    expect(await res.text()).toMatch(/kbe access reopen/);
+    expect(await res.text()).toMatch(/qbe access reopen/);
   });
 
   it("answers 503 when the lockout cannot be read, and accepts nothing", async () => {
@@ -845,7 +845,7 @@ describe("/setup once the Engine is set up", () => {
     const html = await res.text();
     expect(html).toContain("Named people");
     expect(html).toContain("engine.example.com");
-    expect(html).toMatch(/kbe access reopen/);
+    expect(html).toMatch(/qbe access reopen/);
     expect(html).toMatch(/fresh Cloudflare API token/);
     expect(html).not.toContain("<form");
     expect(html).not.toContain('name="code"');

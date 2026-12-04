@@ -1,4 +1,4 @@
-"""`kbe pages import`: plan an existing wiki as pages, report, then apply after a yes."""
+"""`qbe pages import`: plan an existing wiki as pages, report, then apply after a yes."""
 
 from __future__ import annotations
 

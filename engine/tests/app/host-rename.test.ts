@@ -39,9 +39,9 @@ describe("host rename detection", () => {
     const html = renameWarning("old.example.com", "new.example.com");
     expect(html).toContain("old.example.com");
     expect(html).toContain("new.example.com");
-    expect(html).toContain("kbe access reopen --clipboard");
+    expect(html).toContain("qbe access reopen --clipboard");
     expect(html).toContain("SETUP_CODE");
-    expect(html).toContain("kbe access setup --host new.example.com");
+    expect(html).toContain("qbe access setup --host new.example.com");
     expect(html).toContain("Domains");
   });
 
@@ -63,7 +63,7 @@ describe("the wrong-host page", () => {
     expect(res.status).toBe(421);
     const html = await res.text();
     expect(html).toContain("has moved");
-    expect(html).not.toContain("kbe access reopen");
+    expect(html).not.toContain("qbe access reopen");
   });
 
   it("on another real hostname, explains the rename and records it for Health", async () => {
@@ -71,7 +71,7 @@ describe("the wrong-host page", () => {
     expect(res.status).toBe(421);
     const html = await res.text();
     expect(html).toContain("renamed.example.com");
-    expect(html).toContain("kbe access reopen --clipboard");
+    expect(html).toContain("qbe access reopen --clipboard");
     expect(hostLog.recent()).toContain("renamed.example.com");
   });
 });

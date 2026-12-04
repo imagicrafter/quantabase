@@ -1,4 +1,4 @@
-"""What `kbe access setup` sends to the app as the person's choices. No I/O.
+"""What `qbe access setup` sends to the app as the person's choices. No I/O.
 
 Nothing is retyped. Each choice is taken from the first place that has it:
 
@@ -153,7 +153,7 @@ def resolve(
     if not owner:
         raise KbeError(
             "No Engine config has been applied, so the owner is not known. "
-            "Run `python -m kbe config apply <your engine.yaml>` first."
+            "Run `python -m qbe config apply <your engine.yaml>` first."
         )
     host, host_from = _host(args.host, config, answers)
     level = args.level or answers.get("access_level") or "owner"

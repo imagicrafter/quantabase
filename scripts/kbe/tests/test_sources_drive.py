@@ -1,4 +1,4 @@
-"""`kbe sources drive auth`: the secrets reach the clipboard or a 0600 file, and
+"""`qbe sources drive auth`: the secrets reach the clipboard or a 0600 file, and
 nowhere else."""
 
 from __future__ import annotations

@@ -31,7 +31,7 @@ It has four parts:
 - **The service.** A small web service that answers on one hostname, for
   example `engine.example.com`. It serves the connector at `/mcp`, the status
   page at `/status` and the one-time setup at `/setup` (run for you by
-  `python -m kbe access setup`, or by hand as a page in a browser).
+  `python -m qbe access setup`, or by hand as a page in a browser).
 
 The sources stay authoritative. The documents table is a derived index: it can
 be rebuilt from the sources and the raw captures.
@@ -81,8 +81,8 @@ rules include it. Missed meetings show on the account page with a **Fetch
 again** button ([source-rules.md](source-rules.md#fireflies-by-webhook)).
 
 A source is on when `enabled: true` is set for it in the config.
-`python -m kbe deploy render --server-mode` writes one scheduled job per enabled source (server mode; without it the app is the service alone, see `docs/operations.md`, "Server mode").
-`python -m kbe sources list` shows the enabled sources and each one's last
+`python -m qbe deploy render --server-mode` writes one scheduled job per enabled source (server mode; without it the app is the service alone, see `docs/operations.md`, "Server mode").
+`python -m qbe sources list` shows the enabled sources and each one's last
 run.
 
 ### 2.2 What one pull does
@@ -654,7 +654,7 @@ at most once a day.
 - **Account holder**: holds the database, hosting, Cloudflare and repository
   accounts.
 
-People are added and granted topics with the `kbe people` commands or with the
+People are added and granted topics with the `qbe people` commands or with the
 admin tools on the connector. [roles.md](roles.md) has the details, including
 sensitive topics and `unclassified`.
 
@@ -765,7 +765,7 @@ An issue holds a category, a source name, an error class and a short message.
 Document text, titles, participant names and email addresses are removed
 before it is stored.
 
-With support access turned on (`python -m kbe support enable`), a support
+With support access turned on (`python -m qbe support enable`), a support
 person can read the log and mark items as handled, and can read nothing else.
 Support access is optional and off by default. See
 [care-plan.md](care-plan.md).
@@ -864,8 +864,8 @@ applied copy. `apply` validates the file, shows what differs from the applied
 config, asks, then applies it:
 
 ```
-python -m kbe config validate ~/knowledge-acme/.kb-engine/engine.yaml
-python -m kbe config apply ~/knowledge-acme/.kb-engine/engine.yaml
+python -m qbe config validate ~/knowledge-acme/.kb-engine/engine.yaml
+python -m qbe config apply ~/knowledge-acme/.kb-engine/engine.yaml
 ```
 
 The wiki job also applies the file on its own. On each run it compares the
@@ -932,7 +932,7 @@ Each of these is enforced by code or by the database. Most have a test in
 19. **Support sees the issue inbox only.** The support role can read one view
     and run two functions.
 
-`python -m kbe verify` runs the checks listed in `setup/manifest.yaml` against
+`python -m qbe verify` runs the checks listed in `setup/manifest.yaml` against
 your own database.
 
 ## 10. Known limits
@@ -980,7 +980,7 @@ your own database.
 **Status and issues**
 
 - The issue log is read-only everywhere it is shown: the Support menu of the
-  status page, `python -m kbe issues list`, and the administrators' connector tool
+  status page, `python -m qbe issues list`, and the administrators' connector tool
   `admin_list_issues`. An issue is closed by the run that fixes it or by a
   support person; there is no command for an administrator to close one.
 

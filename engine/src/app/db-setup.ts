@@ -14,7 +14,7 @@ import { poolerStep } from "./pooler.js";
  *   extensions   pg_cron and pg_net, for the curator timer (a warning if not)
  *   migrations   every file in supabase/migrations not yet applied, one
  *                request (one transaction) each, recorded in kbe_migrations
- *                exactly as `kbe db migrate` records them
+ *                exactly as `qbe db migrate` records them
  *   schema       the Engine's schema exposed to the Data API
  *   embed        the embed function deployed (no CLI, no Docker)
  *   embed_token  a new embed token: its hash on the kb-engine principal, the
@@ -125,7 +125,7 @@ export function repoSqlFiles(dir: string): SqlFiles {
   };
 }
 
-// Same statements as scripts/kbe/pg.py tracking_sql(), so `kbe db migrate`
+// Same statements as scripts/kbe/pg.py tracking_sql(), so `qbe db migrate`
 // later sees these files as applied.
 const TRACKING_SQL = `
 create schema if not exists ${SCHEMA};
@@ -302,7 +302,7 @@ export async function runDbSetup(inputs: DbSetupInputs): Promise<{ readonly ok: 
   if (inputs.kbSchema !== SCHEMA) {
     return {
       ok: false,
-      steps: [{ id: "project", title: "Check the Supabase project", status: "failed", note: `This screen sets up the default schema only. For KB_SCHEMA=${inputs.kbSchema} use \`kbe db migrate\`.` }],
+      steps: [{ id: "project", title: "Check the Supabase project", status: "failed", note: `This screen sets up the default schema only. For KB_SCHEMA=${inputs.kbSchema} use \`qbe db migrate\`.` }],
     };
   }
   return runSteps(DB_STEPS, RUNNERS, inputs, inputs.now ?? Date.now);

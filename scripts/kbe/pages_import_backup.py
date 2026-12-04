@@ -1,6 +1,6 @@
 """Read the Engine's nightly backup (engine/src/backup/render.ts) back into pages.
 
-`kbe pages import FOLDER --owner EMAIL --from-backup` restores ONE person's
+`qbe pages import FOLDER --owner EMAIL --from-backup` restores ONE person's
 pages from a checkout of the backup repository. Unlike a wiki import it takes
 the header the backup wrote as the page itself, so a page comes back as it was:
 
@@ -177,7 +177,7 @@ def _page(rel: str, fm: Mapping[str, Any], body: str, drawer: Drawer, owner: str
         "tags": _strings(fm.get("tags")),
         "related": _related(fm, owner, names),
         "sources": sources,
-        "generated": _plain(fm.get("generated")) or {"by": "kbe pages import", "at": date.today().isoformat()},
+        "generated": _plain(fm.get("generated")) or {"by": "qbe pages import", "at": date.today().isoformat()},
         "verified": [v for v in _plain(fm.get("verified")) or [] if isinstance(v, (str, dict))]
         if isinstance(fm.get("verified"), list) else [],
         "fields": _fields(fm, key, sources),

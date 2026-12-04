@@ -12,7 +12,7 @@ import {
   type World,
 } from "./world.js";
 
-// `kbe access setup` posts the same form fields to the same two routes and
+// `qbe access setup` posts the same form fields to the same two routes and
 // asks for JSON. These tests prove that asking for JSON changes the shape of
 // the answer and nothing else: the same gate, code check, lockout, signature
 // and validation apply, and no secret is in any answer or log line.

@@ -1,4 +1,4 @@
-# Python packages for the scheduled jobs (`pullers.runner`) and the `kbe` CLI.
+# Python packages for the scheduled jobs (`pullers.runner`) and the `qbe` CLI.
 # Deliberately NOT sentence-transformers -- it will not fit a 0.5 GB
 # container. Embedding runs KNOWLEDGE_EMBED_BACKEND=remote (see
 # scripts/knowledge/embedder.py) via plain HTTP, no local model.

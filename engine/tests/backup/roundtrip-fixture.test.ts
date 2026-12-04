@@ -11,7 +11,7 @@ import { renderVault, type BackupPage, type LogEntry } from "../../src/backup/re
  * test keeps vault/ exactly what renderVault writes today; the Python half
  * (scripts/kbe/tests/test_pages_import_backup.py, and
  * test_pages_import_split_backup.py for a page an import split into linked
- * parts) reads the same vault back with `kbe pages import --from-backup` and
+ * parts) reads the same vault back with `qbe pages import --from-backup` and
  * checks it against pages.json.
  *
  * After a deliberate change to the renderer, rewrite the vault with

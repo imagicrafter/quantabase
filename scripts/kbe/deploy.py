@@ -1,12 +1,12 @@
-"""`kbe deploy` -- the DigitalOcean app: its spec, creating it, updating it.
+"""`qbe deploy` -- the DigitalOcean app: its spec, creating it, updating it.
 
-    kbe deploy render [--host H] [--app-name N] [--region R] [--config PATH]
+    qbe deploy render [--host H] [--app-name N] [--region R] [--config PATH]
                       [--source github:<owner>/<repo>@<branch>]
                       [--cf-team-domain URL --cf-aud AUD [--cf-status-aud AUD]] [--stdout]
-    kbe deploy apply [--app-id ID] [--allow-remove] [--dry-run] [--yes]
-    kbe deploy status [--app-id ID] [--json]
-    kbe deploy redeploy [--app-id ID] [--dry-run] [--yes]
-    kbe deploy secrets push [--app-id ID] [--setup-code-from-clipboard]
+    qbe deploy apply [--app-id ID] [--allow-remove] [--dry-run] [--yes]
+    qbe deploy status [--app-id ID] [--json]
+    qbe deploy redeploy [--app-id ID] [--dry-run] [--yes]
+    qbe deploy secrets push [--app-id ID] [--setup-code-from-clipboard]
                             [--dry-run] [--yes]            (deploy_push.py)
 
 No command here takes a secret value as an argument. Secrets are declared in
@@ -54,7 +54,7 @@ def _config_file(args: argparse.Namespace, answers: Mapping[str, Any]) -> Path:
     repo = answers.get("knowledge_repo_path")
     if not repo:
         raise UsageError(
-            "No Engine config to read. Pass --config PATH, or run `python -m kbe repo init` first."
+            "No Engine config to read. Pass --config PATH, or run `python -m qbe repo init` first."
         )
     return Path(str(repo)).expanduser() / ".kb-engine" / "engine.yaml"
 
@@ -176,11 +176,11 @@ def _cmd_render(args: argparse.Namespace, ctx: Context) -> int:
     if skipped:
         ctx.out(f"Server mode is off, so the enabled sources ({', '.join(skipped)}) get no "
                 "scheduled job. To run the pullers on DigitalOcean, render with --server-mode.")
-    ctx.out("Secrets it declares (no values; `python -m kbe deploy secrets push` sets them "
+    ctx.out("Secrets it declares (no values; `python -m qbe deploy secrets push` sets them "
             "after apply):")
     for line in _secret_lines(spec):
         ctx.out(line)
-    ctx.out("Next: python -m kbe deploy apply")
+    ctx.out("Next: python -m qbe deploy apply")
     return 0
 
 
@@ -189,15 +189,15 @@ def _rendered(ctx: Context) -> Mapping[str, Any]:
 
     path = spec_path(ctx)
     if not path.is_file():
-        raise KbeError(f"No rendered spec at {path}. Run: python -m kbe deploy render")
+        raise KbeError(f"No rendered spec at {path}. Run: python -m qbe deploy render")
     try:
         spec = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as error:
         raise KbeError(
-            f"{path} could not be read. Run `python -m kbe deploy render` again."
+            f"{path} could not be read. Run `python -m qbe deploy render` again."
         ) from error
     if not isinstance(spec, Mapping) or not spec.get("services"):
-        raise KbeError(f"{path} is not an app spec. Run `python -m kbe deploy render` again.")
+        raise KbeError(f"{path} is not an app spec. Run `python -m qbe deploy render` again.")
     return spec
 
 
@@ -209,7 +209,7 @@ def _app_id(args: argparse.Namespace, ctx: Context, required: bool = True) -> st
     found = args.app_id or state.answer(state.load(ctx.state_file), "do_app_id")
     if not found:
         if required:
-            raise KbeError("No app yet. Run `python -m kbe deploy apply`, or pass --app-id.")
+            raise KbeError("No app yet. Run `python -m qbe deploy apply`, or pass --app-id.")
         return None
     return deploy_doctl.check_app_id(str(found))
 
@@ -220,7 +220,7 @@ def _after_apply(ctx: Context, spec: Mapping[str, Any], app: deploy_doctl.App) -
         ctx.out(line)
     ctx.out("DigitalOcean does not reveal whether a secret holds a value, so this list "
             "cannot say which are set.")
-    ctx.out("`python -m kbe deploy secrets push` (a preview) shows which ones have a local "
+    ctx.out("`python -m qbe deploy secrets push` (a preview) shows which ones have a local "
             "value to send; with --yes it sets them.")
     ctx.out("Or enter them in the DigitalOcean dashboard (app -> Settings -> the "
             "component -> Environment Variables, as Encrypted).")
@@ -232,7 +232,7 @@ def _after_apply(ctx: Context, spec: Mapping[str, Any], app: deploy_doctl.App) -
         ctx.out(f"The setup page points {host} at it; you do not make a DNS record by hand.")
     else:
         ctx.out("The app's own address is assigned after its first deploy. "
-                "See it with: python -m kbe deploy status")
+                "See it with: python -m qbe deploy status")
 
 
 def _create(args: argparse.Namespace, ctx: Context, spec: Mapping[str, Any]) -> int:
@@ -326,7 +326,7 @@ def _cmd_redeploy(args: argparse.Namespace, ctx: Context) -> int:
     if not args.yes and not ctx.confirm("Build and deploy the app again from its source?"):
         raise KbeError("Not deployed. Re-run with --yes to deploy without being asked.")
     deployment = _doctl(ctx).deploy(app_id)
-    ctx.out(f"Deployment {deployment or 'started'}. Follow it with: python -m kbe deploy status")
+    ctx.out(f"Deployment {deployment or 'started'}. Follow it with: python -m qbe deploy status")
     return 0
 
 

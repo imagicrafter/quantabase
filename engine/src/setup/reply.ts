@@ -4,7 +4,7 @@ import type { SignedInputs } from "./inputs.js";
 import type { Plan } from "./plan.js";
 
 /**
- * The same answers as the pages, as JSON, for `kbe access setup`.
+ * The same answers as the pages, as JSON, for `qbe access setup`.
  *
  * A request that asks for JSON (Accept: application/json, and not text/html)
  * goes through exactly the same routes, the same gate, the same setup code

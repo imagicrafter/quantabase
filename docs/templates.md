@@ -424,7 +424,7 @@ drawers:
   `match_threshold`, gets the update instead and the new name as an alias
   (the score is logged); (d) the nightly look-alike list, merged only by the
   owner (`/app/duplicates`; the merged page keeps both histories, the old key
-  leads to the kept page); (e) `kbe pages import` uses the same matching and
+  leads to the kept page); (e) `qbe pages import` uses the same matching and
   reports a match instead of making a page.
 - **A/B harness.** `scripts/eval/curator_ab.ts` runs the curator on a folder
   of items against a page snapshot and writes the proposed changes as

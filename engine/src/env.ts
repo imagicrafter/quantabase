@@ -56,7 +56,7 @@ const Env = z.object({
   // Supabase. The project is chosen by SUPABASE_URL and the keys below.
   SUPABASE_URL: z.string().url(),
   // The Postgres schema that holds the knowledge index. One setting, shared
-  // with the jobs, the `kbe` CLI and the embed function. A bad name stops the
+  // with the jobs, the `qbe` CLI and the embed function. A bad name stops the
   // boot; it is never replaced by the default. Empty counts as unset.
   KB_SCHEMA: z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -79,7 +79,7 @@ const Env = z.object({
   SUPABASE_ANON_KEY: z.string().min(20),
   // Bearer token for the kb-engine principal (handle: kb-engine, zero domain grants).
   // Used to authenticate the embed edge function's own auth check (workspace.principal_can_embed).
-  // Minted via: python -m kbe tokens mint --embed --clipboard
+  // Minted via: python -m qbe tokens mint --embed --clipboard
   // Optional: an Engine set up from the app's Database screen keeps it in
   // Supabase Vault (kbe_embed_token) and reads it from there.
   EMBED_TOKEN: z.preprocess(

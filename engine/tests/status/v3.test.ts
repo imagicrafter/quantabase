@@ -210,13 +210,13 @@ describe("Support", () => {
       const s = withPlan(true, false);
       expect(s.carePlan).toEqual({ state: "warn", text: "Not set up" });
       expect(s.carePlanNote).toContain("support.care_plan.enabled");
-      expect(s.carePlanNote).toContain("kbe support enable");
+      expect(s.carePlanNote).toContain("qbe support enable");
     });
 
     it("a support login the config does not ask for: flagged, never shown as plain On", () => {
       const s = withPlan(false, true);
       expect(s.carePlan).toEqual({ state: "crit", text: "On, not in config" });
-      expect(s.carePlanNote).toContain("kbe support disable");
+      expect(s.carePlanNote).toContain("qbe support disable");
     });
 
     it("reads the intent from support.care_plan.enabled", () => {

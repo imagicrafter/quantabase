@@ -1,15 +1,15 @@
-"""The docs cannot name a `kbe` command or flag the tool does not have.
+"""The docs cannot name a `qbe` command or flag the tool does not have.
 
-Every `kbe ...` command written in the setup manifest, the skills and the
+Every `qbe ...` command written in the setup manifest, the skills and the
 docs is resolved against the real argparse tree. Two written forms are read:
 
     python -m kbe <group> <command> ...     (also `{python} -m kbe ...`)
-    `kbe <group> <command> ...`             (inside backticks)
+    `qbe <group> <command> ...`             (inside backticks)
 
 The first form is a command as it is run, so it must name a complete command.
-The second also appears in prose (`kbe people`), so a group on its own is
+The second also appears in prose (`qbe people`), so a group on its own is
 accepted there. Every `--flag` written after a command must be one the
-command, or `kbe` itself, takes.
+command, or `qbe` itself, takes.
 """
 
 from __future__ import annotations
@@ -33,8 +33,8 @@ OTHER_DOCS = (
     *sorted((ROOT / "docs").glob("*.md")),
 )
 
-_RUN_FORM = re.compile(r"-m kbe[ \t]+([^\n`\"|;&)]*)")
-_TICK_FORM = re.compile(r"`kbe[ \t]+([^`\n]*)`")
+_RUN_FORM = re.compile(r"-m (?:qbe|kbe)[ \t]+([^\n`\"|;&)]*)")
+_TICK_FORM = re.compile(r"`(?:qbe|kbe)[ \t]+([^`\n]*)`")
 _WORD = re.compile(r"[a-z][a-z-]*")
 _FLAG = re.compile(r"(?<![\w-])(--[a-z][a-z-]*)")
 _PLACEHOLDER = ("<", "$", '"$', "{")
@@ -73,7 +73,7 @@ def resolve(
     if token in ("--help", "-h", "--version"):
         return None  # complete at any level
     if token.startswith("-"):
-        # A `kbe`-level option; --env-file takes a value.
+        # A `qbe`-level option; --env-file takes a value.
         return resolve(rest[1:] if token == "--env-file" else rest, parser, complete, path)
     if token not in choices:
         if not _WORD.fullmatch(token) and not complete:
@@ -94,7 +94,7 @@ def leaf(tokens: list[str], parser: argparse.ArgumentParser) -> argparse.Argumen
 
 
 def commands_in(text: str) -> Iterator[tuple[str, bool]]:
-    """(the words after `kbe`, written as a command to run) for each mention."""
+    """(the words after `qbe`, written as a command to run) for each mention."""
     for match in _RUN_FORM.finditer(text):
         yield match.group(1).strip(), True
     for match in _TICK_FORM.finditer(text):
@@ -127,16 +127,16 @@ def test_the_checker_itself(parser):
     def check(text: str) -> list[str]:
         return problems_in(text, parser)
 
-    assert check("python -m kbe db migrate --dry-run") == []
-    assert check("`kbe sources <wiki|fireflies|drive> check`") == []
-    assert check("the `kbe people` group, and `kbe access reopen`.") == []
+    assert check("python -m qbe db migrate --dry-run") == []
+    assert check("`qbe sources <wiki|fireflies|drive> check`") == []
+    assert check("the `qbe people` group, and `qbe access reopen`.") == []
     assert check("python -m kbe --env-file x.env doctor") == []
-    assert check("python -m kbe --help") == [] and check("python -m kbe db --help") == []
-    assert "not a command" in check("python -m kbe db migrat")[0]
-    assert "not a command" in check("`kbe sources gmail nope`")[0]
-    assert "not a complete command" in check("python -m kbe sources drive")[0]
-    assert "no such flag --force" in check("python -m kbe deploy apply --force")[0]
-    assert "not a command" in check("`kbe sources <wiki|nope> check`")[0]
+    assert check("python -m kbe --help") == [] and check("python -m qbe db --help") == []
+    assert "not a command" in check("python -m qbe db migrat")[0]
+    assert "not a command" in check("`qbe sources gmail nope`")[0]
+    assert "not a complete command" in check("python -m qbe sources drive")[0]
+    assert "no such flag --force" in check("python -m qbe deploy apply --force")[0]
+    assert "not a command" in check("`qbe sources <wiki|nope> check`")[0]
 
 
 @pytest.mark.parametrize("path", [MANIFEST, *SKILL_FILES], ids=lambda p: p.parent.name)

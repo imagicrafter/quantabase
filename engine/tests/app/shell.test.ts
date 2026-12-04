@@ -152,7 +152,7 @@ describe("Cloudflare email obfuscation is switched off", () => {
     const html = infoPage({ ...base, renamedTo: "kb.example.org" }, "v");
     expect(html).toContain("Sign-in is set up for a different address");
     expect(html).toContain("kb.example.org");
-    expect(html).toContain("kbe access setup --host kb.example.org");
+    expect(html).toContain("qbe access setup --host kb.example.org");
   });
 
   it("the closed sign-in page shows both lengths: the sign-in and the connector's approval", () => {

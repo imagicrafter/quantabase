@@ -1,7 +1,7 @@
-"""`kbe pages import` -- file an existing Markdown wiki as one person's pages.
+"""`qbe pages import` -- file an existing Markdown wiki as one person's pages.
 
-    kbe pages import FOLDER --owner EMAIL [--map FILE] [--topic T ...] [--skip DIR ...] [--json]
-    kbe pages import FOLDER --owner EMAIL [--map FILE] --apply [--yes]
+    qbe pages import FOLDER --owner EMAIL [--map FILE] [--topic T ...] [--skip DIR ...] [--json]
+    qbe pages import FOLDER --owner EMAIL [--map FILE] --apply [--yes]
 
 One-time, for moving an existing OKF / Obsidian wiki into the Engine. The
 mapping is in pages_import.py. Without --apply nothing leaves this machine: the
@@ -147,12 +147,12 @@ def apply(store: config_store.ConfigStore, result: Plan, owner: str, ctx: Contex
             continue
         if restore and not (isinstance(answer, dict) and answer.get("restore") is True):
             raise KbeError(f"This database cannot restore a backup yet: apply migration "
-                           f"{RESTORE_MIGRATION} (Database screen or `kbe db migrate`), then run "
+                           f"{RESTORE_MIGRATION} (Database screen or `qbe db migrate`), then run "
                            "the restore again. Pages already filed are kept.")
         if page.get("key_only") and not (isinstance(answer, dict) and "key_only" in answer):
             raise KbeError(f"This database would file a meeting on another meeting with the same "
                            f"title: apply migration {KEY_ONLY_MIGRATION} (Database screen or "
-                           "`kbe db migrate`), then run the import again. Pages already filed are kept.")
+                           "`qbe db migrate`), then run the import again. Pages already filed are kept.")
         status = answer.get("status") if isinstance(answer, dict) else None
         if status == "matched":
             counts["matched"] += 1

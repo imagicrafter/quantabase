@@ -1,7 +1,7 @@
-"""`kbe issues` -- read the Engine's issue log.
+"""`qbe issues` -- read the Engine's issue log.
 
-    kbe issues list [--all] [--as EMAIL] [--json]
-    kbe issues show ID [--as EMAIL] [--json]
+    qbe issues list [--all] [--as EMAIL] [--json]
+    qbe issues show ID [--as EMAIL] [--json]
 
 Read-only. The issue log holds what went wrong with a source, a config or a
 tag, and what people reported through the connector. It never holds document
@@ -9,7 +9,7 @@ text or titles. Both commands call administrator-only database functions
 (0044_issues_admin_read.sql): the database re-checks that `--as` (default:
 the owner in the local state file) is an active administrator.
 
-Uses the direct connection (KBE_DATABASE_URL), as `kbe people` does.
+Uses the direct connection (KBE_DATABASE_URL), as `qbe people` does.
 """
 
 from __future__ import annotations
@@ -87,7 +87,7 @@ def _cmd_list(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cmd_show(args: argparse.Namespace, ctx: Context) -> int:
     if _UUID.fullmatch(args.id) is None:
-        raise UsageError("ID must be an issue id as `kbe issues list` shows it.")
+        raise UsageError("ID must be an issue id as `qbe issues list` shows it.")
     found = people.store(ctx).call(
         "issue_detail", {"p_email": people.administrator(args, ctx), "p_id": args.id.lower()},
     )
@@ -131,6 +131,6 @@ def register(groups: argparse._SubParsersAction) -> None:
         description="Shows everything stored about one issue. An issue holds a short "
         "redacted message, never document text.",
     )
-    show.add_argument("id", metavar="ID", help="the issue id from `kbe issues list`")
+    show.add_argument("id", metavar="ID", help="the issue id from `qbe issues list`")
     _flags(show)
     show.set_defaults(func=_cmd_show)

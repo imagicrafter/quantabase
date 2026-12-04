@@ -30,7 +30,7 @@ NOT_SETTINGS = {
     "GIT_TERMINAL_PROMPT",                           # set for a child `git`, never read
     "PYTHONPATH",                                    # set for a child python
     "SETUP_CODE",                                    # an app secret; never in a local file
-    "SUPPORT_DATABASE_URL",                          # the name `kbe support enable --out` writes
+    "SUPPORT_DATABASE_URL",                          # the name `qbe support enable --out` writes
     "SUPABASE_DB_URL",                               # a DO secret on the migrate-db job only
     "DO_NOT_TRACK",
     "QB_SCRUB_PATTERNS",                             # a contributor's shell, for the pre-push scrub

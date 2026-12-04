@@ -1,4 +1,4 @@
-"""`kbe tags`: audit counts, suggestions stay inside the config, and a dry run
+"""`qbe tags`: audit counts, suggestions stay inside the config, and a dry run
 writes nothing anywhere."""
 
 from __future__ import annotations
@@ -367,7 +367,7 @@ def test_write_for_drive_rows_needs_its_own_token(tmp_path, capsys):
         tags.run(tags.build_parser().parse_args(argv), ctx)
     # The module's own entry point reports the same failure the same way.
     assert tags.main(argv, ctx) == 1
-    assert "kbe tags: token file not found" in capsys.readouterr().err
+    assert "qbe tags: token file not found" in capsys.readouterr().err
 
 
 # --- wiring --------------------------------------------------------------------

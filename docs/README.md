@@ -43,8 +43,8 @@ Start with the page that matches what you are doing.
 | [`../README.md`](../README.md) | What the product is, a quick start, the feature list |
 | [`../CLAUDE.md`](../CLAUDE.md) | The rules a Claude Code session follows here |
 | `../.claude/skills/` | The guided setup, administration and tagging skills |
-| [`../scripts/kbe/README.md`](../scripts/kbe/README.md) | The `kbe` command line, command by command |
-| [`../setup/manifest.yaml`](../setup/manifest.yaml) | The setup phases and the checks `kbe verify` runs |
+| [`../scripts/kbe/README.md`](../scripts/kbe/README.md) | The `qbe` command line, command by command |
+| [`../setup/manifest.yaml`](../setup/manifest.yaml) | The setup phases and the checks `qbe verify` runs |
 | [`../config/engine.example.yaml`](../config/engine.example.yaml) | An example config |
 | [`../engine/deploy/cloudflare-access-setup.md`](../engine/deploy/cloudflare-access-setup.md) | Setting up the Cloudflare side by hand |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | What changed in each release |
@@ -59,5 +59,5 @@ Two tests keep these pages from drifting:
 - `scripts/kbe/tests/test_docs_configuration.py`: the config keys and
   environment variables in `configuration.md` match the schema and the
   example files.
-- `scripts/kbe/tests/test_docs_commands.py`: every `kbe` command and flag
+- `scripts/kbe/tests/test_docs_commands.py`: every `qbe` command and flag
   named in the manifest, the skills and these pages exists in the tool.

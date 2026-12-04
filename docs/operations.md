@@ -10,18 +10,18 @@ tasks on this page. Commands run from the repo root with
 ## Health
 
 ```
-python -m kbe deploy status
-python -m kbe sources list
-python -m kbe access status
-python -m kbe tags audit
+python -m qbe deploy status
+python -m qbe sources list
+python -m qbe access status
+python -m qbe tags audit
 ```
 
 | Command | Healthy looks like |
 |---|---|
-| `kbe deploy status` | Active deployment `ACTIVE`; each job's last run listed without a failure |
-| `kbe sources list` | Every enabled source `ok`. `failing` shows how many runs in a row failed. `never run` is normal before the first schedule |
-| `kbe access status` | `setup: complete`, `sign-in settings: present`, `admin pages app: present` |
-| `kbe tags audit` | No unknown tags; the untagged count is what the owner expects |
+| `qbe deploy status` | Active deployment `ACTIVE`; each job's last run listed without a failure |
+| `qbe sources list` | Every enabled source `ok`. `failing` shows how many runs in a row failed. `never run` is normal before the first schedule |
+| `qbe access status` | `setup: complete`, `sign-in settings: present`, `admin pages app: present` |
+| `qbe tags audit` | No unknown tags; the untagged count is what the owner expects |
 
 Other places to look:
 
@@ -37,9 +37,9 @@ Other places to look:
   deployment, a failed domain, repeated restarts and high memory use.
   DigitalOcean sends them to the account's contacts.
 
-The full check is `python -m kbe verify`. It runs every check in
+The full check is `python -m qbe verify`. It runs every check in
 `setup/manifest.yaml` against the live deployment. A skipped check counts as
-a failure. `python -m kbe verify --phases <a,b>` runs some of them.
+a failure. `python -m qbe verify --phases <a,b>` runs some of them.
 
 ### The schedule
 
@@ -307,10 +307,10 @@ claiming items until none are left or about 12 minutes have passed:
 
 **Sign-in in front of the service.** (The Fireflies webhook path has the
 same kind of bypass; see "After 0081" under Updates.) The tick path carries no Cloudflare
-Access sign-in. The sign-in setup (the `/setup` page or `kbe access setup`)
+Access sign-in. The sign-in setup (the `/setup` page or `qbe access setup`)
 now adds a bypass application for `/internal/curator/tick` only. An Engine
 whose sign-in was set up earlier needs it added once
-(`python -m kbe access add-bypass`, see "After 0081" under Updates), or the
+(`python -m qbe access add-bypass`, see "After 0081" under Updates), or the
 pokes are stopped at the edge (the Timer screen's test shows 302 or 403).
 
 **Stopping it.** `update workspace.curator_settings set enabled = false;`
@@ -346,13 +346,13 @@ says so: the new address shows "Sign-in is on another address", and Health
 and `/setup` show "Sign-in is set up for a different address", each with
 these steps:
 
-1. `python -m kbe access reopen --clipboard` on the machine with the
+1. `python -m qbe access reopen --clipboard` on the machine with the
    Engine's tooling (a new one-time code, to the clipboard).
 2. DigitalOcean: the app, **Settings → Environment Variables**: set
    `SETUP_CODE` to that code and save (the app redeploys).
 3. A fresh Cloudflare API token, then `https://<old host>/setup` (sign-in
    stays on the old address until the new setup finishes) with the new
-   hostname. Or in one command: `python -m kbe access setup --host <new host>`.
+   hostname. Or in one command: `python -m qbe access setup --host <new host>`.
 4. DigitalOcean: **Settings → Domains** lists the new hostname (above); Health
    says "Hostname reaches the app".
 5. In Claude, change the connector address to `https://<new host>/mcp`.
@@ -377,7 +377,7 @@ Environment Variables** and redeploy.
   again.
 - **Already claimed** (the first-run code was used, for example before a
   redeploy): open `/setup` and sign in with the owner account, the email the
-  Engine was claimed with. Locked out: `python -m kbe access reopen
+  Engine was claimed with. Locked out: `python -m qbe access reopen
   --clipboard`, set the code as `SETUP_CODE` on the app, then `/setup`.
 
 ## The issue log
@@ -399,8 +399,8 @@ A `source_failure` issue closes by itself on that source's next clean run.
 
 ### Reading it
 
-- `python -m kbe issues list` lists the open issues, newest first. `--all`
-  adds closed ones (the newest 200). `python -m kbe issues show <id>` shows
+- `python -m qbe issues list` lists the open issues, newest first. `--all`
+  adds closed ones (the newest 200). `python -m qbe issues show <id>` shows
   one issue with its detail. Both are read-only and answer administrators
   only (`--as EMAIL` names one; the default is the owner).
 - The status page lists the open issues under its **Support** menu, with
@@ -411,7 +411,7 @@ A `source_failure` issue closes by itself on that source's next clean run.
 - Curator and timer problems are Pipeline tickets (see "Tickets (0072)"):
   To do, the red "Needs you" badges on Engine > Pipeline, or Claude's
   `list_tickets`.
-- `python -m kbe sources list` shows which source is failing.
+- `python -m qbe sources list` shows which source is failing.
 - The job's Runtime Logs in the DigitalOcean dashboard show the error.
 - With support access on, a support person reads the same view. See
   [care-plan.md](care-plan.md).
@@ -420,11 +420,11 @@ A `source_failure` issue closes by itself on that source's next clean run.
 
 | Issue | Usual cause | Action |
 |---|---|---|
-| A source keeps failing | An expired or revoked credential | `python -m kbe sources <wiki\|fireflies\|drive\|gmail> check`, then rotate the secret |
-| `unknown_tag` | A mistyped tag, or a topic removed from the config | `python -m kbe tags audit --source <name>` lists the items; fix the tag at the source, or add the topic |
-| `config_invalid` | A bad edit | `python -m kbe config validate <path>`, fix, commit, push, `python -m kbe config apply <path>` |
-| A job logs "setup not complete" | No sign-in settings | `python -m kbe access status`; finish setup |
-| Search results are thin | Sources have not run, or documents are untagged | `python -m kbe sources list`, `python -m kbe tags audit` |
+| A source keeps failing | An expired or revoked credential | `python -m qbe sources <wiki\|fireflies\|drive\|gmail> check`, then rotate the secret |
+| `unknown_tag` | A mistyped tag, or a topic removed from the config | `python -m qbe tags audit --source <name>` lists the items; fix the tag at the source, or add the topic |
+| `config_invalid` | A bad edit | `python -m qbe config validate <path>`, fix, commit, push, `python -m qbe config apply <path>` |
+| A job logs "setup not complete" | No sign-in settings | `python -m qbe access status`; finish setup |
+| Search results are thin | Sources have not run, or documents are untagged | `python -m qbe sources list`, `python -m qbe tags audit` |
 
 ## Updates
 
@@ -451,7 +451,7 @@ owner redeploys. In the DigitalOcean dashboard open the app, then
 **Actions -> Force Rebuild and Deploy**. Then open `/setup/database` (an
 administrator, after sign-in): it lists the migrations the release brings
 that the database does not have yet and applies only those with a Supabase
-access token used once and never kept (or run `python -m kbe db migrate`).
+access token used once and never kept (or run `python -m qbe db migrate`).
 Until then the app logs `database update needed` at boot with the pending
 file names, and Health, Pipeline and any screen whose database function is
 missing show "Database update needed: N pending". Read `CHANGELOG.md` first.
@@ -551,8 +551,8 @@ The snippet adds two things: the `migrate-db` job, with `SUPABASE_DB_URL`
 on that job only, and an app-level `DB_AUTO_UPDATE` set to `on`. That flag
 is not a secret. It only makes the screens say "on". Never move
 `SUPABASE_DB_URL` to app-level environment variables, because those reach
-the web service too. An Engine deployed with `kbe deploy` adds the same job
-with `python -m kbe deploy render --db-auto-update`, then `deploy apply`. Set
+the web service too. An Engine deployed with `qbe deploy` adds the same job
+with `python -m qbe deploy render --db-auto-update`, then `deploy apply`. Set
 the value as in the last bullet of step 5.
 
 **Turn it off.** Either remove what you pasted from the App Spec, or clear
@@ -563,17 +563,17 @@ Database screen` and lets every deploy through. Also set `DB_AUTO_UPDATE` to
 want DigitalOcean to hold one. Updates go back to the Database screen,
 which keeps working either way as the backup.
 
-**An Engine deployed with `kbe deploy`**:
+**An Engine deployed with `qbe deploy`**:
 
 ```
 git pull
-python -m kbe db migrate --dry-run
-python -m kbe db migrate
-python -m kbe deploy render
-python -m kbe deploy apply --dry-run
-python -m kbe deploy apply
-python -m kbe deploy redeploy
-python -m kbe deploy status
+python -m qbe db migrate --dry-run
+python -m qbe db migrate
+python -m qbe deploy render
+python -m qbe deploy apply --dry-run
+python -m qbe deploy apply
+python -m qbe deploy redeploy
+python -m qbe deploy status
 ```
 
 - Read `CHANGELOG.md` first. It says when a release needs more than this.
@@ -581,7 +581,7 @@ python -m kbe deploy status
 - `deploy apply` reads the live spec, keeps every stored secret value, and
   shows a diff of the rest. It lists the app's secrets by name only: DigitalOcean
   does not reveal which ones hold a value. For a new secret a release adds,
-  put it in the local env file and run `python -m kbe deploy secrets push`
+  put it in the local env file and run `python -m qbe deploy secrets push`
   (a preview; `--yes` sets it), or enter it in the dashboard.
 - `migrate` refuses to run if an applied file has changed. Do not edit
   migration files. If this happens after a `git pull`, stop and read the
@@ -596,11 +596,11 @@ part of a deploy).
 setup adds a bypass application for that one path. An Engine whose sign-in
 was set up earlier adds it with one command, no full re-setup:
 
-1. Make a one-time Cloudflare token as for `kbe access setup` (the command
+1. Make a one-time Cloudflare token as for `qbe access setup` (the command
    prints the link) and copy it, or save it in a file only you can read.
-2. `python -m kbe access add-bypass --dry-run` (add `--token-file PATH` for
+2. `python -m qbe access add-bypass --dry-run` (add `--token-file PATH` for
    a file). It reads Cloudflare and lists what it would do.
-3. `python -m kbe access add-bypass`, and say yes.
+3. `python -m qbe access add-bypass`, and say yes.
 
 It adds the rule `KB Engine Fireflies webhook bypass: <host>` and the
 application `KB Engine Fireflies webhook: <host>` (and the curator timer's
@@ -608,9 +608,9 @@ pair, `KB Engine timer bypass: <host>` and `KB Engine timer: <host>`, if
 those are missing too), exactly as setup makes them, and changes nothing
 else: not the stored sign-in settings, not the other applications. Run
 again, it finds everything in place. Then delete the token in Cloudflare.
-If you had already reopened setup for this (`kbe access reopen`), end it
-with `python -m kbe access close`: it keeps the stored settings, the session
-length included (`kbe access adopt` would drop it). Until the bypass is in
+If you had already reopened setup for this (`qbe access reopen`), end it
+with `python -m qbe access close`: it keeps the stored settings, the session
+length included (`qbe access adopt` would drop it). Until the bypass is in
 place, Fireflies' **Test Webhook** gets Cloudflare's sign-in page instead of
 the Engine, and the account page keeps saying "Waiting for the first
 delivery". The Engine calls
@@ -647,7 +647,7 @@ What holds what, and how it is protected:
 | People, topic grants | The database only | Supabase backups |
 | Review decisions (what is approved) | The database only | Supabase backups |
 | The issue log, run events | The database only | Supabase backups |
-| Sign-in settings | The database; the originals are in Cloudflare | Can be stored again with `kbe access adopt` |
+| Sign-in settings | The database; the originals are in Cloudflare | Can be stored again with `qbe access adopt` |
 | Secrets | The owner's password manager, the DigitalOcean dashboard | The owner's password manager |
 
 Supabase backs up a project's database on a schedule that depends on the
@@ -658,7 +658,7 @@ database backup is for.
 To keep an extra copy of the people and grants as text:
 
 ```
-python -m kbe people list --json
+python -m qbe people list --json
 ```
 
 The output has names and emails but no secret. Store it somewhere private.
@@ -704,12 +704,12 @@ commit.
 ### Restoring pages from the backup
 
 Restore one person at a time from a checkout of the backup repository.
-Apply migration 0078 first (Database screen, or `python -m kbe db migrate`):
+Apply migration 0078 first (Database screen, or `python -m qbe db migrate`):
 without it a restore stops at its first page and says so.
 
 ```
-python -m kbe pages import <checkout> --owner person@example.com --from-backup
-python -m kbe pages import <checkout> --owner person@example.com --from-backup --keep-topics --apply
+python -m qbe pages import <checkout> --owner person@example.com --from-backup
+python -m qbe pages import <checkout> --owner person@example.com --from-backup --keep-topics --apply
 ```
 
 The first command only reports: how many of that person's pages it would
@@ -718,7 +718,7 @@ person's page never stands in for theirs), and what is not carried over.
 `--apply` (after a yes; `--yes` to skip the question) files them. A key the
 person already holds is left alone, so a second run only adds what is
 missing. Run it again with each person's `--owner` to restore everyone.
-A plain `kbe pages import` of a backup checkout is refused.
+A plain `qbe pages import` of a backup checkout is refused.
 
 What a restore keeps, page by page:
 
@@ -745,7 +745,7 @@ What a restore does not bring back, because the backup does not hold it:
   decisions, the issue log, run events, source items and the index. These
   live only in the database, so they come back only from a **Supabase
   backup** (see the table above); the index is rebuilt by the jobs. Add the
-  people and grants first (`kbe people add`, `kbe people grant`), then
+  people and grants first (`qbe people add`, `qbe people grant`), then
   restore their pages.
 
 ## Importing an existing wiki
@@ -756,9 +756,9 @@ first (from the Database screen): 0074 lets the import keep dates and link
 attendees; 0079 keeps every meeting of a recurring series (see below).
 
 ```
-python -m kbe pages import ~/path/to/wiki --owner person@example.com
-python -m kbe pages import ~/path/to/wiki --owner person@example.com --map import-map.yaml
-python -m kbe pages import ~/path/to/wiki --owner person@example.com --map import-map.yaml --topic consulting --apply
+python -m qbe pages import ~/path/to/wiki --owner person@example.com
+python -m qbe pages import ~/path/to/wiki --owner person@example.com --map import-map.yaml
+python -m qbe pages import ~/path/to/wiki --owner person@example.com --map import-map.yaml --topic consulting --apply
 ```
 
 The first command only reads the folder and reports: how many pages per
@@ -876,17 +876,17 @@ service. The Python pullers in `pullers/` (wiki repo, Drive, Fireflies,
 Gmail on a schedule) are **server mode**, off by default:
 
 - the "Deploy to DigitalOcean" button never creates puller jobs;
-- `python -m kbe deploy render` adds them only with `--server-mode` (one
+- `python -m qbe deploy render` adds them only with `--server-mode` (one
   scheduled job per source enabled in the config). The choice is remembered
   for the next render; `--no-server-mode` turns it off again.
 
-To turn server mode on for an Engine deployed with `kbe deploy`:
+To turn server mode on for an Engine deployed with `qbe deploy`:
 
 ```
-python -m kbe deploy render --server-mode
-python -m kbe deploy apply --dry-run
-python -m kbe deploy apply
-python -m kbe deploy secrets push
+python -m qbe deploy render --server-mode
+python -m qbe deploy apply --dry-run
+python -m qbe deploy apply
+python -m qbe deploy secrets push
 ```
 
 The jobs need their own secrets (the model key and each source's
@@ -898,29 +898,29 @@ removes the jobs (`deploy apply` asks before it deletes a live component).
 ### The database is lost, everything else is intact
 
 1. Restore the Supabase backup if there is one. Then run
-   `python -m kbe db migrate --dry-run` to confirm nothing is pending, and
-   `python -m kbe verify`.
+   `python -m qbe db migrate --dry-run` to confirm nothing is pending, and
+   `python -m qbe verify`.
 2. With no backup, build a new database:
 
    ```
-   python -m kbe db migrate
-   python -m kbe db expose-schema
-   python -m kbe db deploy-functions
-   python -m kbe config apply <knowledge repo>/.kb-engine/engine.yaml
+   python -m qbe db migrate
+   python -m qbe db expose-schema
+   python -m qbe db deploy-functions
+   python -m qbe config apply <knowledge repo>/.kb-engine/engine.yaml
    ```
 
    Mint the embed token again and enter it in the dashboard
-   (`python -m kbe tokens mint --embed --write-env --clipboard`: the token
+   (`python -m qbe tokens mint --embed --write-env --clipboard`: the token
    goes into the local env file and onto the clipboard, and is not printed).
    Store the sign-in settings again. Their values are in the Cloudflare
    dashboard: the team domain, and the AUD tag of each of the two
    applications.
 
    ```
-   python -m kbe access adopt --team-domain https://<team>.cloudflareaccess.com --aud <AUD> --status-aud <AUD> --host engine.example.com --level people --dry-run
+   python -m qbe access adopt --team-domain https://<team>.cloudflareaccess.com --aud <AUD> --status-aud <AUD> --host engine.example.com --level people --dry-run
    ```
 
-   Add the people and grants again (`kbe people add`, `kbe people grant`).
+   Add the people and grants again (`qbe people add`, `qbe people grant`).
    The jobs rebuild the index on their next runs. Review decisions are not
    rebuilt: everything is unreviewed again.
 
@@ -930,31 +930,31 @@ removes the jobs (`deploy apply` asks before it deletes a live component).
 ### The app is lost
 
 ```
-python -m kbe deploy render
-python -m kbe deploy apply
+python -m qbe deploy render
+python -m qbe deploy apply
 ```
 
 With no app id in local state this creates a new app. Enter every secret
 again. The new app has a new address of its own, so the DNS record must
-point at it: reopen setup (`kbe access reopen`) and run the setup page, or
-change the CNAME in Cloudflare by hand. (`kbe access setup` is for an Engine
+point at it: reopen setup (`qbe access reopen`) and run the setup page, or
+change the CNAME in Cloudflare by hand. (`qbe access setup` is for an Engine
 that has no sign-in yet; here sign-in exists, so the page is the way.)
 
 ### The owner's machine is lost
 
 Clone this repository and the knowledge repo again. Make a new `.env` from
 `.env.example`. The local state file is gone; pass `--app-id`, `--path` and
-`--as` where a command asks, or run `kbe deploy status --app-id <id>` and
-`kbe config apply` once to record them again. Rotate any secret that was
+`--as` where a command asks, or run `qbe deploy status --app-id <id>` and
+`qbe config apply` once to record them again. Rotate any secret that was
 only on that machine.
 
 ## Removing a deployment
 
 There is no single command. In this order:
 
-1. **Support access**, if on: `python -m kbe support disable`.
+1. **Support access**, if on: `python -m qbe support disable`.
 2. **The app:** `doctl apps delete <app id>` (the id is shown by
-   `python -m kbe deploy status`). Billing for the app stops.
+   `python -m qbe deploy status`). Billing for the app stops.
 3. **Cloudflare**, in the dashboard: the applications `KB Engine: <host>`
    and `KB Engine admin pages: <host>`, the rules
    `KB Engine sign-in: <host>` and `KB Engine administrators: <host>`, and

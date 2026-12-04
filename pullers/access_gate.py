@@ -8,14 +8,14 @@ THE RULE. A run may ingest when either of these is true:
 
   1. The database holds sign-in settings: `engine_access_status().access` has
      a team domain, an AUD tag and a hostname. The setup page stores them
-     when setup completes, and `kbe access adopt` stores them for a deployment
+     when setup completes, and `qbe access adopt` stores them for a deployment
      set up by hand. They stay in force while setup is reopened, so a reopened
      setup does not stop ingestion.
 
   2. The job's own settings carry both CF_ACCESS_TEAM_DOMAIN and
      CF_ACCESS_AUD: a deployment that gives the service its sign-in settings
      through variables gives the same two (non-secret) values to its jobs.
-     `kbe deploy render --cf-team-domain ... --cf-aud ...` does that. They are
+     `qbe deploy render --cf-team-domain ... --cf-aud ...` does that. They are
      read from the job's local env file and from the process, the same two
      places KB_SCHEMA is read from.
 
@@ -61,7 +61,7 @@ def decide(status: Any, settings: Mapping[str, Any]) -> Decision:
     return Decision(
         False,
         "setup not complete: no sign-in settings yet, so nothing is ingested. "
-        "Finish the setup page (or run `kbe access adopt`), then this job will run.",
+        "Finish the setup page (or run `qbe access adopt`), then this job will run.",
     )
 
 

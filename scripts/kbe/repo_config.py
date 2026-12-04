@@ -1,4 +1,4 @@
-"""From the answers given to `kbe repo init` to an engine.yaml. No I/O here.
+"""From the answers given to `qbe repo init` to an engine.yaml. No I/O here.
 
 The mapping is built, then checked with the same validator the pullers use
 (`knowledge.engine_config.validate`), before anything is created or pushed.
@@ -26,9 +26,9 @@ _URL_FORMS = (
 _HEADER = """\
 # .kb-engine/engine.yaml -- the one config file for this Engine.
 #
-# Written by `kbe repo init` from the answers given at setup. Edit it here,
+# Written by `qbe repo init` from the answers given at setup. Edit it here,
 # commit and push; the Engine applies a valid file on its next daily run, or
-# at once with `python -m kbe config apply <this file>`.
+# at once with `python -m qbe config apply <this file>`.
 #
 # `domains` are the topics that decide who can see what. `unclassified`
 # always exists, is locked to the owner, and may not be declared here.

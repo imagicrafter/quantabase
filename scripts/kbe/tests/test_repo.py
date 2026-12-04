@@ -1,4 +1,4 @@
-"""`kbe repo init` and `kbe repo status`, with `gh` and `git` faked."""
+"""`qbe repo init` and `qbe repo status`, with `gh` and `git` faked."""
 
 from __future__ import annotations
 
@@ -192,7 +192,7 @@ def test_create_makes_a_private_repo_fills_it_and_pushes(tmp_path):
     assert state.phase_done(saved, "knowledge_repo")
     said = "\n".join(seen)
     assert "Open folder as vault" in said
-    assert f"python -m kbe config apply {target}/.kb-engine/engine.yaml" in said
+    assert f"python -m qbe config apply {target}/.kb-engine/engine.yaml" in said
 
 
 def test_a_failed_create_stops_there(tmp_path, capsys):
