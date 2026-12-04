@@ -242,6 +242,11 @@ async function curateItems(
         if (result.escalated) add("escalated");
         if (result.dropped) add("reply_parts_dropped", result.dropped.length);
         if (result.repaired) add("reply_parts_repaired", result.repaired.length);
+        // Kept per item for the owner (admin_item_left_out). Never fails the item.
+        await deps.store.leftOut(item.id, result.dropped ?? [], result.repaired ?? []).catch((err: unknown) => {
+          logger.warn({ item: item.id, err: err instanceof Error ? err.message : "error" }, "curator: left-out reasons not stored");
+          add("left_out_not_stored");
+        });
       } catch (err) {
         await deps.store.done(item.id, "failed", [], err instanceof Error ? err.message : "error").catch(() => undefined);
         add("items");

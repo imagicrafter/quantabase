@@ -210,6 +210,7 @@ export function fakeStore(pages: readonly PageRow[] = ALL_PAGES) {
     summaryQueue: vi.fn().mockResolvedValue([]),
     writeSummary: vi.fn().mockResolvedValue(true),
     contactTouch: vi.fn().mockResolvedValue(0),
+    leftOut: vi.fn().mockResolvedValue(undefined),
     sharedTwin: vi.fn().mockResolvedValue(null),
     twinPage: vi.fn().mockResolvedValue(null),
     retwinReview: vi.fn().mockResolvedValue(true),
