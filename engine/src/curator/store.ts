@@ -311,6 +311,20 @@ export const store = {
     }
   },
 
+  /**
+   * What the curator left out of, or repaired in, this item's reply (0096):
+   * replaces the item's earlier lines, so only the latest run's show. Read
+   * by the owner through admin_item_left_out. No-op before 0096 is applied.
+   */
+  async leftOut(itemId: string, leftOut: readonly string[], repaired: readonly string[]): Promise<void> {
+    try {
+      await call("curator_left_out_record", { p_item_id: itemId, p_left_out: leftOut, p_repaired: repaired });
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return;
+      throw err;
+    }
+  },
+
   /** A decision the consensus runs could not settle (0062): shown on Indexing. */
   async uncertain(itemId: string, decision: string, proposals: readonly string[]): Promise<void> {
     await call("curator_uncertain_record", { p_item_id: itemId, p_decision: decision, p_proposals: proposals });

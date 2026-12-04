@@ -64,8 +64,9 @@ begin
         assert not has_function_privilege('authenticated', v_fn, 'execute'), v_fn::text;
     end loop;
     -- 12, plus the three ticket functions of 0072 (list, get, note; no close),
-    -- plus the four page repair functions of 0095 (delete and restore, preview and apply)
-    assert v_public = 19, format('expected 19 public admin functions, found %s', v_public);
+    -- plus the four page repair functions of 0095 (delete and restore, preview and apply),
+    -- plus admin_item_left_out (0096)
+    assert v_public = 20, format('expected 20 public admin functions, found %s', v_public);
 end $$;
 
 set local role kb_engine;
