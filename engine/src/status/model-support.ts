@@ -106,14 +106,14 @@ export function carePlanLine(intended: boolean, actual: boolean): CarePlan {
     return {
       carePlan: pill("warn", "Not set up"),
       carePlanNote:
-        "The config says this Engine is on a Care Plan (support.care_plan.enabled), but no support login exists yet. The owner runs `kbe support enable` to make one.",
+        "The config says this Engine is on a Care Plan (support.care_plan.enabled), but no support login exists yet. The owner runs `qbe support enable` to make one.",
     };
   }
   if (actual) {
     return {
       carePlan: pill("crit", "On, not in config"),
       carePlanNote:
-        "A support login exists and can read this issue list (never your knowledge), but the config does not say this Engine is on a Care Plan. If nobody should have it, run `kbe support disable`; otherwise set support.care_plan.enabled to true.",
+        "A support login exists and can read this issue list (never your knowledge), but the config does not say this Engine is on a Care Plan. If nobody should have it, run `qbe support disable`; otherwise set support.care_plan.enabled to true.",
     };
   }
   return {

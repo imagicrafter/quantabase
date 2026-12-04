@@ -269,7 +269,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Validate a config FILE, as `kbe config validate` and the wiki job do: the
+ * Validate a config FILE, as `qbe config validate` and the wiki job do: the
  * same rules as `validateEngineConfig`, and an unknown key inside `dashboard`
  * is an error too (config/schema.json says so, and the Python validator
  * checks against that file).

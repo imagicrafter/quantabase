@@ -41,8 +41,8 @@ open to every role before you enable support. The header of
 ## Turn it on
 
 ```
-python -m kbe db migrate          # once; creates the kb_support role (no login)
-python -m kbe support enable --clipboard
+python -m qbe db migrate          # once; creates the kb_support role (no login)
+python -m qbe support enable --clipboard
 ```
 
 `enable` creates a database login that is a member of `kb_support`, with a
@@ -67,8 +67,8 @@ to get a new one.
 ## Check it, turn it off
 
 ```
-python -m kbe support status
-python -m kbe support disable     # ends its sessions and drops the login
+python -m qbe support status
+python -m qbe support disable     # ends its sessions and drops the login
 ```
 
 The status page shows the same thing on its Support menu, on the line

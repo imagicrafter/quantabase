@@ -60,7 +60,7 @@ ${postForm(HERE, deps.csrf.token(me.email, "database"), `<label for="access_toke
 ${tokenLinkHint()}`, "Update the database")}`);
 }
 
-const cannot = card("<p>This app was built without the repository's SQL files, so it cannot update its own database. Run <code>kbe db migrate</code> from the Engine's tooling instead.</p>");
+const cannot = card("<p>This app was built without the repository's SQL files, so it cannot update its own database. Run <code>qbe db migrate</code> from the Engine's tooling instead.</p>");
 
 async function view(deps: SettingsDeps, me: Allowed, before = ""): Promise<string> {
   const state = await adminMigrationState(deps.database, () => deps.store.health(me.email));

@@ -1,4 +1,4 @@
-"""`kbe sources drive auth` -- the one-time Google sign-in for the Drive puller.
+"""`qbe sources drive auth` -- the one-time Google sign-in for the Drive puller.
 
 The owner signs in once, in a browser on their own machine, for read-only
 Drive access. Two values come out, each the base64 of a JSON file (base64
@@ -154,5 +154,5 @@ def next_steps(names: Sequence[str]) -> list[str]:
         "dashboard (App -> Settings -> the job -> Environment Variables):",
         *(f"  {name}" for name in names),
         "To check them from this machine, also put them in your local env file and "
-        "run: python -m kbe sources drive check",
+        "run: python -m qbe sources drive check",
     ]

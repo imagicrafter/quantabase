@@ -1,4 +1,4 @@
-"""`kbe issues`: read-only, administrators only, through the database's own functions."""
+"""`qbe issues`: read-only, administrators only, through the database's own functions."""
 
 from __future__ import annotations
 

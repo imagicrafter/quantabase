@@ -220,7 +220,7 @@ describe("claiming over HTTP", () => {
     expect(html).toMatch(/already been claimed/);
     expect(html).toContain('href="/setup"');
     expect(html).toMatch(/owner/);
-    expect(html).toContain("kbe access reopen");
+    expect(html).toContain("qbe access reopen");
     expect(html).not.toContain('action="/setup/claim"');
   });
 
@@ -359,7 +359,7 @@ describe("the Database screen over HTTP", () => {
     const csrf = await formToken(w);
     const res = await w.post("/setup/database", { csrf, owner_email: "o@example.com", ref: REF, access_token: MGMT_TOKEN });
     expect(res.status).toBe(400);
-    expect(await res.text()).toMatch(/kbe db migrate/);
+    expect(await res.text()).toMatch(/qbe db migrate/);
   });
 
   it("asks what pages should call you, and stores it with the owner", async () => {

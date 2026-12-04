@@ -94,7 +94,7 @@ Its commands are `/qb-engine:ingest`, `/qb-engine:schedule-setup`,
 
 - **Pages in the database**, curated from your sources, with a nightly
   one-way backup to a private GitHub repository that opens as an Obsidian
-  vault, and a one-time import of an existing wiki (`kbe pages import`).
+  vault, and a one-time import of an existing wiki (`qbe pages import`).
 - **Sources.** Fed from each person's own Claude (the plugin below). The
   Python pullers (a wiki repository, Google Drive, Fireflies, Gmail on a
   schedule) are an optional server mode, off by default.
@@ -108,7 +108,7 @@ Its commands are `/qb-engine:ingest`, `/qb-engine:schedule-setup`,
 - **Sensitive topics.** A topic marked sensitive is never given to anyone
   automatically, administrators included.
 - **Sign-in.** Cloudflare Access in front of your own hostname, with a code
-  sent by email. One command (`kbe access setup`) has the app create the
+  sent by email. One command (`qbe access setup`) has the app create the
   Cloudflare side for you from a single-use token that is never stored.
 - **Review.** A person can approve a document's summary, ask for a new one,
   exclude the document or correct its topics. Approved documents rank
@@ -164,7 +164,7 @@ provider's current pricing.
 | [`docs/security.md`](docs/security.md) | Sign-in and the setup page |
 | [`docs/operations.md`](docs/operations.md) | Health, updates, backups, removal |
 | [`docs/care-plan.md`](docs/care-plan.md) | Optional support access |
-| [`scripts/kbe/README.md`](scripts/kbe/README.md) | The `kbe` command line |
+| [`scripts/kbe/README.md`](scripts/kbe/README.md) | The `qbe` command line |
 | [`CHANGELOG.md`](CHANGELOG.md) | Releases |
 
 The full index is [`docs/README.md`](docs/README.md).

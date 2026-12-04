@@ -104,7 +104,7 @@ class Doctl:
     def _run(self, args: list[str], stdin: str | None = None) -> proc.ProcResult:
         result = self.runner(["doctl", *args], stdin=stdin, timeout=180)
         if result.code == proc.NOT_FOUND:
-            raise KbeError("doctl is not installed. Run: python -m kbe doctor")
+            raise KbeError("doctl is not installed. Run: python -m qbe doctor")
         return result
 
     def _ok(self, args: list[str], what: str, stdin: str | None = None) -> str:

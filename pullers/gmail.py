@@ -100,7 +100,7 @@ def _service() -> Any:
     if not TOKEN_FILE_PATH.exists():
         raise GmailTokenError(
             f"No Gmail sign-in is stored: set {TOKEN_KEY} "
-            "(python -m kbe sources gmail auth)."
+            "(python -m qbe sources gmail auth)."
         )
     try:
         return gmail_client.build_service(gmail_client.load_token(TOKEN_FILE_PATH))

@@ -1,6 +1,6 @@
-"""`kbe access setup` -- set up Cloudflare sign-in with one command.
+"""`qbe access setup` -- set up Cloudflare sign-in with one command.
 
-    kbe access setup [--host HOST] [--level owner|people|domain]
+    qbe access setup [--host HOST] [--level owner|people|domain]
                      [--emails LIST] [--domains LIST] [--replace]
                      [--token-file PATH] [--legacy-format] [--app-id ID]
                      [--wait-minutes N]
@@ -22,7 +22,7 @@ What the command does, in order:
    --yes), has the app carry it out (setup_http.py). Every Cloudflare call is
    made by the app, exactly as its setup page makes them.
 6. Takes SETUP_CODE off the app again, clears the clipboard, and checks the
-   result the way `kbe access status` does. It then says, from what the app
+   result the way `qbe access status` does. It then says, from what the app
    read back in Cloudflare, which setting (if any) still needs a click, and
    waits until the hostname asks for a sign-in (setup_probe.py): a new
    hostname answers "not found" for a minute or two.
@@ -40,7 +40,7 @@ was already done in Cloudflare stays done and is not repeated.
 WHAT IT DOES NOT DO. Once the Engine has sign-in settings, its setup routes
 answer only behind the admin sign-in (second factor). This command has no
 such sign-in and does not try to get round it: to change sign-in later, use
-`kbe access reopen` and the setup page.
+`qbe access reopen` and the setup page.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ _STATUS_WORDS = {
     "failed": "Failed", "not_run": "Not run",
 }
 _USE_THE_PAGE = (
-    "To change sign-in on an Engine that already has it, run `python -m kbe access "
+    "To change sign-in on an Engine that already has it, run `python -m qbe access "
     "reopen` and use the setup page at https://{host}/setup. That page is behind the "
     "admin sign-in (second factor), which this command does not have."
 )
@@ -93,7 +93,7 @@ def _at_a_terminal() -> bool:
 def _app_id(args: argparse.Namespace, local: Mapping) -> str:
     found = args.app_id or state.answer(local, "do_app_id")
     if not found:
-        raise KbeError("No app yet. Run `python -m kbe deploy apply`, or pass --app-id.")
+        raise KbeError("No app yet. Run `python -m qbe deploy apply`, or pass --app-id.")
     return deploy_doctl.check_app_id(str(found))
 
 
@@ -196,7 +196,7 @@ def _after_success(ctx: Context, store, src, result: setup_http.Result,
     if status.get("setup_state") != "complete":
         raise KbeError(
             "The app reported success, but the database does not show setup as complete. "
-            "Run `python -m kbe access status` in a minute."
+            "Run `python -m qbe access status` in a minute."
         )
     current = state.load(ctx.state_file)
     for key, value in choices.answers().items():
@@ -211,7 +211,7 @@ def _after_success(ctx: Context, store, src, result: setup_http.Result,
     _say_checks(ctx, result)
     _say_probe(ctx, choices.host, clock)
     ctx.out(f"Connector address for Claude: {result.connector_url}")
-    ctx.out("Next: python -m kbe verify --phases access_setup")
+    ctx.out("Next: python -m qbe verify --phases access_setup")
 
 
 def _say_checks(ctx: Context, result: setup_http.Result) -> None:

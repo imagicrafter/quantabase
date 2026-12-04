@@ -36,13 +36,13 @@ _WORD = re.compile(r"[a-z][a-z0-9_]{0,40}")
 
 _OLD_VERSION = (
     "The app did not answer with data. It may run a version from before "
-    "`kbe access setup`. Deploy the current version (`python -m kbe deploy redeploy "
+    "`qbe access setup`. Deploy the current version (`python -m qbe deploy redeploy "
     "--yes`), or use the setup page in a browser instead."
 )
 _NO_DATA = (
     "The app answered HTTP {status} without data. Wait a minute and run this command "
-    "again. If it keeps happening, look at `python -m kbe deploy status`; the app may "
-    "also run a version from before `kbe access setup` (`python -m kbe deploy redeploy "
+    "again. If it keeps happening, look at `python -m qbe deploy status`; the app may "
+    "also run a version from before `qbe access setup` (`python -m qbe deploy redeploy "
     "--yes`)."
 )
 
@@ -110,7 +110,7 @@ def check_host(host: str) -> str:
     if not _APP_HOST.fullmatch(name):
         raise KbeError(
             "The app's own address is not known, or is not an ondigitalocean.app address. "
-            "Run `python -m kbe deploy status`, then this command again."
+            "Run `python -m qbe deploy status`, then this command again."
         )
     return name
 
@@ -136,7 +136,7 @@ class SetupApi:
         except Exception as error:  # noqa: BLE001 - its text may hold the request
             raise KbeError(
                 f"Could not reach the app at {self.host} ({type(error).__name__}). "
-                "Check your connection and `python -m kbe deploy status`, then run this again."
+                "Check your connection and `python -m qbe deploy status`, then run this again."
             ) from None
         try:
             body = response.json()

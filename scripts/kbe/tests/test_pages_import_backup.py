@@ -1,4 +1,4 @@
-"""`kbe pages import --from-backup`: the nightly backup read back, page for page.
+"""`qbe pages import --from-backup`: the nightly backup read back, page for page.
 
 The Python half of the round trip. fixtures/backup_roundtrip/pages.json holds
 the pages; vault/ is what the backup renderer writes for them (kept exact by

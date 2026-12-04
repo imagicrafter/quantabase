@@ -99,7 +99,7 @@ def require(values: Mapping[str, str], *names: str) -> dict[str, str]:
     if missing:
         raise KbeError(
             f"Missing in your local env file: {_missing_text(values, missing)} "
-            "See .env.example for what each one is; `python -m kbe env check` shows every line."
+            "See .env.example for what each one is; `python -m qbe env check` shows every line."
         )
     return {name: values[name] for name in names}
 

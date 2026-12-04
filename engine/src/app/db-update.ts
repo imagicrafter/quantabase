@@ -215,7 +215,7 @@ export async function runDbUpdate(inputs: DbUpdateInputs): Promise<{ readonly ok
   if (inputs.kbSchema !== SCHEMA) {
     return {
       ok: false,
-      steps: [{ id: "project", title: "Check the Supabase project", status: "failed", note: `This screen updates the default schema only. For KB_SCHEMA=${inputs.kbSchema} use \`kbe db migrate\`.` }],
+      steps: [{ id: "project", title: "Check the Supabase project", status: "failed", note: `This screen updates the default schema only. For KB_SCHEMA=${inputs.kbSchema} use \`qbe db migrate\`.` }],
     };
   }
   return runSteps(UPDATE_STEPS, UPDATE_RUNNERS, { mgmt: inputs.mgmt, files: inputs.files }, inputs.now ?? Date.now);

@@ -269,7 +269,7 @@ describe("runAutoUpdate", () => {
   it("refuses a non-default KB_SCHEMA and an image without SQL files", async () => {
     const a = deps(fakeDb(), { kbSchema: "kb_acme" });
     expect(await runAutoUpdate(a.d)).toMatchObject({ code: 1, outcome: "failed" });
-    expect(a.text()).toContain("kbe db migrate");
+    expect(a.text()).toContain("qbe db migrate");
     const b = deps(fakeDb(), { files: null });
     expect(await runAutoUpdate(b.d)).toMatchObject({ code: 1, outcome: "failed" });
   });

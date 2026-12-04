@@ -1,4 +1,4 @@
-"""`kbe tokens mint`: only the hash reaches the database; the token is never printed."""
+"""`qbe tokens mint`: only the hash reaches the database; the token is never printed."""
 
 from __future__ import annotations
 

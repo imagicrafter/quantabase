@@ -1,11 +1,11 @@
-"""`kbe people` -- add people and grant topics during setup.
+"""`qbe people` -- add people and grant topics during setup.
 
-    kbe people list       [--as EMAIL] [--json]
-    kbe people add EMAIL --name NAME [--role reader|reviewer|administrator] [--admin-ack]
-    kbe people grant EMAIL TOPIC [--sensitive-ack]
-    kbe people revoke EMAIL TOPIC
-    kbe people deactivate EMAIL
-    kbe people reactivate EMAIL
+    qbe people list       [--as EMAIL] [--json]
+    qbe people add EMAIL --name NAME [--role reader|reviewer|administrator] [--admin-ack]
+    qbe people grant EMAIL TOPIC [--sensitive-ack]
+    qbe people revoke EMAIL TOPIC
+    qbe people deactivate EMAIL
+    qbe people reactivate EMAIL
         (each change also takes --as EMAIL, --dry-run and --yes)
 
 Thin wrappers over the admin functions the connector's tools use
@@ -89,7 +89,7 @@ def administrator(args: argparse.Namespace, ctx: Context) -> str:
     if not email:
         raise UsageError(
             "Say which administrator is making the change with --as EMAIL "
-            "(the owner's email is remembered after `kbe config apply`)."
+            "(the owner's email is remembered after `qbe config apply`)."
         )
     return str(email)
 

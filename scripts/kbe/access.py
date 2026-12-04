@@ -1,14 +1,14 @@
-"""`kbe access` -- the one-time setup code and the sign-in settings.
+"""`qbe access` -- the one-time setup code and the sign-in settings.
 
-    kbe access init    (--clipboard | --out FILE | --show) [--dry-run] [--yes]
-    kbe access reopen  (--clipboard | --out FILE | --show) [--dry-run] [--yes]
-    kbe access status  [--json] [--via auto|api|db]
-    kbe access adopt   --team-domain URL --aud AUD --host HOST
+    qbe access init    (--clipboard | --out FILE | --show) [--dry-run] [--yes]
+    qbe access reopen  (--clipboard | --out FILE | --show) [--dry-run] [--yes]
+    qbe access status  [--json] [--via auto|api|db]
+    qbe access adopt   --team-domain URL --aud AUD --host HOST
                        [--status-aud AUD] [--level owner|people|domain]
                        [--dry-run] [--yes] [--via auto|api|db]
-    kbe access close   [--dry-run] [--yes] [--via auto|api|db]
-    kbe access setup   (access_setup.py: sign-in set up with one command)
-    kbe access add-bypass (access_bypass.py: the timer and Fireflies bypasses)
+    qbe access close   [--dry-run] [--yes] [--via auto|api|db]
+    qbe access setup   (access_setup.py: sign-in set up with one command)
+    qbe access add-bypass (access_bypass.py: the timer and Fireflies bypasses)
 
 `setup` is the usual way: it makes the code, sets it on the app and uses it
 itself, so nobody handles it. `init` and `reopen` are for the setup page in a
@@ -77,12 +77,12 @@ def read_status(store: config_store.ConfigStore) -> Mapping[str, Any]:
         if any(text in str(error) for text in _MISSING_FUNCTION):
             raise KbeError(
                 "This database does not have the access functions yet. "
-                "Run: python -m kbe db migrate"
+                "Run: python -m qbe db migrate"
             ) from error
         raise
     if not isinstance(found, Mapping):
         raise KbeError(
-            "The database has no Engine settings yet. Run: python -m kbe db migrate"
+            "The database has no Engine settings yet. Run: python -m qbe db migrate"
         )
     return found
 
@@ -119,7 +119,7 @@ def _steps(ctx: Context, reopened: bool) -> list[str]:
         *_where_to_open(ctx, reopened),
         f"3. When setup is complete, remove {SECRET_NAME} from the app.",
         "Do not paste the code into a chat or a ticket. If it is lost, or the "
-        "page is locked after wrong codes, run: python -m kbe access reopen",
+        "page is locked after wrong codes, run: python -m qbe access reopen",
     ]
 
 
@@ -155,7 +155,7 @@ def _open_setup(
     except KbeError as error:
         raise KbeError(
             f"{error} The new code was stored but could not be handed over; "
-            "run: python -m kbe access reopen"
+            "run: python -m qbe access reopen"
         ) from error
     for line in (*sent, *_steps(ctx, reopened)):
         ctx.out(line)
@@ -167,12 +167,12 @@ def _cmd_init(args: argparse.Namespace, ctx: Context) -> int:
     if status.get("setup_state") == "complete" or has_sign_in(status):
         raise KbeError(
             "Sign-in is already set up for this Engine. To run setup again with a "
-            "new code, use: python -m kbe access reopen"
+            "new code, use: python -m qbe access reopen"
         )
     if status.get("setup_code_set"):
         raise KbeError(
             "A setup code is already set. If it was lost, replace it with: "
-            "python -m kbe access reopen"
+            "python -m qbe access reopen"
         )
     return _open_setup(args, ctx, "Make a setup code and open the setup page?")
 
@@ -189,7 +189,7 @@ def _cmd_reopen(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def describe_status(status: Mapping[str, Any]) -> list[str]:
-    """Plain lines for `kbe access status`. No secret is in a status."""
+    """Plain lines for `qbe access status`. No secret is in a status."""
     access = status.get("access") if isinstance(status.get("access"), Mapping) else {}
     lines = [
         f"setup:            {status.get('setup_state', 'unknown')}",
@@ -280,7 +280,7 @@ def _cmd_close(args: argparse.Namespace, ctx: Context) -> int:
     if not has_sign_in(status):
         raise KbeError(
             "No sign-in settings are stored, so there is nothing to keep. Set sign-in up "
-            "with: python -m kbe access setup"
+            "with: python -m qbe access setup"
         )
     if status.get("setup_state") == "complete" and not status.get("setup_code_set"):
         ctx.out("No changes: setup is already complete.")
@@ -300,7 +300,7 @@ def _cmd_close(args: argparse.Namespace, ctx: Context) -> int:
         if any(text in str(error) for text in _MISSING_FUNCTION):
             raise KbeError(
                 "This database cannot close setup yet (migration 0082). "
-                "Run: python -m kbe db migrate"
+                "Run: python -m qbe db migrate"
             ) from error
         raise
     current = state.load(ctx.state_file)
@@ -313,7 +313,7 @@ def _add_close(commands: argparse._SubParsersAction) -> None:
     close = commands.add_parser(
         "close",
         help="end a reopened setup and keep the stored sign-in settings",
-        description="After `kbe access reopen`: marks setup complete and erases the setup "
+        description="After `qbe access reopen`: marks setup complete and erases the setup "
         "code without the setup page, keeping every stored sign-in setting exactly as it "
         "is (the session length included). Takes no secret. Needs migration 0082.",
     )

@@ -113,7 +113,7 @@ function claimPage(c: Context, status: 200 | 401 | 409 | 429, problem?: string):
 function claimedPage(c: Context): Response {
   const body = notice("error", "This Engine has already been claimed.") +
     card(`<p><strong>Next step:</strong> if you claimed it (or set it up before a redeploy), <a href="/setup">open /setup</a> and sign in with the owner account, the email the Engine was claimed with.</p>
-<p class="hint">Locked out, or that was not you? On the machine that holds the Engine's tooling run <code>kbe access reopen</code>. It opens setup again and gives a new one-time code: set it as <code>SETUP_CODE</code> on the app (DigitalOcean: Settings → Environment Variables), then open /setup. If the Database screen has not run yet, restarting the app (DigitalOcean: <strong>Actions → Restart</strong>) also makes a new code in Runtime Logs.</p>`);
+<p class="hint">Locked out, or that was not you? On the machine that holds the Engine's tooling run <code>qbe access reopen</code>. It opens setup again and gives a new one-time code: set it as <code>SETUP_CODE</code> on the app (DigitalOcean: Settings → Environment Variables), then open /setup. If the Database screen has not run yet, restarting the app (DigitalOcean: <strong>Actions → Restart</strong>) also makes a new code in Runtime Logs.</p>`);
   return page(c, 409, "Already claimed", body);
 }
 
@@ -319,7 +319,7 @@ function postDatabase(use: () => FirstRunRouteDeps) {
       ...(deps.projectRef && ref === deps.projectRef ? [] : ["That is not the project this app is deployed with (its SUPABASE_URL)."]),
     ];
     const files = deps.files();
-    if (!files) errors.push("This app was built without the repository's SQL files, so it cannot set up the database itself. Use `kbe db migrate`.");
+    if (!files) errors.push("This app was built without the repository's SQL files, so it cannot set up the database itself. Use `qbe db migrate`.");
     if (errors.length > 0) {
       return page(c, 400, "Database", errors.map((e) => notice("error", e)).join("") + databaseForm(deps, s.cookie, { ref, owner, name }));
     }

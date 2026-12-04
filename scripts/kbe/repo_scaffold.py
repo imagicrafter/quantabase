@@ -1,4 +1,4 @@
-"""The file and `git` / `gh` work behind `kbe repo`.
+"""The file and `git` / `gh` work behind `qbe repo`.
 
 Every program is run through the context's runner, with the clone as its
 working folder. Nothing here takes or passes a credential: `gh` and `git` use

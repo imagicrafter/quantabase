@@ -1,4 +1,4 @@
-"""`kbe tags suggest` -- have the model propose a topic for untagged items.
+"""`qbe tags suggest` -- have the model propose a topic for untagged items.
 
 It only writes a CSV for a person to read and edit. It never writes to a
 source and never to the database. The model may only answer with a topic the

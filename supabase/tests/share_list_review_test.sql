@@ -341,7 +341,7 @@ begin
         'title', 'RT hand', 'topics', '["sr-team"]'::jsonb, 'body', '# RT hand'), null);
     perform pg_temp.filed_note('rt-filed.example', 'sr-team');
     assert pg_temp.rita_reads('rt-hand.example') and not pg_temp.rita_reads('rt-filed.example'), 'before';
-    -- Export, lose the pages, import each row the way kbe pages import --from-backup sends it.
+    -- Export, lose the pages, import each row the way qbe pages import --from-backup sends it.
     for v_row in select b from jsonb_array_elements(workspace.backup_pages(null, 500)) b
                  where b->>'key' in ('rt-hand.example', 'rt-filed.example') loop
         update workspace.pages set deleted_at = now() where id = (v_row->>'id')::uuid;

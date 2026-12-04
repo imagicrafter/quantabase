@@ -205,8 +205,8 @@ updates (below) and let the next deploy apply it.
   helper checks your Quantabase connector before it reads any mail.
 - **One connector, not two:** the docs now give one path for the Claude app
   (your custom connector; the plugin brings the skills).
-- **Sign-in tools:** `kbe access close` ends a reopened setup without changing
-  settings; `kbe access add-bypass` adds a missing bypass (the curator timer,
+- **Sign-in tools:** `qbe access close` ends a reopened setup without changing
+  settings; `qbe access add-bypass` adds a missing bypass (the curator timer,
   the Fireflies webhook) to an Engine that is already set up.
 - **Plugin 0.6.1.**
 
@@ -214,7 +214,7 @@ updates (below) and let the next deploy apply it.
 
 **Updating needs two extra steps:** after Force Rebuild and Deploy, open the
 Database screen and apply the pending update (migration 0081). Then run the
-sign-in setup once more (the Sign-in screen, or `kbe access setup`) so
+sign-in setup once more (the Sign-in screen, or `qbe access setup`) so
 Fireflies can reach the new webhook address; see `docs/operations.md`,
 "After 0081".
 
@@ -251,7 +251,7 @@ Database screen and apply the pending update (migration 0080).
 **Updating needs one extra step:** after Force Rebuild and Deploy, open the
 Database screen and apply the pending update (migration 0079).
 
-- **Long pages are kept whole on import.** `kbe pages import` no longer cuts
+- **Long pages are kept whole on import.** `qbe pages import` no longer cuts
   a page over the 200,000-character limit. It splits it into linked parts
   ("<title> (part 2)", ...), each pointing to the next and the previous. The
   dry run says "Split into linked parts, nothing cut".

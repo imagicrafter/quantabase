@@ -71,7 +71,7 @@ alter table {table} add column if not exists kb_schema text;
 update {table} set kb_schema = {named} where kb_schema is null;
 alter table {table} alter column kb_schema set not null;
 comment on table {table} is
-    'Which migration files `kbe db migrate` has applied. Written by the CLI only.';
+    'Which migration files `qbe db migrate` has applied. Written by the CLI only.';
 alter table {table} enable row level security;
 revoke all on {table} from public;
 do $$
@@ -204,7 +204,7 @@ _ENGINE_SCHEMAS_SQL = (
 
 @dataclass(frozen=True)
 class PsqlExecutor:
-    """What `kbe db migrate` and `kbe db adopt` need from a database."""
+    """What `qbe db migrate` and `qbe db adopt` need from a database."""
 
     psql: Psql
     schema: str = DEFAULT_SCHEMA

@@ -1,7 +1,7 @@
-"""Which schema a `kbe` command works on.
+"""Which schema a `qbe` command works on.
 
 One setting, KB_SCHEMA, in the local env file (or the process environment).
-`kbe db migrate --schema` may name it for a first run, but never disagree
+`qbe db migrate --schema` may name it for a first run, but never disagree
 with a value that is already set: the service and the jobs read KB_SCHEMA,
 so a database built under another name would simply look empty to them.
 """

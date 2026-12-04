@@ -23,7 +23,7 @@ def to_document(raw: Any) -> Document:
 
 1. Write `pullers/<name>.py` satisfying the shape above.
 2. Register it in `pullers.runner.REGISTRY`.
-3. Add the source's job to `engine/deploy/do-app-spec.template.yaml` and to `scripts/kbe/deploy_render.py` (`kbe deploy render` writes one scheduled job per enabled source).
+3. Add the source's job to `engine/deploy/do-app-spec.template.yaml` and to `scripts/kbe/deploy_render.py` (`qbe deploy render` writes one scheduled job per enabled source).
 4. Run `python -m pullers.puller_contract_test` — it must name your source.
 
 No pipeline changes. The surface is this narrow on purpose: everything a

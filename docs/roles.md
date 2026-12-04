@@ -38,7 +38,7 @@ separate values of the role column.
 | See non-sensitive topics without a grant | no | no | yes | yes |
 | See a sensitive topic | with a grant | with a grant | with a grant | with a grant |
 | See `unclassified` | no | no | no | yes |
-| Admin tools on the connector, `kbe people` | no | no | yes | yes |
+| Admin tools on the connector, `qbe people` | no | no | yes | yes |
 | Open `/status` | no | no | see note | yes |
 
 Note on `/status`: the database admits any active administrator. The
@@ -54,7 +54,7 @@ only, so another administrator needs that rule changed first.
   administrator is refused. A config file cannot hand the Engine to someone
   else.
 - The owner is granted `unclassified` each time the config is applied.
-- `kbe people` acts as the owner unless `--as EMAIL` names another
+- `qbe people` acts as the owner unless `--as EMAIL` names another
   administrator.
 
 ### The account holder
@@ -71,7 +71,7 @@ Commands run from the repo root with `PYTHONPATH=scripts:.`.
 1. **An administrator adds the person.** A new person starts with no topics.
 
    ```
-   python -m kbe people add reader@example.com --name "Pat Reader" --role reader
+   python -m qbe people add reader@example.com --name "Pat Reader" --role reader
    ```
 
    `--role` is `reader` (the default), `reviewer` or `administrator`. Adding
@@ -86,14 +86,14 @@ Commands run from the repo root with `PYTHONPATH=scripts:.`.
 3. **An administrator grants topics.**
 
    ```
-   python -m kbe people grant reader@example.com consulting
+   python -m qbe people grant reader@example.com consulting
    ```
 
 4. **The person signs in.** On the first sign-in the Engine matches the
    verified email to the person's record and stores the sign-in identity on
    it. From then on the person is recognised by that identity.
 
-`python -m kbe people list` shows everyone, their roles and their grants.
+`python -m qbe people list` shows everyone, their roles and their grants.
 
 The same actions exist as connector tools for administrators:
 `admin_list_people`, `admin_add_person`, `admin_grant_topic`,
@@ -104,8 +104,8 @@ database checks the caller again on every call.
 ### Removing access
 
 ```
-python -m kbe people revoke reader@example.com consulting
-python -m kbe people deactivate reader@example.com
+python -m qbe people revoke reader@example.com consulting
+python -m qbe people deactivate reader@example.com
 ```
 
 - `revoke` removes one topic. If the person is an administrator and the topic
@@ -115,19 +115,19 @@ python -m kbe people deactivate reader@example.com
 - Deactivating a person does not remove them from the Cloudflare rule. Remove
   them there as well.
 - A deactivated person can be given their access back with
-  `python -m kbe people reactivate <email>` or the connector tool
+  `python -m qbe people reactivate <email>` or the connector tool
   `admin_reactivate_person`. They return with the role and the topics they
   had; the preview lists both. Only an active administrator can do it, and a
   deactivated person cannot bring themselves back.
 - A token the person held before they were deactivated does not come back.
   Reactivating clears it, so a lost or leaked token never starts working
-  again. Mint a new one (`python -m kbe tokens mint`) if they need one.
+  again. Mint a new one (`python -m qbe tokens mint`) if they need one.
 - Changing a person's role is not available yet.
 
 ### Every change has two steps
 
 Add, grant, revoke, deactivate and reactivate all work the same way, on the connector and
-in `kbe people`:
+in `qbe people`:
 
 1. **Preview.** The database checks the request and returns a description of
    exactly what will change, with a one-time confirmation code. Nothing has
@@ -136,7 +136,7 @@ in `kbe people`:
    made and recorded in the event log.
 
 A code works once, for 10 minutes, for the administrator it was issued to and
-the exact arguments it was issued for. `kbe people` shows the preview, asks
+the exact arguments it was issued for. `qbe people` shows the preview, asks
 for a yes, and sends the code itself. `--dry-run` stops after the preview.
 
 ## Topics and grants
@@ -165,14 +165,14 @@ administrators included.
 
 - Administrators do not see it unless it is granted to them.
 - Granting it needs an explicit acknowledgement on both steps:
-  `--sensitive-ack` in `kbe people grant`, `sensitive_ack` on the connector
+  `--sensitive-ack` in `qbe people grant`, `sensitive_ack` on the connector
   tool.
 - A config can mark an existing topic sensitive. A config cannot remove the
   mark: that would show the topic to every administrator at once, so the
   database refuses it.
 - The connector's text for Claude names the non-sensitive topics and only
   counts the sensitive ones.
-- `kbe tags suggest` never proposes a sensitive topic.
+- `qbe tags suggest` never proposes a sensitive topic.
 
 ## `unclassified`
 
@@ -187,4 +187,4 @@ administrators included.
   open them.
 - To show an unclassified item to other people, tag it at the source with a
   declared topic. The change takes effect the next time that source is pulled.
-  `python -m kbe tags audit` lists the untagged items.
+  `python -m qbe tags audit` lists the untagged items.

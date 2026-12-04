@@ -149,6 +149,6 @@ def select(phases: Sequence[Phase], wanted: Sequence[str] | None) -> tuple[Phase
     unknown = [name for name in wanted if name not in known]
     if unknown:
         raise UsageError(
-            f"Unknown phase: {', '.join(unknown)}. Run `kbe verify --list` to see them."
+            f"Unknown phase: {', '.join(unknown)}. Run `qbe verify --list` to see them."
         )
     return tuple(p for p in phases if p.id in wanted)
