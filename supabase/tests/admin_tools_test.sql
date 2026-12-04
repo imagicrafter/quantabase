@@ -65,8 +65,8 @@ begin
     end loop;
     -- 12, plus the three ticket functions of 0072 (list, get, note; no close),
     -- plus the four page repair functions of 0095 (delete and restore, preview and apply),
-    -- plus admin_item_left_out (0096)
-    assert v_public = 20, format('expected 20 public admin functions, found %s', v_public);
+    -- plus admin_item_left_out (0096), plus admin_item_recurate preview and apply (0097)
+    assert v_public = 22, format('expected 22 public admin functions, found %s', v_public);
 end $$;
 
 set local role kb_engine;
