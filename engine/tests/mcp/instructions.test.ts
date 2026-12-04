@@ -13,6 +13,13 @@ const example = () =>
   ) as Record<string, unknown>;
 
 describe("MCP instructions", () => {
+  it("explains where search puts documents and where it puts pages", () => {
+    const text = buildInstructions(validateEngineConfig(example()));
+    expect(text).toMatch(/`results`[^\n]*documents/);
+    expect(text).toMatch(/`entities`[^\n]*pages/);
+    expect(text).toMatch(/get_document[^\n]*page/i);
+  });
+
   it("names the Engine from the config", () => {
     const text = buildInstructions(validateEngineConfig(example()));
     expect(text).toContain("the knowledge base of Acme's Knowledge Base Engine");
