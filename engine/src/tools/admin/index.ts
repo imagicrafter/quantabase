@@ -5,6 +5,7 @@ import { grantTopicTool } from "./grant-topic.js";
 import { listIssuesTool } from "./list-issues.js";
 import { listPeopleTool } from "./list-people.js";
 import { reactivatePersonTool } from "./reactivate-person.js";
+import { repairTools } from "./repair.js";
 import { revokeTopicTool } from "./revoke-topic.js";
 import { addTicketNoteTool, getTicketTool, listTicketsTool } from "./tickets.js";
 
@@ -20,6 +21,7 @@ export const adminTools: readonly ToolSpec[] = [
   listTicketsTool,
   getTicketTool,
   addTicketNoteTool,
+  ...repairTools,
 ];
 
 export { isAdministrator } from "./is-admin.js";
