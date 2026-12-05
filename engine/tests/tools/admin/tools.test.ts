@@ -80,7 +80,7 @@ const CASES: Case[] = [
 ];
 
 describe("admin tools: the set", () => {
-  it("is the ten tools, each marked administrators only", () => {
+  it("is the ten tools plus the five repair tools, each marked administrators only", () => {
     expect(adminTools.map((t) => t.name)).toEqual([
       "admin_list_people",
       "admin_add_person",
@@ -92,6 +92,11 @@ describe("admin tools: the set", () => {
       "list_tickets",
       "get_ticket",
       "add_ticket_note",
+      "admin_delete_page",
+      "admin_restore_page",
+      "admin_recurate_item",
+      "admin_refetch_meeting",
+      "admin_item_left_out",
     ]);
     for (const t of adminTools) {
       expect(t.description).toContain("Administrators only");
