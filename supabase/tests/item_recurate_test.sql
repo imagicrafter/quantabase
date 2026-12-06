@@ -105,7 +105,7 @@ declare
     v_admin constant jsonb := '{"kind":"app","principal":"rc-boss@example.com"}';
     v       jsonb;
 begin
-    v := workspace.admin_item_recurate_preview(v_admin, (select id from t where name = 'v1'));
+    v := workspace.admin_item_recurate_preview(v_admin, (select id from t where name = 'v1'), 'input was bad', 'none');
     assert v->>'preview' like '%Acme Phase 3%', 'preview names the project page';
     assert v->>'preview' like '%2 lines%', 'preview counts the lines to take off';
     assert v->>'preview' like '%Kickoff held.%', 'preview names the edited line it will leave';
@@ -122,10 +122,10 @@ declare
     v_code  text;
     v_body  text;
 begin
-    v_code := workspace.admin_item_recurate_preview(v_admin, v_item)->>'confirm_code';
-    assert pg_temp.state_of(format($q$select workspace.admin_item_recurate_apply(%L, %L, 'nope')$q$,
+    v_code := workspace.admin_item_recurate_preview(v_admin, v_item, 'input was bad', 'none')->>'confirm_code';
+    assert pg_temp.state_of(format($q$select workspace.admin_item_recurate_apply(%L, %L, 'input was bad', 'none', 'nope')$q$,
         v_admin, v_item)) = 'KB002', 'apply needs the code';
-    perform workspace.admin_item_recurate_apply(v_admin, v_item, v_code);
+    perform workspace.admin_item_recurate_apply(v_admin, v_item, 'input was bad', 'none', v_code);
 
     v_body := (select body from workspace.pages where id = '00000000-0000-0000-0000-0000000000c1');
     assert v_body not like '%kickoff held%', 'both versions'' bullets are gone';
@@ -178,8 +178,8 @@ begin
     select '00000000-0000-0000-0000-0000000000c3', p.id, 'concept', 'concept:acme-brief', 'Acme brief',
            E'# Acme brief\n\n## Summary\n- A brief.', 'h3', jsonb_build_array(jsonb_build_object('item', v_item))
     from workspace.principals p where p.handle = 'rc-boss';
-    v_code := workspace.admin_item_recurate_preview(v_admin, v_item)->>'confirm_code';
-    perform workspace.admin_item_recurate_apply(v_admin, v_item, v_code);
+    v_code := workspace.admin_item_recurate_preview(v_admin, v_item, 'input was bad', 'none')->>'confirm_code';
+    perform workspace.admin_item_recurate_apply(v_admin, v_item, 'input was bad', 'none', v_code);
     assert (select deleted_at is not null from workspace.pages where id = '00000000-0000-0000-0000-0000000000c3'),
         'an untouched page the item made is deleted (it can be restored)';
 end $$;
@@ -192,9 +192,9 @@ declare
     v       jsonb;
 begin
     delete from workspace.curator_page_lines l where l.item_id = v_item;
-    v := workspace.admin_item_recurate_preview(v_admin, v_item);
+    v := workspace.admin_item_recurate_preview(v_admin, v_item, 'input was bad', 'none');
     assert v->>'preview' like '%no record%', 'preview says nothing was recorded';
-    perform workspace.admin_item_recurate_apply(v_admin, v_item, v->>'confirm_code');
+    perform workspace.admin_item_recurate_apply(v_admin, v_item, 'input was bad', 'none', v->>'confirm_code');
     assert (select body from workspace.pages where id = '00000000-0000-0000-0000-0000000000c1')
            like '%Northwind asked about invoices%', 'unrecorded lines are left alone';
     assert not exists (select 1 from workspace.pages p, jsonb_array_elements(p.sources) s
@@ -206,10 +206,10 @@ end $$;
 do $$
 begin
     assert pg_temp.state_of(format($q$select workspace.admin_item_recurate_preview(
-        '{"kind":"app","principal":"rc-ann@example.com"}', %L)$q$, (select id from t where name = 'v1'))) = '42501',
+        '{"kind":"app","principal":"rc-ann@example.com"}', %L, 'input was bad', 'none')$q$, (select id from t where name = 'v1'))) = '42501',
         'a reader may not re-run an item';
     assert pg_temp.state_of($q$select workspace.admin_item_recurate_preview(
-        '{"kind":"app","principal":"rc-boss@example.com"}', '00000000-0000-0000-0000-0000000000ff')$q$) = '22023',
+        '{"kind":"app","principal":"rc-boss@example.com"}', '00000000-0000-0000-0000-0000000000ff', 'input was bad', 'none')$q$) = '22023',
         'an unknown item is a bad argument';
 end $$;
 
