@@ -196,25 +196,35 @@ begin
     delete from workspace.owner_page_rules where rule like 'filler rule %';
 end $$;
 
--- 8. The curator reads the rules and holds the first change once. -----------
+-- 8. The curator reads the rules of an item's owner and holds the first -----
+--    change once (0100: by item, so one owner's item never reaches another's
+--    rules).
 do $$
 declare
-    v_owner uuid := (select id from workspace.principals where handle = 'pr-boss');
+    v_item  uuid := (select id from t where name = 'item');
     v_rule  uuid := (select id from workspace.owner_page_rules where drawer = 'project');
+    v_ann   uuid;
     v       jsonb;
 begin
-    v := workspace.curator_page_rules(v_owner);
-    assert jsonb_array_length(v) = 2, 'the curator sees the owner''s two rules';
+    insert into workspace.source_items (owner_principal_id, source, source_id, version, title, body, content_hash)
+    select p.id, 'drive', 'ann-doc', 1, 'Ann doc', 'y', 'h-ann' from workspace.principals p where p.handle = 'pr-ann'
+    returning id into v_ann;
+
+    v := workspace.curator_page_rules(v_item);
+    assert jsonb_array_length(v) = 2, 'the curator sees the item owner''s two rules';
     assert (select bool_and(x ? 'id' and x ? 'drawer' and x ? 'rule' and x ? 'held')
             from jsonb_array_elements(v) x), 'each with id, drawer, rule and whether it was used';
-    assert jsonb_array_length(workspace.curator_page_rules(
-        (select id from workspace.principals where handle = 'pr-ann'))) = 0, 'another owner has none';
+    assert jsonb_array_length(workspace.curator_page_rules(v_ann)) = 0, 'another owner''s item sees none';
+    assert jsonb_array_length(workspace.curator_page_rules('00000000-0000-0000-0000-0000000000ff')) = 0,
+        'an unknown item sees none';
 
-    assert workspace.curator_rule_hold_once(v_rule), 'the first change under a new rule is held';
-    assert not workspace.curator_rule_hold_once(v_rule), 'only once';
-    assert (select x->>'held' from jsonb_array_elements(workspace.curator_page_rules(v_owner)) x
+    assert not workspace.curator_rule_hold_once(v_ann, v_rule), 'another owner''s item never uses up a rule';
+    assert workspace.curator_rule_hold_once(v_item, v_rule), 'the first change under a new rule is held';
+    assert not workspace.curator_rule_hold_once(v_item, v_rule), 'only once';
+    assert (select x->>'held' from jsonb_array_elements(workspace.curator_page_rules(v_item)) x
             where (x->>'id')::uuid = v_rule) = 'true', 'the curator sees it was used';
-    assert not workspace.curator_rule_hold_once('00000000-0000-0000-0000-0000000000ff'), 'an unknown rule holds nothing';
+    assert not workspace.curator_rule_hold_once(v_item, '00000000-0000-0000-0000-0000000000ff'),
+        'an unknown rule holds nothing';
 end $$;
 
 -- 9. Guards. -----------------------------------------------------------------
