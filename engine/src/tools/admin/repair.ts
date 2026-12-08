@@ -13,7 +13,7 @@ import { confirmCodeField, TWO_STEP_NOTE } from "./schemas.js";
  * never a tool argument. The database decides who may do what.
  */
 
-const uuidField = z.string().trim().toLowerCase().uuid();
+export const uuidField = z.string().trim().toLowerCase().uuid();
 
 /** The same rule as the database (0098): a Fireflies meeting id. */
 const meetingIdField = z
@@ -21,13 +21,13 @@ const meetingIdField = z
   .trim()
   .regex(/^[A-Za-z0-9._:-]{1,128}$/, "use the meeting id exactly as Fireflies gives it");
 
-const mcpCaller = (sub: string): Caller => ({ kind: "mcp", principal: sub });
+export const mcpCaller = (sub: string): Caller => ({ kind: "mcp", principal: sub });
 
 /** "What was wrong?": the database keeps it as a page rule unless the scope is none (0099). */
-const reasonField = z.string().trim().min(3).max(300);
+export const reasonField = z.string().trim().min(3).max(300);
 
 /** Where the lesson applies: a drawer id, all pages, or none (the input was bad). */
-const ruleScopeField = z
+export const ruleScopeField = z
   .string()
   .trim()
   .regex(/^(all|none|[a-z][a-z0-9-]{0,39})$/, "use a drawer id, all or none");
