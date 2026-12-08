@@ -15,12 +15,15 @@ const { createMcpServer, authContextStore } =
 const READER = { sub: "sub-reader", email: "rita@example.com" };
 const ADMIN_TOOLS = [
   "add_ticket_note",
+  "admin_add_page_rule",
   "admin_add_person",
   "admin_deactivate_person",
+  "admin_delete_page_rule",
   "admin_delete_page",
   "admin_grant_topic",
   "admin_item_left_out",
   "admin_list_issues",
+  "admin_list_page_rules",
   "admin_list_people",
   "admin_reactivate_person",
   "admin_recurate_item",
