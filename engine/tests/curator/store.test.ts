@@ -126,3 +126,19 @@ describe("curator store: account people's page names (0077)", () => {
     ]);
   });
 });
+
+describe("curator store: owner page rules (0100)", () => {
+  it("reads the item owner's rules and keeps only well-formed ones", async () => {
+    rpcMock.mockResolvedValueOnce(ok([{ id: "r1", drawer: null, rule: "Short bullets", held: true }, { id: 2 }]));
+    expect(await store.pageRules("item-1")).toEqual([{ id: "r1", drawer: null, rule: "Short bullets", held: true }]);
+    expect(rpcMock).toHaveBeenCalledWith("curator_page_rules", { p_item_id: "item-1" });
+  });
+
+  it("uses up a rule's first hold through the item", async () => {
+    rpcMock.mockResolvedValueOnce(ok(true));
+    expect(await store.holdRuleOnce("item-1", "r1")).toBe(true);
+    expect(rpcMock).toHaveBeenCalledWith("curator_rule_hold_once", { p_item_id: "item-1", p_rule_id: "r1" });
+    rpcMock.mockResolvedValueOnce(ok(false));
+    expect(await store.holdRuleOnce("item-1", "r1")).toBe(false);
+  });
+});

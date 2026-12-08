@@ -3,6 +3,7 @@ import { DEFAULT_TUNING, parseTuning, type Tuning } from "./tuning.js";
 import { logger } from "../log/logger.js";
 import type { Candidate } from "./output.js";
 import type { IndexRow } from "./page-index.js";
+import { parseRules, type OwnerRule } from "./owner-rules.js";
 
 /**
  * The curator's only way into the database: the 0053 functions, granted to
@@ -287,6 +288,16 @@ export const store = {
     return probe;
   },
 
+
+  /** The item owner's page rules (0100). */
+  async pageRules(itemId: string): Promise<readonly OwnerRule[]> {
+    return parseRules(await call("curator_page_rules", { p_item_id: itemId }));
+  },
+
+  /** True the first time only: the first change under a new rule waits for the owner (0100). */
+  async holdRuleOnce(itemId: string, ruleId: string): Promise<boolean> {
+    return (await call("curator_rule_hold_once", { p_item_id: itemId, p_rule_id: ruleId })) === true;
+  },
 
   async flag(itemId: string, reason: string): Promise<void> {
     await call("curator_flag", { p_item_id: itemId, p_reason: reason });
