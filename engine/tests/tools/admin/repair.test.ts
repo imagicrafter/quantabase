@@ -47,14 +47,19 @@ const CASES: Case[] = [
   {
     name: "admin_recurate_item",
     fn: "admin_item_recurate",
-    input: { item_id: ITEM },
-    args: { p_item_id: ITEM },
+    input: { item_id: ITEM, reason: " Bullets stacked ", rule_scope: "project" },
+    args: { p_item_id: ITEM, p_reason: "Bullets stacked", p_rule_scope: "project" },
   },
   {
     name: "admin_refetch_meeting",
     fn: "admin_meeting_refetch",
-    input: { meeting_id: "mtg-7" },
-    args: { p_meeting_id: "mtg-7", p_account_id: null },
+    input: { meeting_id: "mtg-7", reason: "Transcript was half done", rule_scope: "none" },
+    args: {
+      p_meeting_id: "mtg-7",
+      p_account_id: null,
+      p_reason: "Transcript was half done",
+      p_rule_scope: "none",
+    },
   },
 ];
 
@@ -174,8 +179,13 @@ describe("ids are checked before any database call", () => {
     ["admin_delete_page", { page_id: "not-a-uuid" }],
     ["admin_recurate_item", { item_id: "1; drop table x" }],
     ["admin_item_left_out", { item_id: "" }],
-    ["admin_refetch_meeting", { meeting_id: "bad id!" }],
-    ["admin_refetch_meeting", { meeting_id: "mtg-7", account_id: "acct" }],
+    ["admin_refetch_meeting", { meeting_id: "bad id!", reason: "abc", rule_scope: "none" }],
+    ["admin_refetch_meeting", { meeting_id: "mtg-7", account_id: "acct", reason: "abc", rule_scope: "none" }],
+    ["admin_recurate_item", { item_id: ITEM, rule_scope: "none" }],
+    ["admin_recurate_item", { item_id: ITEM, reason: "ab", rule_scope: "none" }],
+    ["admin_recurate_item", { item_id: ITEM, reason: "x".repeat(301), rule_scope: "none" }],
+    ["admin_recurate_item", { item_id: ITEM, reason: "bullets stacked" }],
+    ["admin_recurate_item", { item_id: ITEM, reason: "bullets stacked", rule_scope: "Not A Drawer" }],
   ])("%s refuses %j", async (name, input) => {
     await expect(tool(name).run(input, CTX)).rejects.toThrow();
     expect(rpcMock).not.toHaveBeenCalled();
@@ -191,13 +201,15 @@ describe("admin_refetch_meeting", () => {
       error: null,
     });
     await tool("admin_refetch_meeting").run(
-      { meeting_id: "mtg-8", account_id: ACCOUNT },
+      { meeting_id: "mtg-8", account_id: ACCOUNT, reason: "abc", rule_scope: "all" },
       CTX,
     );
     expect(rpcMock).toHaveBeenCalledWith("admin_meeting_refetch_preview", {
       p_caller: CALLER,
       p_meeting_id: "mtg-8",
       p_account_id: ACCOUNT,
+      p_reason: "abc",
+      p_rule_scope: "all",
     });
   });
 
@@ -213,7 +225,7 @@ describe("admin_refetch_meeting", () => {
     });
     const start = vi.fn();
     const result = await makeRefetchMeetingTool(start).run(
-      { meeting_id: "mtg-8", confirm_code: CODE },
+      { meeting_id: "mtg-8", reason: "abc", rule_scope: "none", confirm_code: CODE },
       CTX,
     );
     expect(start).toHaveBeenCalledTimes(1);
@@ -227,7 +239,10 @@ describe("admin_refetch_meeting", () => {
       error: null,
     });
     const start = vi.fn();
-    await makeRefetchMeetingTool(start).run({ meeting_id: "mtg-8" }, CTX);
+    await makeRefetchMeetingTool(start).run(
+      { meeting_id: "mtg-8", reason: "abc", rule_scope: "none" },
+      CTX,
+    );
     expect(start).not.toHaveBeenCalled();
   });
 
@@ -239,7 +254,7 @@ describe("admin_refetch_meeting", () => {
     const start = vi.fn();
     await expect(
       makeRefetchMeetingTool(start).run(
-        { meeting_id: "mtg-8", confirm_code: CODE },
+        { meeting_id: "mtg-8", reason: "abc", rule_scope: "none", confirm_code: CODE },
         CTX,
       ),
     ).rejects.toMatchObject({ code: "internal_error" });

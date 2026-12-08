@@ -67,7 +67,8 @@ begin
     -- plus the four page repair functions of 0095 (delete and restore, preview and apply),
     -- plus admin_item_left_out (0096), plus admin_item_recurate preview and apply (0097),
     -- plus admin_meeting_refetch preview and apply (0098)
-    assert v_public = 24, format('expected 24 public admin functions, found %s', v_public);
+    -- plus admin_page_rules and the rule add/delete preview and apply (0099)
+    assert v_public = 29, format('expected 29 public admin functions, found %s', v_public);
 end $$;
 
 set local role kb_engine;

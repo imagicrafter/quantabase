@@ -23,6 +23,18 @@ const meetingIdField = z
 
 const mcpCaller = (sub: string): Caller => ({ kind: "mcp", principal: sub });
 
+/** "What was wrong?": the database keeps it as a page rule unless the scope is none (0099). */
+const reasonField = z.string().trim().min(3).max(300);
+
+/** Where the lesson applies: a drawer id, all pages, or none (the input was bad). */
+const ruleScopeField = z
+  .string()
+  .trim()
+  .regex(/^(all|none|[a-z][a-z0-9-]{0,39})$/, "use a drawer id, all or none");
+
+const TEACH_NOTE =
+  "Before the preview, ask the person what was wrong (reason, in their words) and where that lesson applies (rule_scope): a drawer id such as project or person, all for every page, or none when the input was bad rather than the curator. Unless rule_scope is none, the reason is saved as a page rule the curator follows on every later build.";
+
 // ── page delete / restore ────────────────────────────────────────────────────
 
 const pageSchema = z.object({ page_id: uuidField, confirm_code: confirmCodeField }).strict();
@@ -56,16 +68,22 @@ export const restorePageTool = pageTool(
 
 // ── item recurate ────────────────────────────────────────────────────────────
 
-const itemSchema = z.object({ item_id: uuidField, confirm_code: confirmCodeField }).strict();
+const itemSchema = z
+  .object({ item_id: uuidField, reason: reasonField, rule_scope: ruleScopeField, confirm_code: confirmCodeField })
+  .strict();
 
 export const recurateItemTool: ToolSpec = {
   name: "admin_recurate_item",
-  description: `Re-run the curator on one source item, replacing what it wrote instead of stacking: lines it added that are still there word for word come off, lines someone edited stay and are named, a page it made that nothing else wrote to is deleted (restorable), then the latest version goes back to the curator. Covers every version of the item. ${TWO_STEP_NOTE}`,
+  description: `Re-run the curator on one source item, replacing what it wrote instead of stacking: lines it added that are still there word for word come off, lines someone edited stay and are named, a page it made that nothing else wrote to is deleted (restorable), then the latest version goes back to the curator. Covers every version of the item. ${TEACH_NOTE} ${TWO_STEP_NOTE}`,
   shape: itemSchema.shape,
   run: async (params, ctx) => {
     const input = itemSchema.parse(params);
     return runCallerTwoStep(
-      { fn: "admin_item_recurate", args: { p_item_id: input.item_id }, confirmCode: input.confirm_code },
+      {
+        fn: "admin_item_recurate",
+        args: { p_item_id: input.item_id, p_reason: input.reason, p_rule_scope: input.rule_scope },
+        confirmCode: input.confirm_code,
+      },
       mcpCaller(ctx.sub),
     );
   },
@@ -77,6 +95,8 @@ const refetchSchema = z
   .object({
     meeting_id: meetingIdField,
     account_id: uuidField.optional(),
+    reason: reasonField,
+    rule_scope: ruleScopeField,
     confirm_code: confirmCodeField,
   })
   .strict();
@@ -109,14 +129,19 @@ function fetchTarget(row: Record<string, unknown>): { accountId: string; meeting
 export function makeRefetchMeetingTool(start: StartFetch = startLiveFetch): ToolSpec {
   return {
     name: "admin_refetch_meeting",
-    description: `Fetch a delivered Fireflies meeting again, without stacking: first undo what every part and version of it wrote (as admin_recurate_item does), then fetch it fresh from Fireflies and hand it to the curator. Give account_id only when the preview says the meeting reached more than one account. Refused while the meeting is being fetched. ${TWO_STEP_NOTE}`,
+    description: `Fetch a delivered Fireflies meeting again, without stacking: first undo what every part and version of it wrote (as admin_recurate_item does), then fetch it fresh from Fireflies and hand it to the curator. Give account_id only when the preview says the meeting reached more than one account. Refused while the meeting is being fetched. ${TEACH_NOTE} ${TWO_STEP_NOTE}`,
     shape: refetchSchema.shape,
     run: async (params, ctx) => {
       const input = refetchSchema.parse(params);
       return runCallerTwoStep(
         {
           fn: "admin_meeting_refetch",
-          args: { p_meeting_id: input.meeting_id, p_account_id: input.account_id ?? null },
+          args: {
+            p_meeting_id: input.meeting_id,
+            p_account_id: input.account_id ?? null,
+            p_reason: input.reason,
+            p_rule_scope: input.rule_scope,
+          },
           confirmCode: input.confirm_code,
         },
         mcpCaller(ctx.sub),

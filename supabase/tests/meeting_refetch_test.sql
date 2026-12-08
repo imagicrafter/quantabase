@@ -94,7 +94,7 @@ declare
     v_admin constant jsonb := '{"kind":"app","principal":"mf-boss@example.com"}';
     v       jsonb;
 begin
-    v := workspace.admin_meeting_refetch_preview(v_admin, 'mtg-7', null);
+    v := workspace.admin_meeting_refetch_preview(v_admin, 'mtg-7', null, 'input was bad', 'none');
     assert v->>'preview' like '%mtg-7%', 'preview names the meeting';
     assert v->>'preview' like '%boss@example.com%', 'preview names the Fireflies account';
     assert v->>'preview' like '%Acme Review%', 'preview names the project page';
@@ -114,10 +114,10 @@ declare
     v       jsonb;
     v_body  text;
 begin
-    v_code := workspace.admin_meeting_refetch_preview(v_admin, 'mtg-7', null)->>'confirm_code';
+    v_code := workspace.admin_meeting_refetch_preview(v_admin, 'mtg-7', null, 'input was bad', 'none')->>'confirm_code';
     assert pg_temp.state_of($q$select workspace.admin_meeting_refetch_apply(
-        '{"kind":"mcp","principal":"sub-mf-boss"}', 'mtg-7', null, 'nope')$q$) = 'KB002', 'apply needs the code';
-    v := workspace.admin_meeting_refetch_apply(v_admin, 'mtg-7', null, v_code);
+        '{"kind":"mcp","principal":"sub-mf-boss"}', 'mtg-7', null, 'input was bad', 'none', 'nope')$q$) = 'KB002', 'apply needs the code';
+    v := workspace.admin_meeting_refetch_apply(v_admin, 'mtg-7', null, 'input was bad', 'none', v_code);
 
     assert (v->>'applied')::boolean, 'apply says applied';
     assert v->>'meeting_id' = 'mtg-7', 'apply returns the meeting to fetch';
@@ -148,7 +148,7 @@ begin
 
     -- While that fetch runs, a second re-fetch is refused.
     assert pg_temp.state_of($q$select workspace.admin_meeting_refetch_preview(
-        '{"kind":"app","principal":"mf-boss@example.com"}', 'mtg-7', null)$q$) = 'KB001',
+        '{"kind":"app","principal":"mf-boss@example.com"}', 'mtg-7', null, 'input was bad', 'none')$q$) = 'KB001',
         'a meeting being fetched now cannot be re-fetched';
 end $$;
 
@@ -158,9 +158,9 @@ declare
     v_admin constant jsonb := '{"kind":"app","principal":"mf-boss@example.com"}';
 begin
     assert pg_temp.state_of($q$select workspace.admin_meeting_refetch_preview(
-        '{"kind":"app","principal":"mf-boss@example.com"}', 'mtg-8', null)$q$) = '22023',
+        '{"kind":"app","principal":"mf-boss@example.com"}', 'mtg-8', null, 'input was bad', 'none')$q$) = '22023',
         'a meeting on two accounts needs the account';
-    assert workspace.admin_meeting_refetch_preview(v_admin, 'mtg-8', (select id from t where name = 'acct2'))->>'preview'
+    assert workspace.admin_meeting_refetch_preview(v_admin, 'mtg-8', (select id from t where name = 'acct2'), 'input was bad', 'none')->>'preview'
            like '%ann@example.com%', 'with the account it is clear';
 end $$;
 
@@ -170,9 +170,9 @@ declare
     v_admin constant jsonb := '{"kind":"app","principal":"mf-boss@example.com"}';
     v       jsonb;
 begin
-    v := workspace.admin_meeting_refetch_preview(v_admin, 'mtg-9', null);
+    v := workspace.admin_meeting_refetch_preview(v_admin, 'mtg-9', null, 'input was bad', 'none');
     assert v->>'preview' like '%no item%', 'preview says no item is stored for it';
-    v := workspace.admin_meeting_refetch_apply(v_admin, 'mtg-9', null, v->>'confirm_code');
+    v := workspace.admin_meeting_refetch_apply(v_admin, 'mtg-9', null, 'input was bad', 'none', v->>'confirm_code');
     assert (select status from workspace.fireflies_deliveries where meeting_id = 'mtg-9') = 'pending',
         'it is still fetched again';
 end $$;
@@ -181,13 +181,13 @@ end $$;
 do $$
 begin
     assert pg_temp.state_of($q$select workspace.admin_meeting_refetch_preview(
-        '{"kind":"app","principal":"mf-ann@example.com"}', 'mtg-8', null)$q$) = '42501',
+        '{"kind":"app","principal":"mf-ann@example.com"}', 'mtg-8', null, 'input was bad', 'none')$q$) = '42501',
         'a reader may not re-fetch a meeting';
     assert pg_temp.state_of($q$select workspace.admin_meeting_refetch_preview(
-        '{"kind":"app","principal":"mf-boss@example.com"}', 'mtg-404', null)$q$) = '22023',
+        '{"kind":"app","principal":"mf-boss@example.com"}', 'mtg-404', null, 'input was bad', 'none')$q$) = '22023',
         'a meeting never delivered is a bad argument';
     assert pg_temp.state_of($q$select workspace.admin_meeting_refetch_preview(
-        '{"kind":"app","principal":"mf-boss@example.com"}', 'bad id!', null)$q$) = '22023',
+        '{"kind":"app","principal":"mf-boss@example.com"}', 'bad id!', null, 'input was bad', 'none')$q$) = '22023',
         'a malformed meeting id is a bad argument';
 end $$;
 
