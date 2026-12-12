@@ -104,7 +104,7 @@ const refetchSchema = z
 /** Starts the Fireflies fetch after the database has reset the meeting. Never awaited. */
 export type StartFetch = (accountId: string, meetingId: string) => void;
 
-const startLiveFetch: StartFetch = (accountId, meetingId) => {
+export const startLiveFetch: StartFetch = (accountId, meetingId) => {
   const work = (async () => {
     const [{ liveHookDeps }, { fetchBegun }] = await Promise.all([
       import("../../fireflies/defaults.js"),
@@ -117,7 +117,7 @@ const startLiveFetch: StartFetch = (accountId, meetingId) => {
   );
 };
 
-function fetchTarget(row: Record<string, unknown>): { accountId: string; meetingId: string } {
+export function fetchTarget(row: Record<string, unknown>): { accountId: string; meetingId: string } {
   const accountId = row["account_id"];
   const meetingId = row["meeting_id"];
   if (typeof accountId !== "string" || typeof meetingId !== "string" || !accountId || !meetingId) {
@@ -125,6 +125,13 @@ function fetchTarget(row: Record<string, unknown>): { accountId: string; meeting
   }
   return { accountId, meetingId };
 }
+
+/** After a refetch is applied: start the fetch for the meeting the database reset. */
+export const startAfterApply = (start: StartFetch) => (row: Record<string, unknown>): { fetch_started: true } => {
+  const target = fetchTarget(row);
+  start(target.accountId, target.meetingId);
+  return { fetch_started: true };
+};
 
 export function makeRefetchMeetingTool(start: StartFetch = startLiveFetch): ToolSpec {
   return {
@@ -145,11 +152,7 @@ export function makeRefetchMeetingTool(start: StartFetch = startLiveFetch): Tool
           confirmCode: input.confirm_code,
         },
         mcpCaller(ctx.sub),
-        (row) => {
-          const target = fetchTarget(row);
-          start(target.accountId, target.meetingId);
-          return { fetch_started: true };
-        },
+        startAfterApply(start),
       );
     },
   };

@@ -180,6 +180,7 @@ describe("one page", () => {
     expect(html).toContain("summary pending");
     expect(html).toContain('action="/app/pages/' + PAGE_ID + '/pin"');
     expect(html).not.toContain("/setup/indexing/reindex");
+    expect(html).not.toContain("/setup/repair");
     clean(html);
   });
 
@@ -189,6 +190,7 @@ describe("one page", () => {
     w.deps.store.whoami = async () => ({ role: "administrator", is_owner: true });
     const html = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
     expect(html).toContain('action="/setup/indexing/reindex"');
+    expect(html).toContain(`href="/setup/repair?page=${PAGE_ID}`);
     expect(html).toMatch(/role-owner">owner/);
   });
 

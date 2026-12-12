@@ -29,6 +29,7 @@ export type NavItem = {
 export const SETUP_NAV: readonly NavItem[] = [
   { href: "/setup/people", label: "People and topics", icon: "users", group: "Settings" },
   { href: "/setup/topics", label: "Topics", icon: "tag", group: "Settings" },
+  { href: "/setup/repair", label: "Repair", icon: "template", group: "Settings" },
   { href: "/setup", label: "Sign-in", icon: "lock", group: "Settings" },
   { href: "/setup/model", label: "Model key", icon: "key", group: "Settings" },
   { href: "/setup/backup", label: "Backups", icon: "archive", group: "Settings" },
