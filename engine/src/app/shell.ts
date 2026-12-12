@@ -74,6 +74,7 @@ const HELPERS: Readonly<Record<string, string>> = {
   "/app/sources": "Sources: your rules for which mail, meetings and Claude Code sessions the library keeps.",
   "/setup": "Staff and settings: who can sign in and how the Engine is set up.",
   "/setup/people": "Who can read the library, and which topics each person sees.",
+  "/setup/repair": "Fix what the curator got wrong: rebuild an item, fetch a meeting again, delete or restore a page, and the rules it follows.",
   "/setup/topics": "The topics the curator files pages under, by itself. Move pages, rename, merge or delete topics.",
   "/setup/model": "The key the curator uses to reach its AI models. It is stored, never shown.",
   "/setup/backup": "A copy of every page, saved to your own repository.",
