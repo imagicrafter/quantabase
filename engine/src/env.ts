@@ -9,7 +9,7 @@ const Env = z.object({
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace"])
     .default("info"),
-  // DO App Platform may pass `${_self.commit_hash}` through unexpanded; treat
+  // DO App Platform may pass `${_self.COMMIT_HASH}` through unexpanded; treat
   // empty or templated values as unknown rather than reporting them as a sha.
   SOURCE_COMMIT: z
     .string()

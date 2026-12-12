@@ -117,7 +117,7 @@ services:
         scope: RUN_TIME
 
       - key: SOURCE_COMMIT
-        value: ${_self.commit_hash}
+        value: ${_self.COMMIT_HASH}
         scope: RUN_TIME
 
       # Lets the Updates screen link straight to this app in the dashboard.

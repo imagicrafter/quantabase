@@ -4,7 +4,7 @@ import { app } from "../../src/index.js";
 import { makeOwnerRoutes } from "../../src/app/owner-routes.js";
 import { appLayout } from "../../src/app/html.js";
 import { fillChrome } from "../../src/app/chrome.js";
-import { helperFor } from "../../src/app/shell.js";
+import { helperFor, SETUP_NAV } from "../../src/app/shell.js";
 import { chosenDrawers, folders, foldersHtml } from "../../src/app/knowledge.js";
 import { drawerIcon } from "../../src/app/icons.js";
 import { layout, infoPage } from "../../src/setup/page.js";
@@ -121,6 +121,12 @@ describe("the shared shell", () => {
       expect(helperFor(here).length).toBeGreaterThan(10);
     }
     expect(helperFor("/app/knowledge/people")).toBe(helperFor("/app/knowledge"));
+  });
+
+  it("every setup screen has its own helper line, not the general Settings one", () => {
+    for (const item of SETUP_NAV.filter((i) => i.href !== "/setup")) {
+      expect(helperFor(item.href), item.href).not.toBe(helperFor("/setup"));
+    }
   });
 
   it("a reader on /app gets no Engine section", () => {

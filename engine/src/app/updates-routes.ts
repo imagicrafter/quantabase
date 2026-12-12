@@ -19,6 +19,8 @@ import { admin, page, type Handler } from "./settings-routes.js";
 export type UpdatesDeps = {
   /** This app's version (VERSION, via engine/package.json). */
   readonly running: string;
+  /** The deployed git commit (SOURCE_COMMIT), or "unknown". */
+  readonly commit?: string;
   /** DigitalOcean's id for this app, when the platform passed it in. */
   readonly appId: string | null;
   readonly check: () => Promise<ReleaseCheck>;
@@ -36,8 +38,15 @@ async function safeCheck(deps: UpdatesDeps | undefined): Promise<ReleaseCheck> {
   }
 }
 
-function versionCard(running: string, r: ReleaseCheck): string {
-  const now = `<p>This Engine runs version <strong>${esc(running)}</strong>.</p>`;
+/** The first 7 characters of a real commit id; "" when there is none. */
+function shortCommit(commit: string | undefined): string {
+  return commit && /^[0-9a-f]{7,40}$/i.test(commit) ? commit.slice(0, 7) : "";
+}
+
+function versionCard(running: string, commit: string | undefined, r: ReleaseCheck): string {
+  const sha = shortCommit(commit);
+  const built = sha ? `, commit <code>${esc(sha)}</code>` : "";
+  const now = `<p>This Engine runs version <strong>${esc(running)}</strong>${built}.</p>`;
   if (!r.ok) return card(`<h2>Version</h2>${now}<p>Could not check for updates just now.</p>`);
   const latest = `<p>Latest release (<code>${esc(r.repo)}</code>, branch <code>stable</code>): <strong>${esc(r.latest)}</strong>.</p>`;
   const verdict =
@@ -59,7 +68,8 @@ function howCard(appId: string | null, database: DatabaseDeps | undefined): stri
   const db = database?.autoUpdate === true
     ? `<li>The migrate-db job applies the database update before the new version goes live. If it fails, the deploy stops and the old version keeps running; its log names the file. Open <a href="/setup/database">Database</a> only if anything is still pending.</li>`
     : `<li>When the deploy is done, open <a href="/setup/database">Database</a> and apply any pending update.</li>`;
-  return card(`<h2>How to update</h2><ol>${deploy}${db}</ol>`);
+  const reconnect = `<li>If the update adds or renames tools, reconnect the connector in Claude (Settings → Connectors → this Engine → Disconnect, then Connect). Claude keeps the list of tools it saw when it connected.</li>`;
+  return card(`<h2>How to update</h2><ol>${deploy}${db}${reconnect}</ol>`);
 }
 
 const show: Handler = async (c, me, deps) => {
@@ -70,7 +80,7 @@ const show: Handler = async (c, me, deps) => {
   ]);
   const banner = state ? updateBanner(state) : "";
   const auto = state ? autoUpdateCard(deps.database, state) : "";
-  const body = banner + versionCard(updates?.running ?? "unknown", release) + howCard(updates?.appId ?? null, deps.database) + auto;
+  const body = banner + versionCard(updates?.running ?? "unknown", updates?.commit, release) + howCard(updates?.appId ?? null, deps.database) + auto;
   return page(c, HERE, "Updates", body);
 };
 
