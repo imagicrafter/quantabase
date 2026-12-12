@@ -177,6 +177,15 @@ function pane(cls: string, title: string, open: boolean, toggleHref: string, inn
   return `<section class="pane ${cls}${open ? "" : " closed"}"><header class="pane-head"><h2>${esc(title)}</h2><a class="pane-toggle" href="${esc(toggleHref)}">${open ? "Collapse" : "Expand"}</a></header>${open ? `<div class="pane-body">${inner}</div>` : ""}</section>`;
 }
 
+/** Administrators: open Repair with this page and the item that last wrote it filled in. */
+function repairLink(p: Row): string {
+  const sources = Array.isArray(p["sources"]) ? (p["sources"] as unknown[]) : [];
+  const last = sources[sources.length - 1];
+  const item = last && typeof last === "object" ? str((last as Row)["item"]) : "";
+  const q = `page=${encodeURIComponent(str(p["id"]))}${/^[0-9a-f-]{36}$/.test(item) ? `&item=${item}` : ""}`;
+  return `<a class="button secondary" href="/setup/repair?${esc(q)}">Repair</a>`;
+}
+
 export function pageActions(me: Allowed, deps: ScreenDeps, p: Row, back: string): { pinForm: string; reviewForm: string; reindexForm: string } {
   const id = str(p["id"]);
   const csrf = deps.csrf.token(me.email, `page:${id}`);
@@ -189,7 +198,7 @@ export function pageActions(me: Allowed, deps: ScreenDeps, p: Row, back: string)
     pinForm: form(`/app/pages/${id}/pin`, hidden("pin", pinned ? "no" : "yes"), pinned ? "Unpin" : "Pin"),
     reviewForm: p["status"] === "current" && p["reviewed"] ? "" : form(`/app/pages/${id}/reviewed`, "", "Mark reviewed"),
     reindexForm: isAdmin
-      ? `<form method="post" action="/setup/indexing/reindex" class="inline">${hidden("csrf", adminCsrf)}${hidden("page", id)}<button type="submit" class="secondary">Re-index</button></form>`
+      ? `<form method="post" action="/setup/indexing/reindex" class="inline">${hidden("csrf", adminCsrf)}${hidden("page", id)}<button type="submit" class="secondary">Re-index</button></form>${repairLink(p)}`
       : "",
   };
 }
