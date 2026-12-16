@@ -33,6 +33,7 @@ describe("the plan", () => {
         "login_method",
         "dns",
         "engine_policy",
+        "agents_policy",
         "engine_app",
         "admin_policy",
         "admin_app",
@@ -107,6 +108,7 @@ describe("the plan", () => {
     expect(app.domain).toBe("engine.example.com");
     expect(app.secondFactor).toBe(false);
     expect(app.policy).toBe("engine_policy");
+    expect(app.extraPolicies).toEqual(["agents_policy"]);
     expect(app.body).toMatchObject({
       type: "self_hosted",
       domain: "engine.example.com",
@@ -230,7 +232,7 @@ describe("the plan", () => {
             : null,
       )
       .filter(Boolean);
-    expect(new Set(names).size).toBe(8);
+    expect(new Set(names).size).toBe(9);
   });
 
   it("lets only the timer path skip sign-in, and only through a bypass rule", () => {
@@ -244,9 +246,10 @@ describe("the plan", () => {
       domain: `${base.host}/internal/curator/tick`,
       secondFactor: false,
     });
-    // No other rule is a bypass but the Fireflies webhook's, and no other application uses this rule.
+    // No other rule is a bypass but the Fireflies webhook's (the agents rule is non_identity,
+    // which still needs a valid service token), and no other application uses this rule.
     for (const s of plan.steps) {
-      if (s.kind === "policy" && s.id !== "tick_policy" && s.id !== "hooks_policy") expect(s.decision ?? "allow").toBe("allow");
+      if (s.kind === "policy" && !["tick_policy", "hooks_policy", "agents_policy"].includes(s.id)) expect(s.decision ?? "allow").toBe("allow");
       if (s.kind === "application" && s.id !== "tick_app") expect(s.policy).not.toBe("tick_policy");
     }
   });
@@ -275,6 +278,21 @@ describe("the plan", () => {
     for (const s of buildPlan(base).steps) {
       expect(s.title.length).toBeGreaterThan(5);
       expect(s.lines.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("the agents rule (Phase 1b)", () => {
+  it("lets a Cloudflare service token through to the Engine, which decides which agent it is", () => {
+    const rule = step<PolicyStep>(base, "agents_policy");
+    expect(rule.decision).toBe("non_identity");
+    expect(rule.include).toEqual([{ any_valid_service_token: {} }]);
+    expect(rule.lines.join(" ")).toContain("refuses any token");
+  });
+
+  it("is attached to the connector application only", () => {
+    for (const s of buildPlan(base).steps) {
+      if (s.kind === "application" && s.id !== "engine_app") expect(s.extraPolicies ?? []).toEqual([]);
     }
   });
 });

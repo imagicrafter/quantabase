@@ -54,6 +54,7 @@ describe("apply: a fresh Cloudflare account", () => {
       login_method: "created",
       dns: "created",
       engine_policy: "created",
+      agents_policy: "created",
       engine_app: "created",
       admin_policy: "created",
       admin_app: "created",
@@ -87,7 +88,8 @@ describe("apply: a fresh Cloudflare account", () => {
       proxied: true,
     });
 
-    const [signIn, admins] = fake.state.policies;
+    const [signIn, agents, admins] = fake.state.policies;
+    expect(agents).toMatchObject({ decision: "non_identity", include: [{ any_valid_service_token: {} }] });
     expect(signIn).toMatchObject({
       decision: "allow",
       include: [
@@ -109,7 +111,10 @@ describe("apply: a fresh Cloudflare account", () => {
       type: "self_hosted",
       domain: "engine.example.com",
       allowed_idps: [otp?.["id"]],
-      policies: [{ id: signIn?.["id"], precedence: 1 }],
+      policies: [
+        { id: signIn?.["id"], precedence: 1 },
+        { id: agents?.["id"], precedence: 2 },
+      ],
       oauth_configuration: {
         enabled: true,
         dynamic_client_registration: {
@@ -217,7 +222,7 @@ describe("apply: a second run", () => {
     );
     expect(second.access).toEqual(first.access);
     expect(fake.state.apps).toHaveLength(4);
-    expect(fake.state.policies).toHaveLength(4);
+    expect(fake.state.policies).toHaveLength(5);
     expect(fake.state.dnsRecords).toHaveLength(1);
     expect(fake.state.identityProviders).toHaveLength(1);
   });
@@ -231,6 +236,7 @@ describe("apply: a second run", () => {
     });
     expect(statuses(second)).toMatchObject({
       engine_policy: "updated",
+      agents_policy: "unchanged",
       engine_app: "unchanged",
       admin_policy: "unchanged",
       admin_app: "unchanged",
@@ -240,7 +246,7 @@ describe("apply: a second run", () => {
       hooks_app: "unchanged",
       dns: "unchanged",
     });
-    expect(fake.state.policies).toHaveLength(4);
+    expect(fake.state.policies).toHaveLength(5);
     expect(fake.state.apps).toHaveLength(4);
     expect(fake.state.policies[0]?.["include"]).toHaveLength(3);
     // The same applications: the AUD tags do not change.
@@ -263,7 +269,10 @@ describe("apply: a second run", () => {
       aud,
       custom_deny_message: "Ask the owner",
       oauth_configuration: { enabled: true },
-      policies: [{ id: fake.state.policies[0]?.["id"], precedence: 1 }],
+      policies: [
+        { id: fake.state.policies[0]?.["id"], precedence: 1 },
+        { id: fake.state.policies[1]?.["id"], precedence: 2 },
+      ],
     });
     expect(fake.state.apps).toHaveLength(4);
   });
@@ -279,7 +288,7 @@ describe("apply: a second run", () => {
     ]) {
       const fake = fresh();
       await run(fake);
-      const rule = fake.state.policies[1] as Record<string, unknown>;
+      const rule = fake.state.policies[2] as Record<string, unknown>;
       Object.assign(rule, extra);
 
       const report = await run(fake);
@@ -287,7 +296,7 @@ describe("apply: a second run", () => {
         "updated",
       );
       // Written back with exactly the wanted fields: the extra is gone.
-      const { id, ...written } = fake.state.policies[1] as Record<
+      const { id, ...written } = fake.state.policies[2] as Record<
         string,
         unknown
       >;
@@ -351,12 +360,13 @@ describe("apply: a second run", () => {
     });
     app["policies"] = [
       ...(app["policies"] as unknown[]),
-      { id: "11111111-2222-3333-4444-555555555555", precedence: 2 },
+      { id: "11111111-2222-3333-4444-555555555555", precedence: 3 },
     ];
     const report = await run(fake);
     expect(statuses(report).engine_app).toBe("updated");
     expect(fake.state.apps[0]?.["policies"]).toEqual([
       { id: fake.state.policies[0]?.["id"], precedence: 1 },
+      { id: fake.state.policies[1]?.["id"], precedence: 2 },
     ]);
   });
 });
@@ -544,6 +554,7 @@ describe("apply: the token", () => {
       login_method: "created",
       dns: "created",
       engine_policy: "failed",
+      agents_policy: "not_run",
       engine_app: "not_run",
       admin_policy: "not_run",
       admin_app: "not_run",
@@ -599,6 +610,7 @@ describe("apply: Cloudflare fails part-way", () => {
         login_method: "created",
         dns: "created",
         engine_policy: "created",
+        agents_policy: "created",
         engine_app: "failed",
         admin_policy: "not_run",
         admin_app: "not_run",
@@ -611,7 +623,7 @@ describe("apply: Cloudflare fails part-way", () => {
       expect(report.access).toBeNull();
       // Nothing after the failed step was attempted.
       expect(fake.state.apps).toHaveLength(0);
-      expect(fake.state.policies).toHaveLength(1);
+      expect(fake.state.policies).toHaveLength(2);
     },
   );
 
@@ -632,6 +644,7 @@ describe("apply: Cloudflare fails part-way", () => {
       login_method: "unchanged",
       dns: "unchanged",
       engine_policy: "unchanged",
+      agents_policy: "unchanged",
       engine_app: "created",
       admin_policy: "created",
       admin_app: "created",
@@ -641,7 +654,7 @@ describe("apply: Cloudflare fails part-way", () => {
       hooks_app: "created",
     });
     expect(second.access).not.toBeNull();
-    expect(fake.state.policies).toHaveLength(4);
+    expect(fake.state.policies).toHaveLength(5);
     expect(fake.state.dnsRecords).toHaveLength(1);
   });
 

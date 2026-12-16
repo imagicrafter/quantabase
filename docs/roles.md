@@ -139,6 +139,38 @@ A code works once, for 10 minutes, for the administrator it was issued to and
 the exact arguments it was issued for. `qbe people` shows the preview, asks
 for a yes, and sends the code itself. `--dry-run` stops after the preview.
 
+## Agent logins
+
+A software agent (a support bot, a build agent) can use the Engine through
+Claude's tools without a person's sign-in. It reaches `/mcp` with a
+**Cloudflare Access service token** and is always a reader:
+
+- it searches and reads only the topics you grant it, starting with none;
+- it gets the read tools only (search, documents, pages); never
+  `save_page`, `update_page`, `record_source_item` or any admin tool;
+- the database refuses any page or source item it would own, whatever
+  calls it;
+- it can never be made a reviewer or an administrator.
+
+To add one:
+
+1. In Cloudflare Zero Trust, **Access > Service credentials > Service
+   Tokens**, create a token. Keep the client secret for the agent only.
+2. Ask Claude, as an administrator: "add an agent login `craft`, Craft agent,
+   client id `….access`" (`admin_add_agent`; two steps). Pass the client id,
+   never the secret.
+3. Grant it topics with `admin_grant_topic` to `craft@agent.invalid`.
+4. The agent calls `https://<your host>/mcp` with the headers
+   `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
+
+Setup's Cloudflare step attaches an "agents" rule to the Engine's
+application that lets any service token of your account past Cloudflare; the
+Engine then refuses every token that is not an active agent login here. An
+Engine set up before this rule existed gets it by running the Cloudflare step
+again (**Staff & settings > Sign-in**). To revoke an agent, deactivate
+`<handle>@agent.invalid` (`admin_deactivate_person`) and delete its token in
+Cloudflare.
+
 ## Topics and grants
 
 A **topic** is an access label. The config and the database call it a

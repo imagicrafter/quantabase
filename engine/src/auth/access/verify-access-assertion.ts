@@ -67,21 +67,11 @@ function isInfraError(err: unknown): boolean {
   return typeof code === "string" && INFRA_JOSE_CODES.has(code);
 }
 
-/**
- * Validate a Cloudflare Access `Cf-Access-Jwt-Assertion`. Verifies the signature
- * against the team JWKS and checks `iss`, `aud`, and `exp`, then extracts the
- * user's subject and verified email.
- *
- * Throws `McpAppError('unauthenticated', ...)` when an assertion fails signature /
- * `iss` / `aud` / `exp` validation, is missing `sub`, or carries no `email` claim
- * (absent email is a misconfiguration under Access, not a provider quirk; there
- * is no fallback email lookup). Throws `McpAppError('internal_error', ...)`
- * if the Access path is reached while unconfigured or the team JWKS is unavailable.
- */
-export async function verifyAccessAssertion(
+/** The verified claims of one Access assertion (signature, issuer, audience, expiry). */
+async function verifiedPayload(
   assertion: string,
-  options: VerifyAccessAssertionOptions = {},
-): Promise<VerifiedAccessIdentity> {
+  options: VerifyAccessAssertionOptions,
+): Promise<Record<string, unknown>> {
   // Sign-in settings are looked up only for what the caller did not supply.
   const needsSettings = !options.issuer || !options.audience;
   const access = needsSettings ? await currentAccess() : null;
@@ -97,7 +87,6 @@ export async function verifyAccessAssertion(
 
   const jwks = options.jwks ?? getRemoteJwks(issuer);
 
-  let payload: Record<string, unknown>;
   try {
     // Pin RS256 explicitly (defense-in-depth against alg-confusion), even though the
     // RSA JWKS already constrains key selection to RSA signature algorithms.
@@ -106,7 +95,7 @@ export async function verifyAccessAssertion(
       audience,
       algorithms: ["RS256"],
     });
-    payload = verified.payload;
+    return verified.payload;
   } catch (err) {
     const cause = err instanceof Error ? err.message : String(err);
     if (isInfraError(err)) {
@@ -122,7 +111,10 @@ export async function verifyAccessAssertion(
       cause,
     });
   }
+}
 
+/** The person on a verified payload; throws when sub or email is missing. */
+function personOf(payload: Record<string, unknown>): VerifiedAccessIdentity {
   const sub = payload.sub;
   if (typeof sub !== "string" || sub.length === 0) {
     throw new McpAppError(
@@ -135,10 +127,9 @@ export async function verifyAccessAssertion(
   const email =
     typeof rawEmail === "string" && rawEmail.length > 0 ? rawEmail : undefined;
 
-  // Under Access, email is always expected on the assertion. Absent email means
-  // the application isn't gated by an identity-carrying login method (e.g. a
-  // service token reached this route), which is a misconfiguration, not a
-  // provider quirk to work around.
+  // Under Access, email is always expected on a person's assertion. Absent
+  // email means a service token reached this route, which only /mcp accepts
+  // (verifyMcpAssertion); everywhere else it is a misconfiguration.
   if (!email) {
     throw new McpAppError(
       "unauthenticated",
@@ -147,4 +138,46 @@ export async function verifyAccessAssertion(
   }
 
   return { email, sub };
+}
+
+/**
+ * Validate a Cloudflare Access `Cf-Access-Jwt-Assertion` for a PERSON.
+ * Verifies the signature against the team's JWKS, the issuer, the audience
+ * and expiry, then requires `sub` and `email`. A service token (no email) is
+ * refused here: only /mcp takes one, through verifyMcpAssertion.
+ */
+export async function verifyAccessAssertion(
+  assertion: string,
+  options: VerifyAccessAssertionOptions = {},
+): Promise<VerifiedAccessIdentity> {
+  return personOf(await verifiedPayload(assertion, options));
+}
+
+/** A Cloudflare Access service token's client id: hex-ish, ending in .access. */
+const CLIENT_ID = /^[A-Za-z0-9]{16,64}\.access$/;
+
+export type McpCaller =
+  | ({ readonly kind: "person" } & VerifiedAccessIdentity)
+  | { readonly kind: "service"; readonly clientId: string };
+
+/**
+ * The /mcp route's check: a person (sub and email) or an agent's Cloudflare
+ * Access SERVICE TOKEN, which carries no email, only its client id in
+ * `common_name`. The caller maps the client id to an agent login
+ * (auth/agent-login.ts); an unknown one is refused there.
+ */
+export async function verifyMcpAssertion(
+  assertion: string,
+  options: VerifyAccessAssertionOptions = {},
+): Promise<McpCaller> {
+  const payload = await verifiedPayload(assertion, options);
+  const email = payload.email;
+  const clientId = payload.common_name;
+  if ((typeof email !== "string" || email.length === 0) && typeof clientId === "string") {
+    if (!CLIENT_ID.test(clientId)) {
+      throw new McpAppError("unauthenticated", "Access assertion has a malformed service token id");
+    }
+    return { kind: "service", clientId };
+  }
+  return { kind: "person", ...personOf(payload) };
 }

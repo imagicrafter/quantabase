@@ -5,12 +5,15 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { isMcpAppError } from "../mcp/errors.js";
 import { logger } from "../log/logger.js";
 import { currentAccess, type AccessSettings } from "../config/settings.js";
-import { verifyAccessAssertion } from "./access/verify-access-assertion.js";
+import { verifyMcpAssertion, type McpCaller } from "./access/verify-access-assertion.js";
+import { agentContext } from "./agent-login.js";
 import { resolvePrincipal, assertEmailDomainAllowed } from "./principal.js";
 
 export type AuthContext = {
   readonly sub: string;
   readonly email: string;
+  /** An agent login (a Cloudflare Access service token): read tools only. */
+  readonly agent?: boolean;
 };
 
 declare module "hono" {
@@ -128,16 +131,13 @@ export const requireAuth = createMiddleware(async (c, next) => {
     );
   }
 
-  let sub: string;
-  let email: string;
+  let caller: McpCaller;
 
   try {
-    const identity = await verifyAccessAssertion(assertion, {
+    caller = await verifyMcpAssertion(assertion, {
       issuer: access.teamDomain,
       audience: access.aud,
     });
-    sub = identity.sub;
-    email = identity.email;
   } catch (err) {
     if (isMcpAppError(err)) {
       if (err.code === "internal_error") {
@@ -162,6 +162,28 @@ export const requireAuth = createMiddleware(async (c, next) => {
     logger.error({ err }, "Unexpected Access verification error");
     return c.json(errorBody("internal_error", "Authentication failed"), 500);
   }
+
+  // Setup's "agents" rule lets ANY service token of the Cloudflare account past
+  // Cloudflare to this host. So every route must check identity itself: a
+  // person's email (verifyAccessAssertion) or, here only, an agent login.
+  if (caller.kind === "service") {
+    let agent: AuthContext | null;
+    try {
+      agent = await agentContext(caller.clientId);
+    } catch (err) {
+      logger.error({ err }, "Agent login lookup failed");
+      return c.json(errorBody("internal_error", "Authentication failed"), 500);
+    }
+    if (!agent) {
+      logger.warn({ client_id: caller.clientId }, "Unknown or revoked agent login");
+      return unauthorized(c, access, "unauthenticated", "This service token is not an agent login on this Engine");
+    }
+    logger.info({ sub: agent.sub }, "Agent login");
+    c.set("auth", agent);
+    await next();
+    return;
+  }
+  const { sub, email } = caller;
 
   // Pre-database email domain check. An unprovisioned stranger must never reach Postgres.
   try {

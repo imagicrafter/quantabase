@@ -8,6 +8,7 @@ import {
 } from "jose";
 import {
   verifyAccessAssertion,
+  verifyMcpAssertion,
   _resetAccessJwks,
 } from "../../src/auth/access/verify-access-assertion.js";
 
@@ -138,5 +139,41 @@ describe("verifyAccessAssertion", () => {
     // fake team domain. Assert it fails closed as unauthenticated or
     // internal_error, never a silent pass.
     await expect(verifyAccessAssertion(token)).rejects.toBeTruthy();
+  });
+});
+
+const CLIENT_ID = "0123456789abcdef0123456789abcdef.access";
+
+describe("verifyMcpAssertion (the /mcp route: people and agent service tokens)", () => {
+  const opts = () => ({ jwks, issuer: ISSUER, audience: AUDIENCE });
+
+  it("returns a person for an assertion with sub and email", async () => {
+    const token = await sign({ sub: "cf-sub-1", email: "owner@example.com" });
+    expect(await verifyMcpAssertion(token, opts())).toEqual({ kind: "person", sub: "cf-sub-1", email: "owner@example.com" });
+  });
+
+  it("returns a service token by its client id when there is no email", async () => {
+    const token = await sign({ sub: "", common_name: CLIENT_ID, type: "app" });
+    expect(await verifyMcpAssertion(token, opts())).toEqual({ kind: "service", clientId: CLIENT_ID });
+  });
+
+  it("still refuses a token with neither email nor a client id", async () => {
+    const token = await sign({ sub: "" });
+    await expect(verifyMcpAssertion(token, opts())).rejects.toMatchObject({ code: "unauthenticated" });
+  });
+
+  it("refuses a malformed client id", async () => {
+    const token = await sign({ sub: "", common_name: "owner@example.com" });
+    await expect(verifyMcpAssertion(token, opts())).rejects.toMatchObject({ code: "unauthenticated" });
+  });
+
+  it("refuses a badly signed service token", async () => {
+    const token = await sign({ sub: "", common_name: CLIENT_ID });
+    await expect(verifyMcpAssertion(token, { ...opts(), audience: "other" })).rejects.toMatchObject({ code: "unauthenticated" });
+  });
+
+  it("the other routes still refuse a service token", async () => {
+    const token = await sign({ sub: "", common_name: CLIENT_ID });
+    await expect(verifyAccessAssertion(token, opts())).rejects.toMatchObject({ code: "unauthenticated" });
   });
 });
