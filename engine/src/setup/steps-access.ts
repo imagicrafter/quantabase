@@ -140,8 +140,9 @@ function attachedPolicyIds(app: JsonObject): readonly string[] {
 }
 
 function wantedApplication(step: ApplicationStep, context: ApplyContext) {
-  const policyId = context.policyIds[step.policy];
-  if (!policyId || !context.loginMethodId) {
+  const policyIds = [step.policy, ...(step.extraPolicies ?? [])].map((id) => context.policyIds[id]);
+  const policyId = policyIds[0];
+  if (policyIds.some((id) => !id) || !policyId || !context.loginMethodId) {
     throw new SetupStepError(
       "An earlier step did not finish; run setup again.",
     );
@@ -151,7 +152,7 @@ function wantedApplication(step: ApplicationStep, context: ApplyContext) {
       ? { mfa_config: { allowed_authenticators: [...context.authenticators] } }
       : {};
   return {
-    policyId,
+    policyIds: policyIds as string[],
     fields: mergeDeep(mergeDeep(step.body, secondFactor), {
       allowed_idps: [context.loginMethodId],
     }),
@@ -161,13 +162,13 @@ function wantedApplication(step: ApplicationStep, context: ApplyContext) {
 function applicationMatches(
   current: JsonObject,
   fields: JsonObject,
-  policyId: string,
+  policyIds: readonly string[],
 ): boolean {
   const attached = attachedPolicyIds(current);
   return (
     contains(current, fields) &&
-    attached.length === 1 &&
-    attached[0] === policyId &&
+    attached.length === policyIds.length &&
+    attached.every((id, i) => id === policyIds[i]) &&
     !APP_EXTRAS.some((key) => isSet(current[key]))
   );
 }
@@ -178,8 +179,8 @@ export async function ensureApplication(
   step: ApplicationStep,
 ): Promise<StepOutcome> {
   const path = ["accounts", context.accountId, "access", "apps"];
-  const { policyId, fields } = wantedApplication(step, context);
-  const policies = [{ id: policyId, precedence: 1 }];
+  const { policyIds, fields } = wantedApplication(step, context);
+  const policies = policyIds.map((id, i) => ({ id, precedence: i + 1 }));
   const withAud = (aud: string): ApplyContext => ({
     ...context,
     auds: { ...context.auds, [step.id]: aud },
@@ -207,7 +208,7 @@ export async function ensureApplication(
       `Cloudflare already has an application for ${step.domain} that setup did not make. ${HOW_TO_REPLACE}`,
     );
   }
-  if (applicationMatches(current, fields, policyId))
+  if (applicationMatches(current, fields, policyIds))
     return { status: "unchanged", context: withAud(existing.data.aud) };
 
   // Read, keep the cosmetic fields, write. Everything that decides who gets

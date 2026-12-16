@@ -37,11 +37,13 @@ export async function handleMcpRequest(
 
   // A new server is built for every request, so the tool list can differ per
   // caller: the admin tools are registered only for administrators.
+  // An agent login gets the read tools only; it is never an administrator.
+  const readOnly = ctx.agent === true;
   const [instructions, isAdmin] = await Promise.all([
     instructionsNow(),
-    isAdministrator(ctx.email),
+    readOnly ? Promise.resolve(false) : isAdministrator(ctx.email),
   ]);
-  const server = createMcpServer(instructions, { isAdmin });
+  const server = createMcpServer(instructions, { isAdmin, readOnly });
 
   try {
     await server.connect(transport);

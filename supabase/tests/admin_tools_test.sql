@@ -68,7 +68,8 @@ begin
     -- plus admin_item_left_out (0096), plus admin_item_recurate preview and apply (0097),
     -- plus admin_meeting_refetch preview and apply (0098)
     -- plus admin_page_rules and the rule add/delete preview and apply (0099)
-    assert v_public = 29, format('expected 29 public admin functions, found %s', v_public);
+    -- plus admin_agent_add preview and apply (0101)
+    assert v_public = 31, format('expected 31 public admin functions, found %s', v_public);
 end $$;
 
 set local role kb_engine;

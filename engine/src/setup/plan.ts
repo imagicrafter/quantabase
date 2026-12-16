@@ -21,7 +21,10 @@ export type AccessRule =
   | { readonly email: { readonly email: string } }
   | { readonly email_domain: { readonly domain: string } }
   // Only in the timer's bypass rule, which lets nobody sign in: it skips sign-in.
-  | { readonly everyone: Readonly<Record<string, never>> };
+  | { readonly everyone: Readonly<Record<string, never>> }
+  // Only in the agents rule: any service token of this Cloudflare account. The
+  // Engine itself maps the token to an agent login and refuses any other.
+  | { readonly any_valid_service_token: Readonly<Record<string, never>> };
 
 type StepBase = {
   /** What a person reads in the preview and the result. */
@@ -51,11 +54,11 @@ export type DnsStep = StepBase & {
 };
 
 export type PolicyStep = StepBase & {
-  readonly id: "engine_policy" | "admin_policy" | "tick_policy" | "hooks_policy";
+  readonly id: "engine_policy" | "agents_policy" | "admin_policy" | "tick_policy" | "hooks_policy";
   readonly kind: "policy";
   readonly name: string;
-  /** "bypass" only for the curator timer's path. Default "allow". */
-  readonly decision?: "allow" | "bypass";
+  /** "bypass" only for the curator timer's path; "non_identity" only for the agents rule. Default "allow". */
+  readonly decision?: "allow" | "bypass" | "non_identity";
   readonly include: readonly AccessRule[];
   /** Written on the rule itself, so a rule cannot stretch a session. */
   readonly sessionDuration: string;
@@ -65,6 +68,8 @@ export type ApplicationStep = StepBase & {
   readonly id: "engine_app" | "admin_app" | "tick_app" | "hooks_app";
   readonly kind: "application";
   readonly policy: PolicyStep["id"];
+  /** More rules on this application after `policy`, in this order. */
+  readonly extraPolicies?: readonly PolicyStep["id"][];
   /** The hostname (and path) that identifies the application. */
   readonly domain: string;
   readonly secondFactor: boolean;
@@ -182,6 +187,23 @@ function enginePolicy(inputs: SetupInputs): PolicyStep {
   };
 }
 
+function agentsPolicy(inputs: SetupInputs): PolicyStep {
+  return {
+    id: "agents_policy",
+    kind: "policy",
+    title: "Let agent logins reach the Engine",
+    lines: [
+      "Any Cloudflare service token of this account gets past Cloudflare to the Engine, never to the status and setup pages.",
+      "The Engine refuses any token that is not an agent login added in this Engine, and an agent can only read the topics it is given.",
+      "If this rule already exists, it is rewritten to say exactly this.",
+    ],
+    name: `KB Engine agents: ${inputs.host}`,
+    decision: "non_identity",
+    include: [{ any_valid_service_token: {} }],
+    sessionDuration: mainSession(inputs),
+  };
+}
+
 function engineApp(inputs: SetupInputs): ApplicationStep {
   return {
     id: "engine_app",
@@ -191,10 +213,11 @@ function engineApp(inputs: SetupInputs): ApplicationStep {
       `Application for ${inputs.host} (every path), sign-in by one-time PIN, sessions last ${SESSION_NAMES[mainSession(inputs)]}.`,
       `Managed OAuth is switched on, so Claude can connect. Claude's connector re-approves every ${SESSION_NAMES[mainSession(inputs)]}, the same as a sign-in.`,
       `Allowed redirect addresses: ${CLAUDE_REDIRECT_URIS.join(", ")}, plus apps on this computer (localhost and loopback).`,
-      "Any other sign-in rule attached to this application is detached.",
+      "The agents rule is attached after the sign-in rule; any other rule attached to this application is detached.",
       takeoverLine(inputs),
     ],
     policy: "engine_policy",
+    extraPolicies: ["agents_policy"],
     domain: inputs.host,
     secondFactor: false,
     replaceExisting: inputs.replaceExisting,
@@ -373,6 +396,7 @@ export function buildPlan(inputs: SetupInputs): Plan {
       loginMethodStep(),
       dnsStep(inputs),
       enginePolicy(inputs),
+      agentsPolicy(inputs),
       engineApp(inputs),
       adminPolicy(inputs),
       adminApp(inputs),

@@ -37,7 +37,15 @@ export type McpServerOptions = {
    * guard: every admin function re-checks the caller in the database.
    */
   readonly isAdmin?: boolean;
+  /**
+   * An agent login (Phase 1b): list only the tools that read. The database
+   * refuses its writes anyway (an agent can own no page or source item).
+   */
+  readonly readOnly?: boolean;
 };
+
+/** The page tools an agent login may use: they only read. */
+const READ_PAGE_TOOLS = new Set(["get_entity_schema", "find_entity", "list_entities", "related"]);
 
 /** `instructions` is the text from buildInstructions (mcp/instructions.ts). */
 export function createMcpServer(
@@ -47,10 +55,13 @@ export function createMcpServer(
   const server = new McpServer(SERVER_INFO, { instructions });
 
   // ── report_issue (everyone) and the admin tools (administrators only) ──────
-  registerJsonTool(server, getAuthContext, reportIssueTool);
+  const readOnly = options.readOnly === true;
+  if (!readOnly) registerJsonTool(server, getAuthContext, reportIssueTool);
   // ── page tools (everyone; the database limits writes to the caller's own) ──
-  pageTools.forEach((tool) => registerJsonTool(server, getAuthContext, tool));
-  if (options.isAdmin === true) {
+  pageTools
+    .filter((tool) => !readOnly || READ_PAGE_TOOLS.has(tool.name))
+    .forEach((tool) => registerJsonTool(server, getAuthContext, tool));
+  if (options.isAdmin === true && !readOnly) {
     adminTools.forEach((tool) =>
       registerJsonTool(server, getAuthContext, tool),
     );
