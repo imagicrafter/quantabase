@@ -5,6 +5,7 @@ import { appLayout, card, esc, sendPage } from "./html.js";
 import { chosenDrawers } from "./knowledge.js";
 import { recentCardHtml, searchFormHtml, type PageLink, type Shelf } from "./knowledge-home.js";
 import { FOLLOW_UP_ROWS, followUpCardHtml, followUpDrawers } from "./list-views.js";
+import { homeBackupLine, readBackupLight } from "./backup-light.js";
 import type { Row } from "./store.js";
 
 /**
@@ -21,7 +22,7 @@ const EMPTY_LIBRARY = "Your library is empty. Ask your Claude to tell it about a
 const safe = <T,>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
 
 /** The "Needs you" card: a line for each thing with a count, or the plain all-clear. */
-export function needsYouHtml(reviews: readonly Row[] | null, flagged: readonly Row[] | null): string {
+export function needsYouHtml(reviews: readonly Row[] | null, flagged: readonly Row[] | null, extra = ""): string {
   const lines: string[] = [];
   const unread: string[] = [];
   const add = (rows: readonly Row[] | null, label: string, href: string): void => {
@@ -30,6 +31,7 @@ export function needsYouHtml(reviews: readonly Row[] | null, flagged: readonly R
   };
   add(reviews, "Changes to approve", "/app/reviews");
   add(flagged, "Held mail", "/app/flagged");
+  if (extra) lines.push(extra);
   const body = lines.length + unread.length === 0
     ? "<p>Nothing needs you.</p>"
     : `<ul class="todo">${lines.join("")}${unread.join("")}</ul>`;
@@ -38,10 +40,13 @@ export function needsYouHtml(reviews: readonly Row[] | null, flagged: readonly R
 
 const home: Handler = async (c, me, deps) => {
   const drawers = followUpDrawers(chosenDrawers(await deps.store.templates().catch(() => [])));
-  const [reviews, flagged, follow] = await Promise.all([
+  // The backup is the Engine owner's alone: nobody else causes a backup read, or sees a line.
+  const owner = me.who?.["is_owner"] === true;
+  const [reviews, flagged, follow, backup] = await Promise.all([
     safe(deps.store.reviews(me.email, "pending")),
     safe(deps.store.flagged(me.email)),
     drawers.length ? safe(deps.store.entityRows(me.email, drawers.map((d) => d.id), FOLLOW_UP_ROWS)) : Promise.resolve(null),
+    owner ? readBackupLight(deps.store, me.email, deps.now(), deps.timeZone) : Promise.resolve({ kind: "none" as const }),
   ]);
   // The menu already read the Reading room tree for this request: reuse it, no second call.
   const tree = getChrome(c)?.tree;
@@ -55,7 +60,7 @@ const home: Handler = async (c, me, deps) => {
   const follows = drawers.length
     ? followUpCardHtml(follow, drawers, deps.now(), deps.timeZone, "Follow up this week")
     : "";
-  const body = searchFormHtml("") + needsYouHtml(reviews, flagged) + follows + recentCard + emptyLine;
+  const body = searchFormHtml("") + needsYouHtml(reviews, flagged, homeBackupLine(backup)) + follows + recentCard + emptyLine;
   return sendPage(c, 200, appLayout("app", "/app", "Home", body));
 };
 

@@ -678,6 +678,17 @@ python -m qbe people list --json
 
 The output has names and emails but no secret. Store it somewhere private.
 
+### What the nightly GitHub backup holds
+
+| It holds | It does NOT hold |
+|---|---|
+| Every page, as plain files that open in Obsidian: title, shelf (folder), key, fields, links and text | People and their topic grants |
+| An `index.md` and a short `log.md` (recent changes by title) | Review decisions (what was approved or refused) |
+| | The issue log and run events |
+| | Page history, and the day-to-the-minute of created and updated |
+
+What it does not hold is in the database backup only (Supabase backups, above).
+
 ### The nightly GitHub backup
 
 The Engine owner can have every page written to one **private** GitHub
@@ -705,6 +716,12 @@ commit.
   the run due and wakes the curator the way the Timer screen's test does (a
   backup that is already running is left alone). Without a saved timer it
   waits for the next timer run.
+- **The light.** The owner sees one line about it, and nobody else does:
+  on Home (only when something is wrong: the backup is off, the last run
+  failed, or no good run in 48 hours), above the steps on Updates (always;
+  when it is not green it adds "Run a backup before you update."), and as a
+  row on Health. A failed read of the backup shows nothing on Home and
+  "Backup state could not be read." on the other two.
 - **The screen.** Every save (token, repository settings, Back up now)
   returns to `/setup/backup` with a short notice ("Token saved", "Backup
   settings saved", "Backup started", or the error with the other fields
@@ -762,6 +779,35 @@ What a restore does not bring back, because the backup does not hold it:
   backup** (see the table above); the index is rebuilt by the jobs. Add the
   people and grants first (`qbe people add`, `qbe people grant`), then
   restore their pages.
+
+### Leaving, or moving to a new Engine
+
+The backup repository is yours and is plain files: you do not need this
+Engine to read it. Open it in Obsidian, or any editor, whatever happens to
+the Engine.
+
+To bring the pages into a fresh Engine:
+
+1. Set the new Engine up, and sign in as its owner. On **Settings > Database**
+   apply every update (a restore needs migration 0078).
+2. Add each person and their topics again, by hand: `python -m qbe people add`
+   and `python -m qbe people grant`. A backup does not carry people or grants.
+3. For each person, from a checkout of the backup repository:
+
+```
+python -m qbe pages import <checkout> --owner person@example.com --from-backup
+python -m qbe pages import <checkout> --owner person@example.com --from-backup --keep-topics --apply
+```
+
+The first command only reports. The second files the pages; running it
+again adds nothing.
+
+What you must set up again by hand: the people and what each may read, the
+sources (Gmail, Fireflies, Drive and the rules for them), the model key,
+the backup repository and token, the timer, and the Cloudflare sign-in. What
+you will not get back from a page backup: review decisions, the issue log,
+page history, the reviewed dates and the index (it is rebuilt by the
+curator). If you want those too, keep a Supabase database backup as well.
 
 ## Importing an existing wiki
 

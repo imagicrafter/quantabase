@@ -112,7 +112,7 @@ export function createFakeStore() {
   const store: AppStore = {
     whoami: async (email) => {
       rec("whoami", email);
-      return own(email) ? { role: email === OWNER ? "administrator" : "reader", pending_reviews: 1, flagged: 1, pages: 1 } : null;
+      return own(email) ? { role: email === OWNER ? "administrator" : "reader", ...(email === OWNER ? { is_owner: true } : {}), pending_reviews: 1, flagged: 1, pages: 1 } : null;
     },
     reviews: async (email, status) => {
       rec("reviews", email, status);
@@ -327,7 +327,8 @@ export function createFakeStore() {
       return state.curatorHealth;
     },
     backup: async (email) => {
-      needAdmin(email);
+      rec("backup", email);
+      if (email !== OWNER) throw new AppDeniedError("not allowed");
       return state.backup;
     },
     setBackup: async (email, repo, branch, enabled) => {
