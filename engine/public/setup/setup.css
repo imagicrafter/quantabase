@@ -533,3 +533,10 @@ h2.section { margin: 28px 0 10px; }
   .line > .step:not(:first-child)::before { content: ""; left: calc(50% - var(--bar) / 2); top: calc(-1 * var(--row-gap) + 2px); width: var(--bar); height: calc(var(--row-gap) - 14px); border-radius: 3px; background: var(--accent); }
   .line > .step:not(:first-child) > .link { left: calc(50% - 9px); top: -14px; border-width: 12px 9px 0 9px; border-color: transparent; border-top-color: var(--accent); }
 }
+
+/* ── Reading room front page ──────────────────────────────────────────── */
+.folder.empty { opacity: 0.55; }
+.folder.empty:hover { opacity: 0.85; }
+.results { list-style: none; margin: 0 0 12px; padding: 0; }
+.results li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.results li p { margin: 2px 0; }

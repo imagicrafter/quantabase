@@ -86,7 +86,7 @@ export function treeHtml(tree: Tree, here: string | undefined): string {
       return `<li><a class="tree-link${cur ? " active" : ""}" href="${esc(href)}"${cur ? ' aria-current="page"' : ""}>${icon(drawerIcon(d.id), 16)}<span>${esc(d.label)}</span><span class="count">${esc(d.count)}</span></a></li>`;
     })
     .join("");
-  return `<details class="tree-root" open><summary>${icon("folder", 18)}<span>Reading room</span></summary><ul class="tree">${drawers}</ul>${linkList("Pinned", tree.pinned, here)}${linkList("Recent", tree.recent, here)}</details>`;
+  return `<details class="tree-root" open><summary>${icon("folder", 18)}<span>Reading room</span></summary><ul class="tree">${drawers}</ul>${linkList("Pinned", tree.pinned, here)}</details>`;
 }
 
 export function adminNavHtml(here: string | undefined): string {

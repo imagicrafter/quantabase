@@ -5,7 +5,7 @@ import { makeOwnerRoutes } from "../../src/app/owner-routes.js";
 import { advancedHtml, makeIndexingRoutes } from "../../src/app/indexing-routes.js";
 import { makePipelineRoutes } from "../../src/app/pipeline-routes.js";
 import { makeSettingsRoutes } from "../../src/app/settings-routes.js";
-import { editedProperties, lastChangeHtml } from "../../src/app/page-view.js";
+import { editedProperties, lastChangeHtml, pageViewHtml } from "../../src/app/page-view.js";
 import { listColumns } from "../../src/app/knowledge-routes.js";
 import { fillChrome, roleLabel } from "../../src/app/chrome.js";
 import { appLayout } from "../../src/app/html.js";
@@ -33,7 +33,7 @@ const drawers = entitySchema(["consulting"]).drawers;
 const orgs = drawers.find((d) => d.id === "organisations");
 
 describe("the menu: signed-in person and the Knowledge tree", () => {
-  it("shows the email and role bottom left, and the drawer tree with counts, recent and pinned", async () => {
+  it("shows the email and role bottom left, and the drawer tree with counts and pinned (no Recent list)", async () => {
     const w = world();
     w.fake.state.pinned = true;
     const html = await (await w.http.get("/app", ASSERT.reader)).text();
@@ -42,7 +42,7 @@ describe("the menu: signed-in person and the Knowledge tree", () => {
     expect(html).toMatch(/href="\/app\/knowledge\/people">.*People<\/span><span class="count">1234</s);
     expect(html).toContain('href="/app/knowledge/deals"');
     expect(html).toMatch(/<summary>Pinned<\/summary>/);
-    expect(html).toMatch(/<summary>Recent<\/summary>.*Acme &lt;Corp&gt;/s);
+    expect(html).not.toContain("<summary>Recent</summary>");
     expect(html).not.toContain("/setup/pipeline");
     clean(html);
   });
@@ -75,6 +75,67 @@ describe("the menu: signed-in person and the Knowledge tree", () => {
 });
 
 describe("the Knowledge screens", () => {
+  it("the front page without a search: search box, Pinned, Recently changed, then shelves with empty ones last", async () => {
+    const w = world();
+    w.fake.state.pinned = true;
+    const html = await (await w.http.get("/app/knowledge", ASSERT.reader)).text();
+    expect(html).toContain('action="/app/knowledge"');
+    expect(html).toContain('placeholder="Search all your pages"');
+    expect(html).toMatch(/<h2>Pinned<\/h2>[\s\S]*Acme &lt;Corp&gt;/);
+    expect(html).toMatch(/<h2>Recently changed<\/h2>[\s\S]*\/app\/pages\/[0-9a-f-]{36}[^>]*>[\s\S]*?Acme &lt;Corp&gt;/);
+    expect(html.indexOf("Ask your Claude")).toBeLessThan(html.indexOf("<h2>Pinned</h2>"));
+    expect(html.indexOf("<h2>Pinned</h2>")).toBeLessThan(html.indexOf("<h2>Recently changed</h2>"));
+    expect(html.indexOf("<h2>Recently changed</h2>")).toBeLessThan(html.indexOf("<h2>Shelves</h2>"));
+    const tiles = html.slice(html.indexOf("<h2>Shelves</h2>"));
+    expect(tiles.indexOf('/app/knowledge/people"')).toBeLessThan(tiles.indexOf('/app/knowledge/deals"'));
+    expect(tiles).toMatch(/class="folder empty" href="\/app\/knowledge\/deals"/);
+    expect(tiles).not.toMatch(/class="folder empty" href="\/app\/knowledge\/people"/);
+    clean(html);
+  });
+
+  it("the front page hides Pinned when nothing is pinned, and lists at most 10 recent pages", async () => {
+    const w = world();
+    const html = await (await w.http.get("/app/knowledge", ASSERT.reader)).text();
+    expect(html).not.toContain("<h2>Pinned</h2>");
+    const many = Array.from({ length: 14 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, title: `Page ${i}`, drawer: "people" }));
+    w.deps.store.knowledgeTree = async () => ({ counts: { people: 14 }, recent: many, pinned: [] });
+    const long = await (await w.http.get("/app/knowledge", ASSERT.reader)).text();
+    expect((long.match(/>Page \d+</g) ?? []).length).toBe(10);
+  });
+
+  it("a search shows only its results: shelf label and day, no key, escaped; links carry back", async () => {
+    const w = world();
+    const html = await (await w.http.get("/app/knowledge?q=acme", ASSERT.reader)).text();
+    expect(w.fake.calls.find((c) => c.fn === "pages")?.args[1]).toBe("acme");
+    expect(html).toContain("1 page matches");
+    expect(html).toContain("Acme &lt;Corp&gt;");
+    expect(html).toContain("A client");
+    expect(shown(html)).toContain("Organisations");
+    expect(html).toContain("19 Nov 2026");
+    expect(shown(html)).not.toContain("acme.com");
+    expect(html).toContain(`href="/app/pages/${PAGE_ID}?back=${encodeURIComponent("/app/knowledge?q=acme")}"`);
+    expect(html).toContain('href="/app/knowledge">Show all shelves');
+    expect(html).not.toContain("<h2>Recently changed</h2>");
+    expect(html).not.toContain("<h2>Shelves</h2>");
+    clean(html);
+  });
+
+  it("a search with no match says so, and escapes what was typed", async () => {
+    const w = world();
+    w.deps.store.pages = async () => [];
+    const html = await (await w.http.get("/app/knowledge?q=zzz%3Cb%3E", ASSERT.reader)).text();
+    expect(html).toContain("Nothing matches. Try fewer words.");
+    expect(html).toContain("zzz&lt;b&gt;");
+    expect(html).not.toContain("zzz<b>");
+  });
+
+  it("a shelf has its own search and a link to search all shelves", async () => {
+    const w = world();
+    const html = await (await w.http.get("/app/knowledge/organisations", ASSERT.reader)).text();
+    expect(html).toContain('placeholder="Search Organisations"');
+    expect(html).toContain('<a href="/app/knowledge">Search all shelves</a>');
+  });
+
   it("home: folders with counts from the tree, and the ask-Claude line", async () => {
     const w = world();
     const html = await (await w.http.get("/app/knowledge", ASSERT.reader)).text();
@@ -250,6 +311,16 @@ describe("one page: page first", () => {
     expect(facts).not.toContain("Last contact");
     w.fake.state.page = { ...w.fake.state.page, fields: {} };
     expect(await pageHtml(w)).not.toContain('class="facts"');
+  });
+
+  it("the text, links, who reads it and Details share one reading column", () => {
+    const actions = { pinForm: "", reviewForm: "", reindexForm: "" };
+    const html = pageViewHtml({ id: PAGE_ID, title: "T", body: "Body", drawer: "organisations" }, orgs, { out: [], in: [] }, actions, { back: "/app/knowledge/organisations", share: '<section class="card share">Who reads this</section>' });
+    const open = html.indexOf('<div class="page-read">');
+    expect(html.indexOf('class="page-actions"')).toBeLessThan(open);
+    for (const part of ['class="card markdown"', "links-panel", "Who reads this", 'class="card properties"']) expect(html.indexOf(part)).toBeGreaterThan(open);
+    expect(html.endsWith("</details></div>")).toBe(true);
+    expect(html.match(/page-read/g)?.length).toBe(1);
   });
 
   it("the description is one lead line", async () => {

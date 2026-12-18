@@ -71,10 +71,10 @@ describe("no raw address reaches the edge from /app or /setup", () => {
     expect(visible(user)).toContain("reader@example.com");
   });
 
-  it("the page list Key column, the page's Properties block and the signed-in person", async () => {
+  it("a search result, the page's Properties block and the signed-in person", async () => {
     const w = world();
     w.fake.state.page = { ...w.fake.state.page, key: "pat.rivera@northwind-test.com", drawer: "people", fields: { organisation: "northwind-test.com", owner: "owner@example.com" } };
-    for (const path of ["/app", "/app/pages", `/app/pages/${PAGE_ID}`, `/app/pages/${PAGE_ID}/edit`, "/app/knowledge/people", "/setup/pipeline"]) {
+    for (const path of ["/app", "/app/knowledge?q=pat", `/app/pages/${PAGE_ID}`, `/app/pages/${PAGE_ID}/edit`, "/app/knowledge/people", "/setup/pipeline"]) {
       const res = await w.http.get(path, ASSERT.owner);
       const html = await res.text();
       expect(html, path).not.toMatch(RAW_EMAIL);

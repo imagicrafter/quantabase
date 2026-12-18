@@ -82,7 +82,9 @@ describe("the shared shell", () => {
     const app = fillChrome(appLayout("app", "/app", "Home", ""), { email: "a@b.co", role: "administrator", isAdmin: true });
     expect(sections(setup)).toEqual(["Library", "Engine"]);
     expect(sections(app)).toEqual(sections(setup));
-    for (const href of ["/app", "/app/knowledge", "/app/pages", "/app/todo", "/app/sources"]) expect(navOf(setup)).toContain(`href="${href}"`);
+    for (const href of ["/app", "/app/knowledge", "/app/todo", "/app/sources"]) expect(navOf(setup)).toContain(`href="${href}"`);
+    expect(navOf(setup)).not.toContain("Find a page");
+    expect(navOf(setup)).not.toContain('href="/app/pages"');
     expect(navOf(setup)).toMatch(/href="\/app\/sources"[^>]*>.*?<span>Sources<\/span>/s);
     expect(navOf(setup)).not.toContain("Subscriptions");
   });
@@ -117,11 +119,18 @@ describe("the shared shell", () => {
   });
 
   it("every menu screen has one plain helper line", () => {
-    for (const here of ["/app", "/app/knowledge", "/app/pages", "/app/todo", "/app/sources", "/setup/pipeline", "/setup/ledger", "/setup/people", "/setup/timer"]) {
+    for (const here of ["/app", "/app/knowledge", "/app/todo", "/app/sources", "/setup/pipeline", "/setup/ledger", "/setup/people", "/setup/timer"]) {
       expect(helperFor(here).length).toBeGreaterThan(10);
     }
     expect(helperFor("/app/knowledge/people")).toBe(helperFor("/app/knowledge"));
     expect(helperFor("/app/knowledge")).toBe("The reading room: every page you can read, sorted onto shelves.");
+  });
+
+  it("a single page, its edit screen and its history show no helper line", () => {
+    for (const here of ["/app/pages/00000000-0000-4000-8000-000000000001", "/app/pages/00000000-0000-4000-8000-000000000001/edit", "/app/pages/00000000-0000-4000-8000-000000000001/history"]) {
+      expect(helperFor(here)).toBe("");
+      expect(appLayout("app", here, "A page", "")).not.toContain('class="helper"');
+    }
   });
 
   it("every setup screen has its own helper line, not the general Settings one", () => {
