@@ -65,7 +65,7 @@ describe("drawer list views", () => {
     expect(increasing(order(html, ["Wren &lt;Ashby&gt;", "Tamsin Vale", "Lysa Crane"]))).toBe(true);
     expect(html).toMatch(/<tr class="overdue">.*Wren &lt;Ashby&gt;.*<span class="badge warn">overdue<\/span>/s);
     expect((html.match(/>overdue</g) ?? []).length).toBe(1);
-    expect(html).toContain(`href="/app/knowledge/people?lv=follow_up&amp;page=${ID(1)}"`);
+    expect(html).toContain(`href="/app/pages/${ID(1)}?back=${encodeURIComponent("/app/knowledge/people?lv=follow_up").replace(/&/g, "&amp;")}"`);
     expect(shown(html)).toContain("3 pages");
   });
 

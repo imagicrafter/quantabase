@@ -56,10 +56,21 @@ function propRow(label: string, value: string): string {
   return `<tr><th scope="row"><span class="prop-name">${esc(label)}</span></th><td>${value}</td></tr>`;
 }
 
-export function propertiesHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: string): string {
+const hasValue = (v: unknown): boolean => v !== null && v !== undefined && v !== "";
+
+/** The shelf's own fields that hold a value, as a label-over-value strip. Nothing when none does. */
+export function factsHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: string): string {
+  const fields = object(p["fields"]);
+  const items = (drawer?.fields ?? [])
+    .filter((d) => hasValue(fields[d.name]))
+    .map((d) => `<div><dt>${esc(fieldLabel(d.name))}</dt><dd>${typedValue(d, fields[d.name], timeZone)}</dd></div>`);
+  return items.length === 0 ? "" : `<dl class="facts">${items.join("")}</dl>`;
+}
+
+/** The rest of the header, closed by default: key, shelf, tags, owner, dates, and stored fields the template does not know. */
+export function detailsHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: string): string {
   const fields = object(p["fields"]);
   const defs = drawer?.fields ?? [];
-  const known = defs.map((d) => propRow(fieldLabel(d.name), typedValue(d, fields[d.name], timeZone)));
   const extra = Object.keys(fields)
     .filter((k) => !defs.some((d) => d.name === k))
     .map((k) => propRow(fieldLabel(k), esc(fields[k])));
@@ -67,19 +78,17 @@ export function propertiesHtml(p: Row, drawer: DrawerDef | undefined, timeZone?:
     propRow("Key", `<code>${esc(p["key"])}</code>`),
     propRow("Shelf", chip(str(p["drawer"]))),
     propRow("Page status", chip(str(p["status"]), undefined, "chip enum")),
-    propRow("Description", p["description"] ? esc(p["description"]) : '<span class="hint">none</span>'),
     propRow("Other names", chips(strs(p["aliases"]))),
     propRow("Tags", chips(strs(p["tags"]))),
     propRow("Related", chips(strs(p["related"]), true)),
     propRow("Topics", chips(strs(p["topics"]))),
-    ...known,
     ...extra,
     propRow("Owner", esc(p["owner"])),
     propRow("Created", esc(day(p["created_at"], timeZone))),
     propRow("Updated", esc(day(p["updated_at"], timeZone))),
     propRow("Reviewed", p["reviewed"] ? esc(day(p["reviewed"], timeZone)) : '<span class="hint">not yet</span>'),
   ];
-  return `<details class="card properties" open><summary>${icon("tag", 16)} Properties</summary><table class="props"><tbody>${rows.join("")}</tbody></table></details>`;
+  return `<details class="card properties"><summary>${icon("tag", 16)} Details</summary><table class="props"><tbody>${rows.join("")}</tbody></table></details>`;
 }
 
 function linkItem(l: Row): string {
@@ -118,14 +127,27 @@ export function lastChangeHtml(p: Row, history: readonly Row[], timeZone?: strin
 
 export type ViewActions ={ readonly pinForm: string; readonly reviewForm: string; readonly reindexForm: string };
 
-export function pageViewHtml(
-  p: Row, drawer: DrawerDef | undefined, links: Row | null, actions: ViewActions, history: readonly Row[] = [], share = "", timeZone?: string,
-): string {
+export type PageViewContext = {
+  readonly back: string;
+  readonly history?: readonly Row[];
+  readonly share?: string;
+  readonly timeZone?: string;
+};
+
+function actionBar(id: string, actions: ViewActions): string {
+  const more = `<details class="more"><summary>More</summary><div class="more-buttons"><a class="button secondary" href="/app/pages/${esc(id)}/history">${icon("clock", 16)}<span>History</span></a>${actions.reindexForm}</div></details>`;
+  return `<div class="page-actions"><a class="button" href="/app/pages/${esc(id)}/edit">${icon("template", 16)}<span>Edit</span></a>${actions.pinForm}${actions.reviewForm}${more}</div>`;
+}
+
+/** One page, top to bottom: back link, buttons, lead, facts, last change, text, links, who reads it, details. */
+export function pageViewHtml(p: Row, drawer: DrawerDef | undefined, links: Row | null, actions: ViewActions, ctx: PageViewContext): string {
   const id = str(p["id"]);
   const pending = p["summary_pending"] === true ? ' <span class="badge warn">summary pending</span>' : "";
-  const bar = `<div class="page-actions"><a class="button" href="/app/pages/${esc(id)}/edit">${icon("template", 16)}<span>Edit</span></a><a class="button secondary" href="/app/pages/${esc(id)}/history">${icon("clock", 16)}<span>History</span></a>${actions.pinForm}${actions.reviewForm}${actions.reindexForm}</div>`;
-  const crumb = `<p class="hint crumbs"><a href="/app/knowledge">Reading room</a> / <a href="/app/knowledge/${esc(p["drawer"])}">${esc(drawer?.label ?? p["drawer"])}</a>${pending}</p>`;
-  return `${crumb}${bar}${lastChangeHtml(p, history, timeZone)}<div class="page-grid"><div class="page-main">${propertiesHtml(p, drawer, timeZone)}${share}<article class="card markdown">${renderMarkdown(str(p["body"]))}</article></div>${linksPanelHtml(links)}</div>`;
+  const shelf = esc(drawer?.label ?? p["drawer"]);
+  const crumb = `<p class="hint crumbs"><a href="${esc(ctx.back)}">← Back to ${shelf}</a>${pending}</p>`;
+  const lead = p["description"] ? `<p class="lead">${esc(p["description"])}</p>` : "";
+  const read = `<div class="page-read">${lead}${factsHtml(p, drawer, ctx.timeZone)}${lastChangeHtml(p, ctx.history ?? [], ctx.timeZone)}<article class="card markdown">${renderMarkdown(str(p["body"]))}</article></div>`;
+  return `${crumb}${actionBar(id, actions)}${read}${linksPanelHtml(links)}${ctx.share ?? ""}${detailsHtml(p, drawer, ctx.timeZone)}`;
 }
 
 // ── the edit form ───────────────────────────────────────────────────────────
@@ -157,7 +179,7 @@ export function editFormHtml(p: Row, drawer: DrawerDef | undefined, csrf: string
 <label for="title">Title</label><input type="text" id="title" name="title" value="${esc(p["title"])}" maxlength="300" required>
 <label for="description">Description</label><input type="text" id="description" name="description" value="${esc(p["description"])}" maxlength="500">
 <label for="status">Status</label><select id="status" name="status">${statusOpts}</select>
-<label for="aliases">Aliases <span class="prop-kind">comma separated</span></label><input type="text" id="aliases" name="aliases" value="${esc(strs(p["aliases"]).join(", "))}" maxlength="4000">
+<label for="aliases">Other names <span class="prop-kind">comma separated</span></label><input type="text" id="aliases" name="aliases" value="${esc(strs(p["aliases"]).join(", "))}" maxlength="4000">
 <label for="tags">Tags <span class="prop-kind">comma separated</span></label><input type="text" id="tags" name="tags" value="${esc(strs(p["tags"]).join(", "))}" maxlength="4000">
 <label for="related">Related <span class="prop-kind">page keys, comma separated</span></label><input type="text" id="related" name="related" value="${esc(strs(p["related"]).join(", "))}" maxlength="10000">
 ${drawerFields}

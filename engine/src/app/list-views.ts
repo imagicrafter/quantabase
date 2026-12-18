@@ -66,7 +66,6 @@ type ViewTable = {
   readonly def: DrawerDef;
   readonly timeZone?: string;
   readonly today: string;
-  readonly open: string | null;
   readonly pageHref: (id: string) => string;
 };
 
@@ -77,7 +76,7 @@ function tableHtml(t: ViewTable, group: ViewGroup<Row>): string {
       const id = String(r["id"] ?? "");
       const f = fieldsOf(r);
           const late = !group.closed && flagsOverdue(t.plan) && t.plan.sort !== undefined && isOverdue(f[t.plan.sort], t.today);
-      const cls = [late ? "overdue" : "", t.open === id ? "current" : ""].filter(Boolean).join(" ");
+      const cls = late ? "overdue" : "";
       const badge = late ? ' <span class="badge warn">overdue</span>' : "";
       return `<tr${cls ? ` class="${cls}"` : ""}><td><a href="${esc(t.pageHref(id))}">${esc(r["title"])}</a>${badge}</td>${t.cols.map((c) => `<td>${esc(cellText(t.def.fields.find((x) => x.name === c)?.kind, f[c], t.timeZone))}</td>`).join("")}</tr>`;
     })
@@ -92,7 +91,6 @@ export type ViewPaneInput = {
   readonly listColumns: readonly string[];
   readonly nowMs: number;
   readonly timeZone?: string;
-  readonly open: string | null;
   readonly pageHref: (id: string) => string;
 };
 
@@ -109,7 +107,6 @@ export function viewPaneHtml(input: ViewPaneInput): string {
     def: input.def,
     ...(input.timeZone ? { timeZone: input.timeZone } : {}),
     today: todayIso(input.nowMs, input.timeZone),
-    open: input.open,
     pageHref: input.pageHref,
   };
   let left = VIEW_ROWS;

@@ -100,7 +100,6 @@ describe("the Knowledge screens", () => {
     expect(html).toMatch(/rel="next"/);
     expect(html).toMatch(/<strong aria-current="page">2<\/strong>/);
     expect(html).toContain('class="chip link on"');
-    expect(html).toContain("Pick a page on the left");
     expect(html).not.toMatch(/New page|Create/);
     clean(html);
   });
@@ -122,25 +121,32 @@ describe("the Knowledge screens", () => {
     expect(w.fake.calls.find((c) => c.fn === "drawerPages")?.args[1]).toMatchObject({ sort: "updated", desc: true, limit: 50, offset: 0, topic: null });
   });
 
-  it("opens a page in the right pane (preview) and in edit mode", async () => {
+  it("a shelf row links to the page alone, with the shelf address as back", async () => {
     const w = world();
-    const view = await (await w.http.get(`/app/knowledge/organisations?page=${PAGE_ID}`, ASSERT.reader)).text();
-    expect(view).toContain('class="card properties"');
-    expect(view).toMatch(/Backlinks \(1\)/);
-    expect(view).toContain("Project &lt;X&gt;");
-    expect(view).toContain("no page yet");
-    expect(view).not.toContain("<textarea");
-    const edit = await (await w.http.get(`/app/knowledge/organisations?page=${PAGE_ID}&mode=edit`, ASSERT.reader)).text();
-    expect(edit).toContain("<textarea");
-    expect(edit).toMatch(/<select id="f_role" name="f_role">/);
-    clean(edit);
+    const html = await (await w.http.get("/app/knowledge/organisations?q=acme&sort=title&dir=asc", ASSERT.reader)).text();
+    const back = encodeURIComponent("/app/knowledge/organisations?q=acme&sort=title");
+    expect(html).toContain(`href="/app/pages/${PAGE_ID}?back=${back}"`);
+    expect(html).not.toContain("page-table\"><thead><tr><th>Key");
   });
 
-  it("panes collapse by a link, no script", async () => {
+  it("an old ?page= link redirects to the page alone, and mode=edit to the edit page", async () => {
     const w = world();
-    const html = await (await w.http.get("/app/knowledge/organisations?list=closed", ASSERT.reader)).text();
-    expect(html).toContain("list-closed");
-    expect(html).toMatch(/class="pane-toggle" href="\/app\/knowledge\/organisations">Expand/);
+    const res = await w.http.get(`/app/knowledge/organisations?q=acme&page=${PAGE_ID}&list=closed`, ASSERT.reader);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(`/app/pages/${PAGE_ID}?back=${encodeURIComponent("/app/knowledge/organisations?q=acme")}`);
+    const edit = await w.http.get(`/app/knowledge/organisations?page=${PAGE_ID}&mode=edit`, ASSERT.reader);
+    expect(edit.status).toBe(302);
+    expect(edit.headers.get("location")).toBe(`/app/pages/${PAGE_ID}/edit`);
+  });
+
+  it("the shelf screen has no panes, no Collapse link, and no page fetches; list=closed changes nothing", async () => {
+    const w = world();
+    const html = await (await w.http.get("/app/knowledge/organisations?list=closed&view=closed", ASSERT.reader)).text();
+    expect(html).not.toMatch(/pane|Collapse|Expand|Open alone|Preview/);
+    expect(html).toContain('class="page-table"');
+    const plain = await (await world().http.get("/app/knowledge/organisations", ASSERT.reader)).text();
+    expect(html).toBe(plain.replace(/value="[^"]*csrf[^"]*"/g, ""));
+    expect(w.fake.calls.some((c) => ["pageView", "pageLinks", "history", "shareState"].includes(c.fn))).toBe(false);
   });
 
   it("an unknown drawer with no pages is 404, a bad id is 404", async () => {
@@ -215,7 +221,72 @@ describe("plain words on screen", () => {
     const html = await (await w.http.get(`/app/pages/${PAGE_ID}/edit`, ASSERT.reader)).text();
     expect(html).toContain("comma separated");
     expect(html).toContain("page keys, comma separated");
+    expect(html).toContain("Other names");
+    expect(html).not.toContain("Aliases");
     expect(html).not.toMatch(/prop-kind">(text|date|enum|key|number|email|url)</);
+  });
+});
+
+describe("one page: page first", () => {
+  const pageHtml = async (w: ReturnType<typeof world>, query = "") => (await w.http.get(`/app/pages/${PAGE_ID}${query}`, ASSERT.reader)).text();
+
+  it("the text comes before Details, and Details is closed", async () => {
+    const w = world();
+    w.fake.state.page = { ...w.fake.state.page, body: "Body text here", fields: { role: "client" } };
+    const html = await pageHtml(w);
+    expect(html.indexOf("Body text here")).toBeGreaterThan(0);
+    expect(html.indexOf("Body text here")).toBeLessThan(html.indexOf("Details</summary>"));
+    expect(html).toMatch(/<details class="card properties"><summary>[^<]*(<svg[\s\S]*?<\/svg>)?\s*Details<\/summary>/);
+    expect(html.indexOf('class="links-panel"') > html.indexOf("Body text here") || html.indexOf("links-panel") > html.indexOf("Body text here")).toBe(true);
+  });
+
+  it("the facts strip holds only fields with a value, under their plain labels", async () => {
+    const w = world();
+    w.fake.state.page = { ...w.fake.state.page, fields: { role: "client", last_contact: "" } };
+    const html = await pageHtml(w);
+    const facts = /<dl class="facts">([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
+    expect(facts).toContain("Role");
+    expect(facts).toContain("client");
+    expect(facts).not.toContain("Last contact");
+    w.fake.state.page = { ...w.fake.state.page, fields: {} };
+    expect(await pageHtml(w)).not.toContain('class="facts"');
+  });
+
+  it("the description is one lead line", async () => {
+    const w = world();
+    w.fake.state.page = { ...w.fake.state.page, description: "A short line" };
+    expect(await pageHtml(w)).toContain('<p class="lead">A short line</p>');
+  });
+
+  it("Back goes where back says; another site or // falls back to the shelf", async () => {
+    const w = world();
+    const good = encodeURIComponent("/app/knowledge/organisations?q=acme&p=2");
+    expect(await pageHtml(w, `?back=${good}`)).toContain('href="/app/knowledge/organisations?q=acme&amp;p=2"');
+    for (const bad of ["https://evil.example/x", "//evil.example/x"]) {
+      const html = await pageHtml(w, `?back=${encodeURIComponent(bad)}`);
+      expect(html).not.toContain("evil.example");
+      expect(html).toContain('href="/app/knowledge/organisations"');
+    }
+    expect(await pageHtml(w)).toMatch(/← Back to /);
+  });
+
+  it("the shelf is marked current in the sidebar while a page is open", async () => {
+    const w = world();
+    const html = await pageHtml(w);
+    expect(html).toMatch(/<a class="tree-link active" href="\/app\/knowledge\/organisations" aria-current="page">/);
+  });
+
+  it("an administrator finds Re-index and Repair inside More; a reader finds neither", async () => {
+    const w = world();
+    const reader = await pageHtml(w);
+    expect(reader).not.toContain("/setup/indexing/reindex");
+    expect(reader).not.toContain("/setup/repair");
+    expect(reader).toMatch(/<details class="more"><summary>More<\/summary>[\s\S]*History/);
+    w.deps.store.whoami = async () => ({ role: "administrator", is_owner: true });
+    const admin = await pageHtml(w);
+    const more = /<details class="more">([\s\S]*?)<\/details>/.exec(admin)?.[1] ?? "";
+    expect(more).toContain("/setup/indexing/reindex");
+    expect(more).toContain("/setup/repair");
   });
 });
 
@@ -395,11 +466,11 @@ describe("one page", () => {
     expect(priv).not.toContain("Share via tag");
   });
 
-  it("the drawer pane shows who reads the open page too", async () => {
+  it("the page screen shows who reads it, and keeps the person on the page after a form", async () => {
     const w = world();
-    const html = await (await w.http.get(`/app/knowledge/organisations?page=${PAGE_ID}`, ASSERT.reader)).text();
+    const html = await (await w.http.get(`/app/pages/${PAGE_ID}?back=${encodeURIComponent("/app/knowledge/organisations?q=a")}`, ASSERT.reader)).text();
     expect(html).toContain("Who reads this");
-    expect(html).toContain('name="back" value="/app/knowledge/organisations');
+    expect(html).toContain(`name="back" value="/app/pages/${PAGE_ID}?back=`);
   });
 
   it("saves properties checked against the drawer schema, through the hash-checked write", async () => {
