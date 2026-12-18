@@ -52,6 +52,24 @@ function typedValue(def: DrawerDef["fields"][number] | undefined, value: unknown
   }
 }
 
+export type CheckedState = "checked" | "changed" | "unchecked";
+
+/** Checked: a person marked it (status current, reviewed set) and it has not changed since. */
+export function checkedState(p: Row): CheckedState {
+  const reviewed = Date.parse(str(p["reviewed"]));
+  if (p["status"] !== "current" || Number.isNaN(reviewed)) return "unchecked";
+  const updated = Date.parse(str(p["updated_at"]));
+  return !Number.isNaN(updated) && updated > reviewed ? "changed" : "checked";
+}
+
+/** One plain line: "Checked 3 Dec 2026.", "Checked 3 Dec 2026, changed since." or "Not checked yet.". */
+export function trustHtml(p: Row, timeZone?: string): string {
+  const state = checkedState(p);
+  if (state === "unchecked") return '<p class="trust">Not checked yet.</p>';
+  const on = esc(day(p["reviewed"], timeZone));
+  return state === "changed" ? `<p class="trust warn">Checked ${on}, changed since.</p>` : `<p class="trust">Checked ${on}.</p>`;
+}
+
 function propRow(label: string, value: string): string {
   return `<tr><th scope="row"><span class="prop-name">${esc(label)}</span></th><td>${value}</td></tr>`;
 }
@@ -77,7 +95,6 @@ export function detailsHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: st
   const rows = [
     propRow("Key", `<code>${esc(p["key"])}</code>`),
     propRow("Shelf", chip(str(p["drawer"]))),
-    propRow("Page status", chip(str(p["status"]), undefined, "chip enum")),
     propRow("Other names", chips(strs(p["aliases"]))),
     propRow("Tags", chips(strs(p["tags"]))),
     propRow("Related", chips(strs(p["related"]), true)),
@@ -86,7 +103,7 @@ export function detailsHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: st
     propRow("Owner", esc(p["owner"])),
     propRow("Created", esc(day(p["created_at"], timeZone))),
     propRow("Updated", esc(day(p["updated_at"], timeZone))),
-    propRow("Reviewed", p["reviewed"] ? esc(day(p["reviewed"], timeZone)) : '<span class="hint">not yet</span>'),
+    propRow("Checked", checkedState(p) === "unchecked" ? '<span class="hint">not yet</span>' : esc(day(p["reviewed"], timeZone))),
   ];
   return `<details class="card properties"><summary>${icon("tag", 16)} Details</summary><table class="props"><tbody>${rows.join("")}</tbody></table></details>`;
 }
@@ -147,7 +164,7 @@ export function pageViewHtml(p: Row, drawer: DrawerDef | undefined, links: Row |
   const crumb = `<p class="hint crumbs"><a href="${esc(ctx.back)}">← Back to ${shelf}</a>${pending}</p>`;
   const lead = p["description"] ? `<p class="lead">${esc(p["description"])}</p>` : "";
   const text = `<article class="card markdown">${renderMarkdown(str(p["body"]))}</article>`;
-  const read = `${lead}${factsHtml(p, drawer, ctx.timeZone)}${lastChangeHtml(p, ctx.history ?? [], ctx.timeZone)}${text}${linksPanelHtml(links)}${ctx.share ?? ""}${detailsHtml(p, drawer, ctx.timeZone)}`;
+  const read = `${lead}${factsHtml(p, drawer, ctx.timeZone)}${trustHtml(p, ctx.timeZone)}${lastChangeHtml(p, ctx.history ?? [], ctx.timeZone)}${text}${linksPanelHtml(links)}${ctx.share ?? ""}${detailsHtml(p, drawer, ctx.timeZone)}`;
   return `${crumb}${actionBar(id, ctx.back, actions)}<div class="page-read">${read}</div>`;
 }
 
@@ -170,7 +187,6 @@ function fieldInput(def: DrawerDef["fields"][number], value: unknown): string {
 export function editFormHtml(p: Row, drawer: DrawerDef | undefined, csrf: string, timeZone?: string, back?: string): string {
   const id = str(p["id"]);
   const fields = object(p["fields"]);
-  const statusOpts = STATUSES.map((s) => `<option value="${s}"${p["status"] === s ? " selected" : ""}>${s}</option>`).join("");
   const drawerFields = drawer
     ? drawer.fields.map((d) => fieldInput(d, fields[d.name])).join("")
     : '<p class="hint">This shelf is not in the chosen templates, so its fields are kept as they are.</p>';
@@ -179,7 +195,6 @@ export function editFormHtml(p: Row, drawer: DrawerDef | undefined, csrf: string
 <p class="hint">Key <code>${esc(p["key"])}</code> · owner ${esc(p["owner"])} · created ${esc(day(p["created_at"], timeZone))} (these do not change here).</p>
 <label for="title">Title</label><input type="text" id="title" name="title" value="${esc(p["title"])}" maxlength="300" required>
 <label for="description">Description</label><input type="text" id="description" name="description" value="${esc(p["description"])}" maxlength="500">
-<label for="status">Status</label><select id="status" name="status">${statusOpts}</select>
 <label for="aliases">Other names <span class="prop-kind">comma separated</span></label><input type="text" id="aliases" name="aliases" value="${esc(strs(p["aliases"]).join(", "))}" maxlength="4000">
 <label for="tags">Tags <span class="prop-kind">comma separated</span></label><input type="text" id="tags" name="tags" value="${esc(strs(p["tags"]).join(", "))}" maxlength="4000">
 <label for="related">Related <span class="prop-kind">page keys, comma separated</span></label><input type="text" id="related" name="related" value="${esc(strs(p["related"]).join(", "))}" maxlength="10000">
@@ -208,7 +223,7 @@ export function editedProperties(
   drawer: DrawerDef | undefined,
 ): Row | string {
   const status = form["status"] ?? str(current["status"]);
-  if (!(STATUSES as readonly string[]).includes(status)) return "Status must be draft, unreviewed or current.";
+  if (!(STATUSES as readonly string[]).includes(status)) return "That status is not allowed.";
   const aliases = splitList(form["aliases"] ?? "", "aliases", false, ALIAS_ITEM);
   if (typeof aliases === "string") return aliases;
   const tags = splitList(form["tags"] ?? "", "tags", false);

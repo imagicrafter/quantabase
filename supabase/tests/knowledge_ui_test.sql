@@ -49,10 +49,10 @@ begin
     assert not has_function_privilege('anon', 'workspace.app_knowledge_tree(text)', 'execute'), 'anon workspace.app_knowledge_tree';
     assert not has_function_privilege('authenticated', 'workspace.app_knowledge_tree(text)', 'execute'), 'authenticated workspace.app_knowledge_tree';
     assert not has_function_privilege('kb_ingest', 'workspace.app_knowledge_tree(text)', 'execute'), 'kb_ingest workspace.app_knowledge_tree';
-    assert has_function_privilege('kb_engine', 'workspace.app_drawer_pages(text, text, text, text, text, boolean, integer, integer)', 'execute'), 'kb_engine workspace.app_drawer_pages';
-    assert not has_function_privilege('anon', 'workspace.app_drawer_pages(text, text, text, text, text, boolean, integer, integer)', 'execute'), 'anon workspace.app_drawer_pages';
-    assert not has_function_privilege('authenticated', 'workspace.app_drawer_pages(text, text, text, text, text, boolean, integer, integer)', 'execute'), 'authenticated workspace.app_drawer_pages';
-    assert not has_function_privilege('kb_ingest', 'workspace.app_drawer_pages(text, text, text, text, text, boolean, integer, integer)', 'execute'), 'kb_ingest workspace.app_drawer_pages';
+    assert has_function_privilege('kb_engine', 'workspace.app_drawer_pages(text, text, text, text, text, boolean, integer, integer, boolean)', 'execute'), 'kb_engine workspace.app_drawer_pages';
+    assert not has_function_privilege('anon', 'workspace.app_drawer_pages(text, text, text, text, text, boolean, integer, integer, boolean)', 'execute'), 'anon workspace.app_drawer_pages';
+    assert not has_function_privilege('authenticated', 'workspace.app_drawer_pages(text, text, text, text, text, boolean, integer, integer, boolean)', 'execute'), 'authenticated workspace.app_drawer_pages';
+    assert not has_function_privilege('kb_ingest', 'workspace.app_drawer_pages(text, text, text, text, text, boolean, integer, integer, boolean)', 'execute'), 'kb_ingest workspace.app_drawer_pages';
     assert has_function_privilege('kb_engine', 'workspace.app_page_view(text, uuid)', 'execute'), 'kb_engine workspace.app_page_view';
     assert not has_function_privilege('anon', 'workspace.app_page_view(text, uuid)', 'execute'), 'anon workspace.app_page_view';
     assert not has_function_privilege('authenticated', 'workspace.app_page_view(text, uuid)', 'execute'), 'authenticated workspace.app_page_view';
@@ -162,6 +162,18 @@ begin
     assert not workspace.app_page_mark_reviewed('ku-eve@example.com', v_org), 'eve cannot mark ann''s';
     assert workspace.app_page_mark_reviewed('ku-ann@example.com', v_org), 'mark reviewed';
     assert (select reviewed is not null and status = 'current' from workspace.pages where id = v_org), 'reviewed set';
+
+    -- checked: marking reviewed leaves updated_at alone, so the page reads as checked, not changed
+    assert (select reviewed >= updated_at from workspace.pages where id = v_org), 'checked, not changed';
+    v := workspace.app_drawer_pages('ku-ann@example.com', 'organisations', null, null, 'updated', true, 0, 50, true);
+    assert (v->>'total')::int = 0, 'a checked page is not in "not checked yet"';
+    assert (workspace.app_drawer_pages('ku-ann@example.com', 'organisations', null, null, 'updated', true, 0, 50)->>'total')::int = 1, 'no filter by default';
+    update workspace.pages set updated_at = reviewed + interval '1 minute' where id = v_org;
+    v := workspace.app_drawer_pages('ku-ann@example.com', 'organisations', null, null, 'updated', true, 0, 50, true);
+    assert (v->>'total')::int = 1, 'changed since checked is back in "not checked yet"';
+    v := workspace.app_drawer_pages('ku-ann@example.com', 'people', null, null, 'title', false, 0, 10, true);
+    assert (v->>'total')::int = 30, 'never-checked pages are all listed';
+    assert jsonb_array_length(v->'rows') = 10, 'the filter pages in the database';
 
     -- indexing: administrators only
     assert pg_temp.raises($q$select workspace.app_indexing('ku-ann@example.com')$q$, '42501');

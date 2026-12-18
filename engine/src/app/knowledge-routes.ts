@@ -10,8 +10,8 @@ import { homeHtml, resultsHtml, type PageLink } from "./knowledge-home.js";
 import { cellText, fieldLabel } from "./labels.js";
 import { chosenDrawers, DRAWER_ID } from "./knowledge.js";
 import { rowsOptionsFor, viewPaneHtml, viewTabsHtml } from "./list-views.js";
-import { editFormHtml, pageViewHtml } from "./page-view.js";
-import type { DrawerQuery, Row } from "./store.js";
+import { checkedState, editFormHtml, pageViewHtml } from "./page-view.js";
+import { AppMissingFunctionError, type DrawerQuery, type Row } from "./store.js";
 import { shareHtml, shareStateOf } from "./share-view.js";
 
 /**
@@ -85,10 +85,11 @@ export function parseQuery(c: Context, drawer: string): DrawerQuery & { pageNo: 
   const desc = dir === undefined ? sort === "updated" : dir !== "asc";
   const sizeRaw = Number(c.req.query("size") ?? 50);
   const limit = (PAGE_SIZES as readonly number[]).includes(sizeRaw) ? sizeRaw : 50;
+  const unchecked = c.req.query("checked") === "no";
   const pageNo = Math.max(1, Math.min(10_000, Math.floor(Number(c.req.query("p") ?? 1)) || 1));
   return {
     drawer, query: q || null, topic: /^[a-z0-9][a-z0-9_-]{0,62}$/.test(topic) ? topic : null,
-    sort, desc, limit, offset: (pageNo - 1) * limit, pageNo,
+    sort, desc, limit, offset: (pageNo - 1) * limit, pageNo, unchecked,
   };
 }
 
@@ -97,7 +98,7 @@ type View = DrawerQuery & { pageNo: number; lv: string | null };
 /** The drawer address with some parameters changed (null removes one). */
 export function drawerHref(v: View, change: Readonly<Record<string, string | number | null>> = {}): string {
   const base: Record<string, string | number | null> = {
-    lv: v.lv, q: v.query, topic: v.topic, sort: v.sort === "updated" ? null : v.sort,
+    lv: v.lv, q: v.query, topic: v.topic, checked: v.unchecked ? "no" : null, sort: v.sort === "updated" ? null : v.sort,
     dir: v.desc === (v.sort === "updated") ? null : v.desc ? "desc" : "asc",
     size: v.limit === 50 ? null : v.limit, p: v.pageNo === 1 ? null : v.pageNo,
   };
@@ -150,13 +151,21 @@ function tabs(v: View, def: DrawerDef | undefined): string {
   return viewTabsHtml(def, v.lv, (lv) => drawerHref({ ...v, lv, query: null, sort: "updated", desc: true, pageNo: 1 }, { mode: null }));
 }
 
+/** The filter row: Not checked yet, then the topics (when there are any). */
+function chipsRow(v: View, topics: readonly string[]): string {
+  const chip = (on: boolean, href: string, label: string) => `<a class="chip link${on ? " on" : ""}" href="${esc(href)}">${label}</a>`;
+  const checked = chip(v.unchecked, drawerHref(v, { checked: v.unchecked ? null : "no", p: null }), "Not checked yet");
+  const all = topics.length === 0 ? [] : [chip(v.topic === null, drawerHref(v, { topic: null, p: null }), "All topics"), ...topics.map((t) => chip(v.topic === t, drawerHref(v, { topic: t, p: null }), esc(t)))];
+  return `<p class="chips">${[checked, ...all].join(" ")}</p>`;
+}
+
 function listPane(v: View, def: DrawerDef | undefined, result: Row, timeZone?: string): string {
   const rows = Array.isArray(result["rows"]) ? (result["rows"] as Row[]) : [];
   const total = Number(result["total"] ?? 0);
   const cols = listColumns(def);
   const topics = strs(result["topics"]);
-  const chipsHtml = topics.length === 0 ? "" : `<p class="chips">${[`<a class="chip link${v.topic === null ? " on" : ""}" href="${esc(drawerHref(v, { topic: null, p: null }))}">All topics</a>`, ...topics.map((t) => `<a class="chip link${v.topic === t ? " on" : ""}" href="${esc(drawerHref(v, { topic: t, p: null }))}">${esc(t)}</a>`)].join(" ")}</p>`;
-  const keep = (["sort", "dir", "size", "topic"] as const)
+  const chipsHtml = chipsRow(v, topics);
+  const keep = (["sort", "dir", "size", "topic", "checked"] as const)
     .map((k) => {
       const val = new URL(`http://x${drawerHref(v)}`).searchParams.get(k);
       return val ? hidden(k, val) : "";
@@ -196,11 +205,23 @@ export function pageActions(me: Allowed, deps: ScreenDeps, p: Row, back: string)
   const adminCsrf = deps.csrf.token(me.email, "indexing");
   return {
     pinForm: form(`/app/pages/${id}/pin`, hidden("pin", pinned ? "no" : "yes"), pinned ? "Unpin" : "Pin"),
-    reviewForm: p["status"] === "current" && p["reviewed"] ? "" : form(`/app/pages/${id}/reviewed`, "", "Mark reviewed"),
+    reviewForm: checkedState(p) === "checked" ? "" : form(`/app/pages/${id}/reviewed`, "", "Mark as checked"),
     reindexForm: isAdmin
       ? `<form method="post" action="/setup/indexing/reindex" class="inline">${hidden("csrf", adminCsrf)}${hidden("page", id)}<button type="submit" class="secondary">Re-index</button></form>${repairLink(p)}`
       : "",
   };
+}
+
+const NEEDS_UPDATE = "This filter needs a database update. Ask an administrator to open Settings > Database.";
+
+/** The shelf's page list. A database without 0102 cannot filter: give the plain list and say so. */
+async function shelfPages(deps: ScreenDeps, email: string, q: DrawerQuery): Promise<{ result: Row; outdated: boolean }> {
+  try {
+    return { result: await deps.store.drawerPages(email, q), outdated: false };
+  } catch (err) {
+    if (!(q.unchecked && err instanceof AppMissingFunctionError)) throw err;
+    return { result: await deps.store.drawerPages(email, { ...q, unchecked: false }), outdated: true };
+  }
 }
 
 export const knowledgeDrawer: Handler = async (c, me, deps) => {
@@ -213,8 +234,8 @@ export const knowledgeDrawer: Handler = async (c, me, deps) => {
   const v: View = { ...parsed, lv: plan ? plan.name : null };
   const open = c.req.query("page") ?? "";
   if (UUID.test(open)) return c.redirect(c.req.query("mode") === "edit" ? `/app/pages/${open}/edit` : pageLink(v, open), 302);
-  const [result, viewRows] = await Promise.all([
-    plan ? Promise.resolve<Row>({ total: 1 }) : deps.store.drawerPages(me.email, parsed),
+  const [{ result, outdated }, viewRows] = await Promise.all([
+    plan ? Promise.resolve({ result: { total: 1 } as Row, outdated: false }) : shelfPages(deps, me.email, parsed),
     plan
       ? deps.store.entityRows(me.email, [id], rowsOptionsFor(plan)).then(
           (got) => (v.topic ? { ...got, rows: got.rows.filter((r) => strs(r["topics"]).includes(v.topic ?? "")) } : got),
@@ -227,7 +248,7 @@ export const knowledgeDrawer: Handler = async (c, me, deps) => {
   const list = plan && def
     ? tabs(v, def) + viewPaneHtml({ plan, def, rows: viewRows, listColumns: listColumns(def), nowMs: deps.now(), ...(deps.timeZone ? { timeZone: deps.timeZone } : {}), pageHref: (pid) => pageLink(v, pid) })
     : listPane(v, def, result, deps.timeZone);
-  const body = `<p class="hint crumbs"><a href="/app/knowledge">Reading room</a> / ${esc(label)} · ${esc(ASK_CLAUDE)}</p><div class="card shelf">${list}</div>`;
+  const body = `<p class="hint crumbs"><a href="/app/knowledge">Reading room</a> / ${esc(label)} · ${esc(ASK_CLAUDE)}</p><div class="card shelf">${outdated ? `<p class="hint warn">${esc(NEEDS_UPDATE)}</p>` : ""}${list}</div>`;
   return show(c, `/app/knowledge/${id}`, label, body);
 };
 

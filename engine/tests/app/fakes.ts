@@ -357,6 +357,9 @@ export function createFakeStore() {
     },
     drawerPages: async (email, q) => {
       rec("drawerPages", email, q);
+      const page = state.page;
+      const checked = page["status"] === "current" && !!page["reviewed"] && String(page["updated_at"]) <= String(page["reviewed"]);
+      if (q.unchecked && checked) return { total: 0, rows: [], topics: [], offset: q.offset, limit: q.limit };
       const rows = email === READER && q.drawer === "organisations"
         ? [{ id: PAGE_ID, key: "acme.com", title: "Acme <Corp>", status: "current", topics: ["clients"], fields: { role: "client", last_contact: "2026-11-01" }, updated_at: "2026-01-01T00:00:00Z", stale: true, summary_pending: false }]
         : [];
@@ -377,7 +380,7 @@ export function createFakeStore() {
     pageView: async (email, id) => {
       rec("pageView", email, id);
       return email === READER && id === PAGE_ID
-        ? { ...state.page, owner: READER, created_at: "2026-11-01T00:00:00Z", reviewed: null, pinned: state.pinned, summary_pending: true }
+        ? { reviewed: null, ...state.page, owner: READER, created_at: "2026-11-01T00:00:00Z", pinned: state.pinned, summary_pending: true }
         : null;
     },
     pageLinks: async (email, id) => {
