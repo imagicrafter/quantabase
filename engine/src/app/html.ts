@@ -64,3 +64,33 @@ export function when(value: unknown): string {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? "" : d.toISOString().replace("T", " ").slice(0, 16) + " UTC";
 }
+
+const ISO_START = /^\d{4}-\d{2}-\d{2}[T ]/;
+const PLAIN_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function dayIn(d: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone }).format(d);
+  } catch {
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d);
+  }
+}
+
+/**
+ * A date or timestamp as "16 Dec 2026". A plain YYYY-MM-DD is that same
+ * calendar day in any zone; a timestamp is moved into `timeZone`. Anything
+ * that is not a date comes back as it was (the caller escapes it).
+ */
+export function day(value: unknown, timeZone = "UTC"): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value !== "string") return String(value);
+  const m = PLAIN_DAY.exec(value);
+  if (m) {
+    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    const real = d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]);
+    return real ? dayIn(d, "UTC") : value;
+  }
+  if (!ISO_START.test(value)) return value;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : dayIn(d, timeZone);
+}

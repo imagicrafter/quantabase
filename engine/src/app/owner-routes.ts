@@ -90,7 +90,7 @@ const home: Handler = async (c, me) => {
 <ul>
 <li><a href="/app/reviews">Waiting for your yes</a>: ${esc(who["pending_reviews"] ?? 0)}</li>
 <li><a href="/app/flagged">Flagged items</a>: ${esc(who["flagged"] ?? 0)}</li>
-<li><a href="/app/knowledge">Knowledge</a>: ${esc(who["pages"] ?? 0)} pages in drawers</li>
+<li><a href="/app/knowledge">Reading room</a>: ${esc(who["pages"] ?? 0)} pages</li>
 <li><a href="/app/duplicates">Possible duplicates</a>: pages that look like the same thing</li>
 <li><a href="/app/sources">Sources</a>: your accounts and the rules that decide what is kept</li>
 </ul>`);

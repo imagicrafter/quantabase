@@ -12,6 +12,7 @@ import {
   type ViewPlan,
 } from "../entities/views.js";
 import { card, esc } from "./html.js";
+import { cellText, fieldLabel } from "./labels.js";
 import { drawerIcon, icon } from "./icons.js";
 import { ENTITY_ROWS_CAP, type EntityRows, type Row } from "./store.js";
 
@@ -62,13 +63,15 @@ function viewColumns(plan: ViewPlan, def: DrawerDef, listColumns: readonly strin
 type ViewTable = {
   readonly plan: ViewPlan;
   readonly cols: readonly string[];
+  readonly def: DrawerDef;
+  readonly timeZone?: string;
   readonly today: string;
   readonly open: string | null;
   readonly pageHref: (id: string) => string;
 };
 
 function tableHtml(t: ViewTable, group: ViewGroup<Row>): string {
-  const head = `<tr><th>Title</th>${t.cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`;
+  const head = `<tr><th>Title</th>${t.cols.map((c) => `<th>${esc(fieldLabel(c))}</th>`).join("")}</tr>`;
   const body = group.rows
     .map((r) => {
       const id = String(r["id"] ?? "");
@@ -76,7 +79,7 @@ function tableHtml(t: ViewTable, group: ViewGroup<Row>): string {
           const late = !group.closed && flagsOverdue(t.plan) && t.plan.sort !== undefined && isOverdue(f[t.plan.sort], t.today);
       const cls = [late ? "overdue" : "", t.open === id ? "current" : ""].filter(Boolean).join(" ");
       const badge = late ? ' <span class="badge warn">overdue</span>' : "";
-      return `<tr${cls ? ` class="${cls}"` : ""}><td><a href="${esc(t.pageHref(id))}">${esc(r["title"])}</a>${badge}</td>${t.cols.map((c) => `<td>${esc(f[c] ?? "")}</td>`).join("")}</tr>`;
+      return `<tr${cls ? ` class="${cls}"` : ""}><td><a href="${esc(t.pageHref(id))}">${esc(r["title"])}</a>${badge}</td>${t.cols.map((c) => `<td>${esc(cellText(t.def.fields.find((x) => x.name === c)?.kind, f[c], t.timeZone))}</td>`).join("")}</tr>`;
     })
     .join("");
   return `<div class="table-wrap"><table class="page-table">${`<thead>${head}</thead>`}<tbody>${body}</tbody></table></div>`;
@@ -103,6 +106,8 @@ export function viewPaneHtml(input: ViewPaneInput): string {
   const t: ViewTable = {
     plan: input.plan,
     cols: viewColumns(input.plan, input.def, input.listColumns),
+    def: input.def,
+    ...(input.timeZone ? { timeZone: input.timeZone } : {}),
     today: todayIso(input.nowMs, input.timeZone),
     open: input.open,
     pageHref: input.pageHref,

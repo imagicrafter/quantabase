@@ -65,7 +65,7 @@ const ALSO: Readonly<Record<string, readonly string[]>> = {
  */
 const HELPERS: Readonly<Record<string, string>> = {
   "/app": "Your library at a glance: what is new and what needs you.",
-  "/app/knowledge": "The reading room: each shelf is a topic or kind of thing, each book is a page.",
+  "/app/knowledge": "The reading room: every page you can read, sorted onto shelves.",
   "/app/pages": "Search every page you can read by its name or words in it.",
   "/app/todo": "Everything waiting for you in one list: changes to approve, held mail and look-alike pages.",
   "/app/reviews": "Changes the curator will not make without your yes.",

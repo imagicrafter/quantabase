@@ -79,19 +79,23 @@ describe("the Knowledge screens", () => {
     const w = world();
     const html = await (await w.http.get("/app/knowledge", ASSERT.reader)).text();
     expect(html).toContain("Ask your Claude to add or change knowledge; use this to check and correct it.");
-    expect(html).toContain("1235 pages in");
+    expect(html).toContain("1235 pages on");
+    expect(html).toContain("<h1>Reading room</h1>");
+    expect(html).not.toContain("drawers");
     expect(w.fake.calls.some((c) => c.fn === "pages")).toBe(false);
     clean(html);
   });
 
-  it("a drawer: paged, sorted list with drawer columns, stale flag, search and topic chips", async () => {
+  it("a shelf: paged, sorted list with shelf columns, search and topic chips", async () => {
     const w = world();
     const html = await (await w.http.get("/app/knowledge/organisations?p=2&size=25&sort=title&dir=asc&topic=clients&q=acme", ASSERT.reader)).text();
     const call = w.fake.calls.find((c) => c.fn === "drawerPages");
     expect(call?.args[1]).toMatchObject({ drawer: "organisations", query: "acme", topic: "clients", sort: "title", desc: false, limit: 25, offset: 25 });
     expect(html).toContain("120 pages");
-    expect(html).toMatch(/<th>role<\/th>/);
-    expect(html).toContain("stale");
+    expect(html).toMatch(/<th>Role<\/th>/);
+    expect(html).not.toContain("stale");
+    expect(html).not.toMatch(/<th>[^<]*<a[^>]*>Key/);
+    expect(html).toContain("Search this shelf");
     expect(html).toMatch(/rel="prev"/);
     expect(html).toMatch(/rel="next"/);
     expect(html).toMatch(/<strong aria-current="page">2<\/strong>/);
@@ -101,10 +105,11 @@ describe("the Knowledge screens", () => {
     clean(html);
   });
 
-  it("stale is only a tag (not updated in 90 days): the page is still listed and linked, and nothing is called", async () => {
+  it("a page not updated in 90 days is listed like any other, with no badge, and nothing is called", async () => {
     const w = world();
     const html = await (await w.http.get("/app/knowledge/organisations", ASSERT.reader)).text();
-    expect(html).toContain('<span class="badge warn" title="Not updated in 90 days">stale</span>');
+    expect(html).not.toContain("stale");
+    expect(html).not.toContain("summary pending");
     expect(html).toContain("Acme &lt;Corp&gt;");
     // Reading a drawer with a stale page makes no write, flag, review or re-index.
     const writes = w.fake.calls.filter((c) => !["whoami", "drawerPages", "knowledgeTree"].includes(c.fn));
@@ -169,6 +174,51 @@ describe("last change", () => {
   });
 });
 
+/** What a person reads: the page with tags, attribute values and the head dropped. */
+const visibleText = (html: string): string =>
+  html.replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+
+describe("plain words on screen", () => {
+  const banned = [/\benum\b/, /\bdue_date\b/, /\bnext_date\b/, /\bdrawers?\b/i, /\bKnowledge\b/, /\bfolders?\b/i];
+  const noJargon = (html: string) => {
+    const text = visibleText(html);
+    for (const word of banned) expect(text).not.toMatch(word);
+    expect(html).not.toContain(">enum<");
+  };
+
+  it("the reading room home, a shelf list and a page show no raw field names or type words", async () => {
+    const w = world();
+    w.fake.state.page = { ...w.fake.state.page, fields: { role: "client", last_contact: "2026-11-01" } };
+    for (const path of ["/app/knowledge", "/app/knowledge/organisations", `/app/knowledge/organisations?page=${PAGE_ID}`, `/app/pages/${PAGE_ID}`, `/app/pages/${PAGE_ID}/edit`]) {
+      const html = await (await w.http.get(path, ASSERT.reader)).text();
+      noJargon(html.replace(/Ask your Claude to add or change knowledge; use this to check and correct it\./, ""));
+    }
+  });
+
+  it("an unknown shelf says shelf", async () => {
+    const w = world();
+    const html = await (await w.http.get("/app/knowledge/nope", ASSERT.reader)).text();
+    expect(html).toContain("There is no such shelf.");
+  });
+
+  it("the page view shows none for an empty value and drops the kind words", async () => {
+    const w = world();
+    w.fake.state.page = { ...w.fake.state.page, description: "" };
+    const html = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
+    expect(html).not.toContain("prop-kind");
+    expect(html).not.toContain(">empty<");
+    expect(html).toContain('<span class="hint">none</span>');
+  });
+
+  it("the edit form keeps the hints and drops the kind words", async () => {
+    const w = world();
+    const html = await (await w.http.get(`/app/pages/${PAGE_ID}/edit`, ASSERT.reader)).text();
+    expect(html).toContain("comma separated");
+    expect(html).toContain("page keys, comma separated");
+    expect(html).not.toMatch(/prop-kind">(text|date|enum|key|number|email|url)</);
+  });
+});
+
 describe("one page", () => {
   it("shows properties typed, the body rendered, and links", async () => {
     const w = world();
@@ -176,8 +226,12 @@ describe("one page", () => {
     const html = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
     expect(html).toContain('<a class="wikilink" href="/app/open?key=pat%40acme.com">');
     expect(html).toContain("&lt;script&gt;");
-    expect(html).toMatch(/<time datetime="2026-11-01">/);
+    expect(html).toMatch(/<time datetime="2026-11-01">1 Nov 2026<\/time>/);
     expect(html).toContain("summary pending");
+    expect(html).toContain("Last contact");
+    expect(html).toContain("Other names");
+    expect(html).toContain(">Shelf<");
+    expect(html).toContain("Page status");
     expect(html).toContain('action="/app/pages/' + PAGE_ID + '/pin"');
     expect(html).not.toContain("/setup/indexing/reindex");
     expect(html).not.toContain("/setup/repair");

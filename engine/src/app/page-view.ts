@@ -1,7 +1,8 @@
 import { fieldProblem } from "../curator/output.js";
 import type { DrawerDef } from "../entities/templates.js";
-import { esc, hidden, when } from "./html.js";
+import { day, esc, hidden } from "./html.js";
 import { drawerIcon, icon } from "./icons.js";
+import { fieldLabel } from "./labels.js";
 import { renderMarkdown, wikiHref } from "./markdown.js";
 import type { Row } from "./store.js";
 
@@ -33,13 +34,13 @@ const chips = (values: readonly string[], link = false): string =>
   values.length === 0 ? '<span class="hint">none</span>' : values.map((v) => chip(v, link ? wikiHref(v) : undefined)).join(" ");
 
 /** A field value shown by its kind: dates as dates, keys as link chips. */
-function typedValue(def: DrawerDef["fields"][number] | undefined, value: unknown): string {
-  if (value === null || value === undefined || value === "") return '<span class="hint">empty</span>';
+function typedValue(def: DrawerDef["fields"][number] | undefined, value: unknown, timeZone?: string): string {
+  if (value === null || value === undefined || value === "") return '<span class="hint">none</span>';
   switch (def?.kind) {
     case "key":
       return chip(str(value), wikiHref(str(value)));
     case "date":
-      return `<time datetime="${esc(value)}">${esc(value)}</time>`;
+      return `<time datetime="${esc(value)}">${esc(day(value, timeZone))}</time>`;
     case "url":
       return /^https?:\/\/\S+$/.test(str(value))
         ? `<a href="${esc(value)}" rel="noopener noreferrer nofollow">${esc(value)}</a>`
@@ -51,32 +52,32 @@ function typedValue(def: DrawerDef["fields"][number] | undefined, value: unknown
   }
 }
 
-function propRow(name: string, kindLabel: string, value: string): string {
-  return `<tr><th scope="row"><span class="prop-name">${esc(name)}</span><span class="prop-kind">${esc(kindLabel)}</span></th><td>${value}</td></tr>`;
+function propRow(label: string, value: string): string {
+  return `<tr><th scope="row"><span class="prop-name">${esc(label)}</span></th><td>${value}</td></tr>`;
 }
 
-export function propertiesHtml(p: Row, drawer: DrawerDef | undefined): string {
+export function propertiesHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: string): string {
   const fields = object(p["fields"]);
   const defs = drawer?.fields ?? [];
-  const known = defs.map((d) => propRow(d.name, d.kind, typedValue(d, fields[d.name])));
+  const known = defs.map((d) => propRow(fieldLabel(d.name), typedValue(d, fields[d.name], timeZone)));
   const extra = Object.keys(fields)
     .filter((k) => !defs.some((d) => d.name === k))
-    .map((k) => propRow(k, "text", esc(fields[k])));
+    .map((k) => propRow(fieldLabel(k), esc(fields[k])));
   const rows = [
-    propRow("key", "key", `<code>${esc(p["key"])}</code>`),
-    propRow("drawer", "drawer", chip(str(p["drawer"]))),
-    propRow("status", "enum", chip(str(p["status"]), undefined, "chip enum")),
-    propRow("description", "text", p["description"] ? esc(p["description"]) : '<span class="hint">empty</span>'),
-    propRow("aliases", "list", chips(strs(p["aliases"]))),
-    propRow("tags", "list", chips(strs(p["tags"]))),
-    propRow("related", "links", chips(strs(p["related"]), true)),
-    propRow("topics", "about", chips(strs(p["topics"]))),
+    propRow("Key", `<code>${esc(p["key"])}</code>`),
+    propRow("Shelf", chip(str(p["drawer"]))),
+    propRow("Page status", chip(str(p["status"]), undefined, "chip enum")),
+    propRow("Description", p["description"] ? esc(p["description"]) : '<span class="hint">none</span>'),
+    propRow("Other names", chips(strs(p["aliases"]))),
+    propRow("Tags", chips(strs(p["tags"]))),
+    propRow("Related", chips(strs(p["related"]), true)),
+    propRow("Topics", chips(strs(p["topics"]))),
     ...known,
     ...extra,
-    propRow("owner", "person", esc(p["owner"])),
-    propRow("created", "date", esc(when(p["created_at"]))),
-    propRow("updated", "date", esc(when(p["updated_at"]))),
-    propRow("reviewed", "date", p["reviewed"] ? esc(when(p["reviewed"])) : '<span class="hint">not yet</span>'),
+    propRow("Owner", esc(p["owner"])),
+    propRow("Created", esc(day(p["created_at"], timeZone))),
+    propRow("Updated", esc(day(p["updated_at"], timeZone))),
+    propRow("Reviewed", p["reviewed"] ? esc(day(p["reviewed"], timeZone)) : '<span class="hint">not yet</span>'),
   ];
   return `<details class="card properties" open><summary>${icon("tag", 16)} Properties</summary><table class="props"><tbody>${rows.join("")}</tbody></table></details>`;
 }
@@ -101,7 +102,7 @@ export function linksPanelHtml(links: Row | null): string {
  * curator), from which source item, and a link to that change's diff (the
  * version before the current one, compared with now) or to the history.
  */
-export function lastChangeHtml(p: Row, history: readonly Row[]): string {
+export function lastChangeHtml(p: Row, history: readonly Row[], timeZone?: string): string {
   const id = str(p["id"]);
   const latest = history[0];
   const before = history[1];
@@ -112,19 +113,19 @@ export function lastChangeHtml(p: Row, history: readonly Row[]): string {
   const item = ref ? ` · from ${esc(ref["source"])} ${esc(ref["source_id"])}${ref["version"] != null ? ` (version ${esc(ref["version"])})` : ""}` : "";
   const href = before ? `/app/history/${str(before["id"])}` : `/app/pages/${id}/history`;
   const when_ = str(latest?.["saved_at"]) || str(p["updated_at"]);
-  return `<p class="hint last-change"><strong>Last change</strong> ${esc(when(when_))}${by ? ` by ${esc(by)}` : ""}${item} · <a href="${esc(href)}">${before ? "See what changed" : "History"}</a></p>`;
+  return `<p class="hint last-change"><strong>Last change</strong> ${esc(day(when_, timeZone))}${by ? ` by ${esc(by)}` : ""}${item} · <a href="${esc(href)}">${before ? "See what changed" : "History"}</a></p>`;
 }
 
 export type ViewActions ={ readonly pinForm: string; readonly reviewForm: string; readonly reindexForm: string };
 
 export function pageViewHtml(
-  p: Row, drawer: DrawerDef | undefined, links: Row | null, actions: ViewActions, history: readonly Row[] = [], share = "",
+  p: Row, drawer: DrawerDef | undefined, links: Row | null, actions: ViewActions, history: readonly Row[] = [], share = "", timeZone?: string,
 ): string {
   const id = str(p["id"]);
   const pending = p["summary_pending"] === true ? ' <span class="badge warn">summary pending</span>' : "";
   const bar = `<div class="page-actions"><a class="button" href="/app/pages/${esc(id)}/edit">${icon("template", 16)}<span>Edit</span></a><a class="button secondary" href="/app/pages/${esc(id)}/history">${icon("clock", 16)}<span>History</span></a>${actions.pinForm}${actions.reviewForm}${actions.reindexForm}</div>`;
-  const crumb = `<p class="hint crumbs"><a href="/app/knowledge">Knowledge</a> / <a href="/app/knowledge/${esc(p["drawer"])}">${esc(drawer?.label ?? p["drawer"])}</a>${pending}</p>`;
-  return `${crumb}${bar}${lastChangeHtml(p, history)}<div class="page-grid"><div class="page-main">${propertiesHtml(p, drawer)}${share}<article class="card markdown">${renderMarkdown(str(p["body"]))}</article></div>${linksPanelHtml(links)}</div>`;
+  const crumb = `<p class="hint crumbs"><a href="/app/knowledge">Reading room</a> / <a href="/app/knowledge/${esc(p["drawer"])}">${esc(drawer?.label ?? p["drawer"])}</a>${pending}</p>`;
+  return `${crumb}${bar}${lastChangeHtml(p, history, timeZone)}<div class="page-grid"><div class="page-main">${propertiesHtml(p, drawer, timeZone)}${share}<article class="card markdown">${renderMarkdown(str(p["body"]))}</article></div>${linksPanelHtml(links)}</div>`;
 }
 
 // ── the edit form ───────────────────────────────────────────────────────────
@@ -132,7 +133,7 @@ export function pageViewHtml(
 function fieldInput(def: DrawerDef["fields"][number], value: unknown): string {
   const name = `f_${def.name}`;
   const v = esc(value ?? "");
-  const label = `<label for="${esc(name)}">${esc(def.name)} <span class="prop-kind">${esc(def.kind)}</span></label>`;
+  const label = `<label for="${esc(name)}">${esc(fieldLabel(def.name))}</label>`;
   if (def.kind === "enum") {
     const opts = ["", ...(def.values ?? [])]
       .map((o) => `<option value="${esc(o)}"${str(value) === o ? " selected" : ""}>${esc(o || "(empty)")}</option>`)
@@ -143,16 +144,16 @@ function fieldInput(def: DrawerDef["fields"][number], value: unknown): string {
   return `${label}<input type="${type}" id="${esc(name)}" name="${esc(name)}" value="${v}" maxlength="300"${type === "number" ? ' step="any"' : ""}>`;
 }
 
-export function editFormHtml(p: Row, drawer: DrawerDef | undefined, csrf: string): string {
+export function editFormHtml(p: Row, drawer: DrawerDef | undefined, csrf: string, timeZone?: string): string {
   const id = str(p["id"]);
   const fields = object(p["fields"]);
   const statusOpts = STATUSES.map((s) => `<option value="${s}"${p["status"] === s ? " selected" : ""}>${s}</option>`).join("");
   const drawerFields = drawer
     ? drawer.fields.map((d) => fieldInput(d, fields[d.name])).join("")
-    : '<p class="hint">This drawer is not in the chosen templates, so its fields are kept as they are.</p>';
+    : '<p class="hint">This shelf is not in the chosen templates, so its fields are kept as they are.</p>';
   return `<form method="post" action="/app/pages/${esc(id)}" class="edit-form">${hidden("csrf", csrf)}${hidden("expected_hash", str(p["content_hash"]))}${hidden("props", "1")}
 <div class="card"><h2>Properties</h2>
-<p class="hint">Key <code>${esc(p["key"])}</code> · owner ${esc(p["owner"])} · created ${esc(when(p["created_at"]))} (these do not change here).</p>
+<p class="hint">Key <code>${esc(p["key"])}</code> · owner ${esc(p["owner"])} · created ${esc(day(p["created_at"], timeZone))} (these do not change here).</p>
 <label for="title">Title</label><input type="text" id="title" name="title" value="${esc(p["title"])}" maxlength="300" required>
 <label for="description">Description</label><input type="text" id="description" name="description" value="${esc(p["description"])}" maxlength="500">
 <label for="status">Status</label><select id="status" name="status">${statusOpts}</select>
