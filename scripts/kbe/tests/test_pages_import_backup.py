@@ -189,3 +189,44 @@ def test_a_private_page_stays_private_after_a_restore(tmp_path):
     assert got["concept:hidden"]["private"] is True
     assert "private" not in got["concept:hidden"]["fields"]
     assert all("private" not in p for k, p in got.items() if k != "concept:hidden")
+
+
+class RememberingStore:
+    """What page_import does on a restore (0078): a key the person already holds is
+    answered "exists" and never overwritten; a new key is "created"."""
+
+    def __init__(self):
+        self.held: dict[str, dict] = {}
+
+    def call(self, function, args=None):
+        page = args["p_page"]
+        if page["key"] in self.held:
+            return {"status": "exists", "key": page["key"], "restore": True}
+        self.held[page["key"]] = page
+        return {"status": "created", "key": page["key"], "restore": True}
+
+
+def test_the_restore_drill_one_person_back_a_second_run_adds_nothing(tmp_path):
+    """The drill the docs describe ("Leaving, or moving to a new Engine"): restore the
+    owner from the backup checkout into an empty Engine, then run it again."""
+    ctx, _ = make_context(tmp_path)
+    store = RememberingStore()
+    result = plan_backup(VAULT, owner=OWNER)
+
+    first = pages.apply(store, result, OWNER, ctx, restore=True)
+    assert first["created"] == 8 and first["exists"] == 0
+    # The owner's pages are back with title, shelf, key, fields and text ...
+    want = source_pages(OWNER)
+    assert set(store.held) == set(want)
+    for key, src in want.items():
+        got = store.held[key]
+        assert (got["title"], got["drawer"], got["fields"], got["body"]) == (src["title"], src["drawer"], src["fields"], src["body"]), key
+    # ... the other person's files were skipped, and are listed by name ...
+    skipped = dict(result.skipped)
+    assert skipped["people/Alex Tester (reader).md"] == f"another person's page ({READER})"
+    assert all(READER not in str(p.get("owner", "")) for p in store.held.values())
+
+    # ... and a second run changes nothing.
+    again = pages.apply(store, plan_backup(VAULT, owner=OWNER), OWNER, ctx, restore=True)
+    assert again["created"] == 0 and again["exists"] == 8
+    assert set(store.held) == set(want)

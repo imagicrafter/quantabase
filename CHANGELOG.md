@@ -15,6 +15,13 @@ entry says so when updating needs more than the steps in
 the three new updates (migrations 0102 to 0104) are applied by the deploy;
 otherwise apply them on the Database screen.
 
+- **A backup light, and a restore that was tried.** The Engine owner sees
+  whether the nightly page backup worked: a line on Home when it is off,
+  failed or is over 48 hours old, a line on Updates ("Run a backup before you
+  update."), and a row on Health. Nobody else sees it. A test now restores
+  one person from a backup checkout and runs it twice. The manual says plainly
+  what a backup holds, what it does not (people, topic grants, review
+  decisions, the issue log), and how to leave or move to a new Engine.
 - **Home, To do and menu names.** Home answers "what needs me today": the
   search box, what needs you, the week's follow-ups and what changed lately.
   To do lists follow-ups first, shows each look-alike pair once and keeps

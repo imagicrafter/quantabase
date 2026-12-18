@@ -5,6 +5,8 @@ import type { Row } from "../../src/app/store.js";
 import { uniquePairs, headlineHtml } from "../../src/app/todo-routes.js";
 import { ASSERT, client, createScreens } from "./fakes.js";
 
+const OK_BACKUP: Row = { repo: "acme/backup", branch: "main", enabled: true, has_token: true, last_status: "done", last_finished_at: "2027-01-14T03:00:00Z" };
+
 // The fake clock (fakes.ts now) is 2027-01-15. Synthetic data only.
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const page = (n: number, drawer: string, title: string, fields: Row): Row => ({
@@ -55,7 +57,9 @@ describe("Home", () => {
   });
 
   it("Needs you: with none of either, it says so; and an empty library gets the one quiet line", async () => {
-    const { html } = await get(world(), "/app", ASSERT.owner);
+    const w = world();
+    w.fake.state.backup = { ...w.fake.state.backup, ...OK_BACKUP };
+    const { html } = await get(w, "/app", ASSERT.owner);
     expect(html).toContain("<p>Nothing needs you.</p>");
     expect(html).toContain("Your library is empty. Ask your Claude to tell it about a client, a decision or how you do a job, or connect a source.");
     expect(html).toContain('href="/app/sources"');

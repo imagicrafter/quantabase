@@ -53,7 +53,7 @@ describe("the menu: signed-in person and the Knowledge tree", () => {
     const html = await (await w.http.get("/app", ASSERT.owner)).text();
     expect(html).toContain('href="/setup/pipeline"');
     expect(html).toContain('href="/setup/ledger"');
-    expect(html).toMatch(/role-administrator/);
+    expect(html).toMatch(/role-owner/);
   });
 
   it("roles read owner / administrator / reviewer / reader", () => {

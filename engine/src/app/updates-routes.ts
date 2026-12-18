@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { adminMigrationState, autoUpdateCard, updateBanner, type DatabaseDeps } from "./db-update.js";
 import { card, esc } from "./html.js";
+import { readBackupLight, updatesBackupLine } from "./backup-light.js";
 import type { ReleaseCheck } from "./release-check.js";
 import { admin, page, type Handler } from "./settings-routes.js";
 
@@ -74,13 +75,14 @@ function howCard(appId: string | null, database: DatabaseDeps | undefined): stri
 
 const show: Handler = async (c, me, deps) => {
   const updates = deps.updates;
-  const [release, state] = await Promise.all([
+  const [release, state, backup] = await Promise.all([
     safeCheck(updates),
     adminMigrationState(deps.database, () => deps.store.health(me.email)).catch(() => null),
+    readBackupLight(deps.store, me.email, deps.now(), deps.timeZone),
   ]);
   const banner = state ? updateBanner(state) : "";
   const auto = state ? autoUpdateCard(deps.database, state) : "";
-  const body = banner + versionCard(updates?.running ?? "unknown", updates?.commit, release) + howCard(updates?.appId ?? null, deps.database) + auto;
+  const body = banner + updatesBackupLine(backup) + versionCard(updates?.running ?? "unknown", updates?.commit, release) + howCard(updates?.appId ?? null, deps.database) + auto;
   return page(c, HERE, "Updates", body);
 };
 

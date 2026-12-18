@@ -11,6 +11,7 @@ import { isEmail } from "../setup/inputs.js";
 import { readForm, requireAdmin, storeFailure, type Allowed, type ScreenDeps } from "./guard.js";
 import { appLayout, card, esc, hidden, notice, postForm, sendMessage, sendPage, when } from "./html.js";
 import { AppMissingFunctionError, type Row } from "./store.js";
+import { healthBackupRow, readBackupLight } from "./backup-light.js";
 import { roleLabel, setChrome } from "./chrome.js";
 import { adminMigrationState, autoUpdateStatus, TURN_ON_LINK, updateBanner, type DatabaseDeps } from "./db-update.js";
 import type { UpdatesDeps } from "./updates-routes.js";
@@ -412,6 +413,7 @@ const health: Handler = async (c, me, deps) => {
   const state = await adminMigrationState(deps.database, async () => h);
   const behind = state.known && state.pending.length > 0;
   const auto = autoUpdateStatus(deps.database, state);
+  const backupRow = healthBackupRow(await readBackupLight(deps.store, me.email, deps.now(), deps.timeZone));
   const checks: Array<[string, boolean, string]> = [
     ["Database tables", Number(migrations["count"] ?? 0) > 0 && !behind, `${esc(migrations["count"] ?? 0)} migrations, latest ${esc(migrations["latest"] ?? "none")}${behind ? ` · <a href="/setup/database">${esc(state.pending.length)} pending</a>` : ""}`],
     ["Automatic database updates", auto.ok, `${esc(auto.text)}${auto.on ? "" : ` · ${TURN_ON_LINK}`}`],
@@ -426,6 +428,7 @@ const health: Handler = async (c, me, deps) => {
       ? ["Time zone", false, `${esc(timeZoneWarning({ zone: "UTC", rejected: deps.timeZoneRejected }))}. Set ENGINE_TIME_ZONE on the app to a name such as America/Chicago.`]
       : ["Time zone", true, `${esc(deps.timeZone ?? "UTC")}: today for follow-up and overdue dates. Set ENGINE_TIME_ZONE on the app to change it.`],
     ["Timer", !!object(timer["job"])["schedule"] && timer["enabled"] === true && stop === null, timerText(timer, stop ? shortReason(stop) : null)],
+    ...(backupRow ? [backupRow] : []),
   ];
   const rows = checks.map(([name, ok, text]) => `<tr><td>${ok ? "OK" : "Needs work"}</td><td>${esc(name)}</td><td>${text}</td></tr>`).join("");
   const curatorHealth = await deps.store.curatorHealth(me.email).catch(() => null);
