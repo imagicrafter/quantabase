@@ -142,7 +142,22 @@ change is in `workspace.pipeline_settings_log` with its time and who made it.
 | Cataloguer | short, standard | the summary prompt asks for 1 or 2 sentences (300 characters) or 2 to 4 (600); 0075 |
 | Librarian | 60, 90, 180 days | when a page counts as stale |
 | Pause | pause, resume | a pause ends by itself after 24 hours |
-| Budget rule | 50 to 100%, warn or switch | switch moves the Author to budget once a month (logged as "budget rule") |
+| Budget rule | 50 to 100%, warn, switch or pause | switch moves the Author to budget once a month (logged as "budget rule"); pause (0104) stops the curator while this month's spend is at the rule (see below) |
+
+**The budget pause (0104).** With the rule set to pause, `curator_pipeline_get()`
+answers `paused: true` and `paused_reason: "budget"` while this month's spend is at
+or past `budget_usd * budget_pct / 100`; a 24-hour pause answers `"owner"`. Nothing
+is stored for it, so it ends by itself in a new month (the spend counts from the
+1st, UTC), or when the owner raises the budget or the percent, or picks another
+choice. The first read of a month writes one line to `pipeline_settings_log`
+(`budget rule`, setting `pause`). A paused run does nothing: it claims no items,
+calls no model and writes no summaries or search vectors (the Cataloguer and the
+Index clerk run inside the curator run), and its stats say `paused` and
+`paused_reason`. Mail, meetings and files that arrive wait in the Mailroom
+(`source_items` with no `curated_at`); nothing deletes them, and the first run
+after the pause picks them up. A run already under way when the rule is reached
+finishes. Searches Claude or a person makes still embed their question (one
+short text each); the pause does not stop those.
 
 **The Pipeline cards.** Each of the twelve cards (three rows of four) has the same parts: a number,
 the step's name and light, what it does, a fixed area for its choice ("Nothing

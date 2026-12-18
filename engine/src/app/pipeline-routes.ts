@@ -4,7 +4,7 @@ import { readForm, type Allowed } from "./guard.js";
 import { card, esc, sendMessage, when } from "./html.js";
 import { admin, page, type Handler, type SettingsDeps } from "./settings-routes.js";
 import { parseSearchQuery, redoConfirmHtml, searchResultsHtml, TRY_SEARCH_COUNT } from "./cataloguer-view.js";
-import { AppMissingFunctionError, type Row } from "./store.js";
+import { AppInputError, AppMissingFunctionError, type Row } from "./store.js";
 import { indexingBody } from "./indexing-routes.js";
 import { curatorBanner, turnedOnNotice } from "./curator-off-view.js";
 import { runStopBanner } from "./run-error-view.js";
@@ -158,7 +158,7 @@ const ledger: Handler = async (c, me, deps) => {
   const budget = num(l["budget_usd"]);
   const pct = num(l["budget_pct"]);
   const proj = ok ? projected(spent, since, now) : spent;
-  const state = budgetState(spent, proj, budget, pct);
+  const state = budgetState(spent, proj, budget, pct, l["budget_paused"] === true);
   const switched = l["switched_this_month"] === true
     ? "<p><strong>The budget rule switched the Author to Budget this month.</strong> Switch it back on the <a href=\"/setup/pipeline\">Pipeline</a> screen.</p>"
     : "";
@@ -199,7 +199,12 @@ const set: Handler = async (c, me, deps) => {
     return sendMessage(c, "setup", 400, "Not accepted", "Pick one of the choices on the page.");
   }
   if (!deps.store.setPipeline) return sendMessage(c, "setup", 503, "Not ready", "This needs a database update (0071).");
-  const r = await deps.store.setPipeline(me.email, setting, value);
+  // A database before 0104 does not know the third budget choice and says "not a choice".
+  const r = await deps.store.setPipeline(me.email, setting, value).catch((err: unknown) => {
+    if (setting === "budget_action" && value === "pause" && err instanceof AppInputError) return null;
+    throw err;
+  });
+  if (!r) return sendMessage(c, "setup", 503, "Not ready", "This choice needs a database update (0104). Open Database to apply it.");
   logger.info({ setting, changed: r["changed"] === true }, "app: pipeline setting");
   return c.redirect(LEDGER_SETTINGS.has(setting) ? LEDGER_HREF : PIPELINE_HREF, 303);
 };

@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { makeOwnerRoutes } from "../../src/app/owner-routes.js";
 import { makeIndexingRoutes } from "../../src/app/indexing-routes.js";
 import { makePipelineRoutes } from "../../src/app/pipeline-routes.js";
-import { AppDeniedError, AppMissingFunctionError, type Row } from "../../src/app/store.js";
+import { AppDeniedError, AppInputError, AppMissingFunctionError, type Row } from "../../src/app/store.js";
 import { budgetState, chartSvg, monthProgress, parseDays, projected } from "../../src/app/ledger-view.js";
 import { PIPELINE_SETTINGS, SETTING_IDS } from "../../src/app/pipeline-view.js";
 import { ASSERT, OWNER, READER, client, createScreens } from "./fakes.js";
@@ -239,6 +239,82 @@ describe("Pipeline", () => {
     expect(html).toContain("Paused</strong> until 2026-11-23 10:00 UTC");
     expect(html).toContain("Resume now");
     expect(html).toContain('class="light off"');
+  });
+});
+
+describe("the budget pause", () => {
+  const PAUSED_LEDGER: Row = { ...LEDGER, spent_usd: 20, budget_action: "pause", budget_paused: true };
+  const PAUSED_PIPELINE: Row = { ...PIPELINE, budget_paused: true, budget_spent_usd: 20, budget_usd: 25 };
+
+  it("the form offers a third choice, with its line, and checks the one in force", async () => {
+    const html = await (await world({ ledger: { ...LEDGER, budget_action: "pause" } }).http.get("/setup/ledger", ASSERT.owner)).text();
+    expect(html).toContain("Pause the curator");
+    expect(html).toContain("Nothing new is read or written until next month, or until you raise the budget. Mail and meetings that arrive wait; nothing is lost.");
+    expect(html).toMatch(/value="pause" checked/);
+    expect(html).not.toMatch(/value="warn" checked/);
+    const plain = await (await world().http.get("/setup/ledger", ASSERT.owner)).text();
+    expect(plain).toMatch(/value="warn" checked/);
+    expect(plain).toContain('value="pause" required');
+  });
+
+  it("saves the third choice and goes back to the Ledger", async () => {
+    const w = world();
+    const csrf = tokenFor(await (await w.http.get("/setup/ledger", ASSERT.owner)).text());
+    const res = await w.http.post("/setup/pipeline/set", { csrf, setting: "budget_action", value: "pause" }, ASSERT.owner);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/setup/ledger");
+    expect(w.set).toHaveBeenCalledWith(OWNER, "budget_action", "pause");
+  });
+
+  it("a database before 0104 refuses the third choice with the plain update line, and still saves the other two", async () => {
+    const old = world({ set: async (_e, _s, v) => { if (v === "pause") throw new AppInputError("not a choice"); return { changed: true }; } });
+    const csrf = tokenFor(await (await old.http.get("/setup/ledger", ASSERT.owner)).text());
+    const res = await old.http.post("/setup/pipeline/set", { csrf, setting: "budget_action", value: "pause" }, ASSERT.owner);
+    expect(res.status).toBe(503);
+    expect(await res.text()).toContain("needs a database update (0104)");
+    expect((await old.http.post("/setup/pipeline/set", { csrf, setting: "budget_action", value: "switch" }, ASSERT.owner)).status).toBe(303);
+    // Any other refusal is still shown as it was.
+    const other = world({ set: async () => { throw new AppInputError("a budget is 1 to 10000 dollars"); } });
+    const csrf2 = tokenFor(await (await other.http.get("/setup/ledger", ASSERT.owner)).text());
+    const bad = await other.http.post("/setup/pipeline/set", { csrf: csrf2, setting: "budget_usd", value: "0" }, ASSERT.owner);
+    expect(bad.status).not.toBe(503);
+  });
+
+  it("an old database's Ledger (no budget_paused key) shows the two old states as today", async () => {
+    const html = await (await world().http.get("/setup/ledger", ASSERT.owner)).text();
+    expect(html).not.toContain("Paused by the budget rule");
+    expect(html).toContain("On track to pass the budget");
+  });
+
+  it("while the budget pause is on, the Ledger light is red with the plain sentence", async () => {
+    const html = await (await world({ ledger: PAUSED_LEDGER }).http.get("/setup/ledger", ASSERT.owner)).text();
+    expect(html).toContain("Paused by the budget rule: $20.00 of $25.00. It starts again on the 1st, or when you raise the budget.");
+    expect(html).toMatch(/class="light bad"[^>]*><\/span> Paused by the budget rule/);
+    expect(html).not.toContain("On track to pass the budget");
+    clean(html);
+  });
+
+  it("budgetState: the pause wins over every other state", () => {
+    expect(budgetState(5, 10, 25, 80, true)).toEqual({ light: "bad", text: "Paused by the budget rule: $5.00 of $25.00. It starts again on the 1st, or when you raise the budget." });
+    expect(budgetState(5, 10, 25, 80, false).light).toBe("ok");
+  });
+
+  it("the Pipeline screen says the same, and its resume button does not pretend to lift it", async () => {
+    const w = world({ pipeline: PAUSED_PIPELINE });
+    const html = await (await w.http.get("/setup/pipeline", ASSERT.owner)).text();
+    expect(html.match(/Paused by the budget rule: \$20\.00 of \$25\.00\./g)?.length).toBe(2); // the banner and the Curator card
+    expect(html).not.toContain("Resume now");
+    expect(html).not.toContain("Pause for 24 hours");
+    expect(html).toContain('href="/setup/ledger"');
+    clean(html);
+    const reader = await (await world({ pipeline: PAUSED_PIPELINE }).http.get("/setup/pipeline", ASSERT.owner)).text();
+    expect(reader).toContain("Mail waits; nothing is lost.");
+  });
+
+  it("the 24-hour owner pause is shown as before", async () => {
+    const html = await (await world({ pipeline: { ...PIPELINE, settings: { ...(PIPELINE["settings"] as Row), paused_until: "2026-11-23T10:00:00Z" } } }).http.get("/setup/pipeline", ASSERT.owner)).text();
+    expect(html).toContain("Resume now");
+    expect(html).not.toContain("Paused by the budget rule");
   });
 });
 

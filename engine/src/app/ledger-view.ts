@@ -90,8 +90,13 @@ export function chartSvg(days: readonly Day[], changes: readonly Change[], month
 <p class="legend"><span class="key author"></span> Author <span class="key cataloguer"></span> Cataloguer <span class="key other"></span> Desk editor and Fact-checker <span class="key mark"></span> a setting changed</p>`;
 }
 
+/** The one sentence for a budget pause (the Ledger and the Pipeline screen both say it). */
+export const budgetPauseText = (spent: number, budget: number): string =>
+  `Paused by the budget rule: ${usd(spent)} of ${usd(budget)}. It starts again on the 1st, or when you raise the budget.`;
+
 /** The budget state in one sentence and a light. */
-export function budgetState(spent: number, proj: number, budget: number, pct: number): { readonly light: "ok" | "warn" | "bad"; readonly text: string } {
+export function budgetState(spent: number, proj: number, budget: number, pct: number, paused = false): { readonly light: "ok" | "warn" | "bad"; readonly text: string } {
+  if (paused) return { light: "bad", text: budgetPauseText(spent, budget) };
   const used = budget > 0 ? (spent / budget) * 100 : 0;
   if (spent >= budget) return { light: "bad", text: `Over budget: ${usd(spent)} of ${usd(budget)}.` };
   if (used >= pct) return { light: "warn", text: `${Math.round(used)}% of the budget is used, past the ${pct}% rule.` };
@@ -103,8 +108,9 @@ export function budgetState(spent: number, proj: number, budget: number, pct: nu
 export function budgetForm(l: Row, csrf: string | null, changes: Row, marker: (changes: Row, id: string) => string): string {
   const budget = num(l["budget_usd"]);
   const pct = num(l["budget_pct"]);
-  const action = l["budget_action"] === "switch" ? "switch" : "warn";
-  const actionText = action === "switch" ? "switch the Author to Budget for the rest of the month" : "warn me on this page";
+  const action = l["budget_action"] === "switch" || l["budget_action"] === "pause" ? l["budget_action"] : "warn";
+  const actionText = action === "switch" ? "switch the Author to Budget for the rest of the month"
+    : action === "pause" ? "pause the curator until next month" : "warn me on this page";
   if (csrf === null) {
     return `<p>Budget: <strong>${esc(usd(budget))}</strong> a month. At ${esc(pct)}% of it: ${esc(actionText)}.</p><p class="hint">Only the Engine owner changes the budget.</p>`;
   }
@@ -116,6 +122,6 @@ export function budgetForm(l: Row, csrf: string | null, changes: Row, marker: (c
   return [
     form("budget_usd", `<label for="budget">Monthly budget (US dollars)</label>${marker(changes, "budget_usd")}<input id="budget" type="number" name="value" min="1" max="10000" step="0.01" value="${esc(budget.toFixed(2))}" required>`),
     form("budget_pct", `<label for="pct">Act when spending reaches</label>${marker(changes, "budget_pct")}<select id="pct" name="value">${pcts}</select>`),
-    form("budget_action", `<fieldset><legend>Then</legend>${marker(changes, "budget_action")}${radio("warn", "Warn me", "Nothing changes on its own. Quality stays the same.")}${radio("switch", "Switch the Author to Budget", "Spending slows for the rest of the month; pages read plainer. Switch back on the Pipeline screen.")}</fieldset>`),
+    form("budget_action", `<fieldset><legend>Then</legend>${marker(changes, "budget_action")}${radio("warn", "Warn me", "Nothing changes on its own. Quality stays the same.")}${radio("switch", "Switch the Author to Budget", "Spending slows for the rest of the month; pages read plainer. Switch back on the Pipeline screen.")}${radio("pause", "Pause the curator", "Nothing new is read or written until next month, or until you raise the budget. Mail and meetings that arrive wait; nothing is lost.")}</fieldset>`),
   ].join("");
 }

@@ -11,8 +11,17 @@ entry says so when updating needs more than the steps in
 
 ## Unreleased
 
-**Updating:** Force Rebuild and Deploy. No database update in this release.
+**Updating:** Force Rebuild and Deploy. If automatic database updates are on,
+the three new updates (migrations 0102 to 0104) are applied by the deploy;
+otherwise apply them on the Database screen.
 
+- **The budget rule can pause the curator.** On the Ledger, "Then" has a
+  third choice, *Pause the curator*. When this month's spend reaches the rule,
+  nothing new is read or written (summaries included) until the 1st, or until
+  you raise the budget or the percent. Mail and meetings that arrive wait; the
+  curator picks them up when it starts again. The Ledger light turns red and
+  the Pipeline screen says why. On a database without the update (0104) the
+  two old choices work as before and the third says it needs the update.
 - **Plain labels come from the templates.** A field and a list view may carry
   a `label` (for people only; names and stored data do not change). The app
   and `get_entity_schema` show it. `next_date` reads "Follow up on",

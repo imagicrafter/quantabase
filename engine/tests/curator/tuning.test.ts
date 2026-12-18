@@ -61,6 +61,47 @@ describe("the Pipeline screen's choices (0071) as the curator uses them", () => 
     expect(makeModel).not.toHaveBeenCalled();
   });
 
+  it("reads why it is paused: the budget rule or the owner's 24 hours; anything else is no reason", () => {
+    expect(parseTuning({ paused: true, paused_reason: "budget" })).toMatchObject({ paused: true, pausedReason: "budget" });
+    expect(parseTuning({ paused: true, paused_reason: "owner" })).toMatchObject({ paused: true, pausedReason: "owner" });
+    expect(parseTuning({ paused: true, paused_reason: "because" })).not.toHaveProperty("pausedReason");
+    expect(parseTuning({ paused: true })).not.toHaveProperty("pausedReason"); // a database before 0104
+  });
+
+  it("a budget pause makes the run do nothing, name the reason, and spend nothing", async () => {
+    const f = fakeStore();
+    const store = { ...f.store, pipeline: vi.fn().mockResolvedValue({ ...DEFAULT_TUNING, paused: true, pausedReason: "budget" }) };
+    const makeModel = vi.fn();
+    const embed = vi.fn();
+    const stats = await runTick("tick", { store, embed, makeModel, now: () => new Date("2026-11-22T12:00:00Z") });
+    expect(stats).toMatchObject({ paused: true, paused_reason: "budget" });
+    expect(f.store.claim).not.toHaveBeenCalled();
+    expect(f.store.summaryQueue).not.toHaveBeenCalled(); // the Cataloguer and Index clerk wait too
+    expect(makeModel).not.toHaveBeenCalled();
+    expect(embed).not.toHaveBeenCalled();
+    expect(stats?.["usd"]).toBeUndefined();
+  });
+
+  it("the 24-hour pause names its reason too", async () => {
+    const f = fakeStore();
+    const store = { ...f.store, pipeline: vi.fn().mockResolvedValue({ ...DEFAULT_TUNING, paused: true, pausedReason: "owner" }) };
+    const stats = await runTick("tick", { store, embed: vi.fn(), makeModel: vi.fn(), now: () => new Date("2026-11-22T12:00:00Z") });
+    expect(stats).toMatchObject({ paused: true, paused_reason: "owner" });
+  });
+
+  it("items that arrive during a pause are picked up by the first run after it ends", async () => {
+    const f = fakeStore();
+    const pipeline = vi.fn()
+      .mockResolvedValueOnce({ ...DEFAULT_TUNING, paused: true, pausedReason: "budget" })
+      .mockResolvedValue(DEFAULT_TUNING);
+    const store = { ...f.store, pipeline };
+    const deps = { store, embed: vi.fn(), makeModel: vi.fn().mockReturnValue({ complete: vi.fn() }), now: () => new Date("2026-11-22T12:00:00Z") };
+    await runTick("tick", deps);
+    expect(f.store.claim).not.toHaveBeenCalled(); // nothing was claimed, so nothing was marked done or dropped
+    await runTick("tick", deps);
+    expect(f.store.claim).toHaveBeenCalled(); // the pause ended: the waiting items are claimed
+  });
+
   it("a failed read of the choices keeps the defaults and the run goes on", async () => {
     const f = fakeStore();
     const store = { ...f.store, pipeline: vi.fn().mockRejectedValue(new Error("db down")) };

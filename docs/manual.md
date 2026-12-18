@@ -807,6 +807,16 @@ switch to pause the curator for 24 hours. One line under each choice says what i
 Only the Engine owner can change them; other administrators see them. None
 of them can switch a check off. Every change is logged.
 
+On the **Ledger** the owner also picks what happens when spending reaches the
+budget rule: *Warn me* (nothing changes), *Switch the Author to Budget*, or
+*Pause the curator*. A pause means nothing new is read or written, and no
+summaries are made, until next month or until you raise the budget (or the
+percent). Mail and meetings that arrive wait in the Mailroom; nothing is lost,
+and the curator picks them up when it starts again, by itself, on the 1st. While
+it is paused the Ledger light is red and says so, and the Pipeline screen shows
+the same line instead of a Resume button. A pause you start yourself on the
+Pipeline screen is separate: it ends after 24 hours.
+
 Under **Details for experts** the Cataloguer and Index clerk card names the
 summary model, what summaries cost over the last 30 days, and the search
 model. The owner also has **Redo summaries and index** there: it first shows
