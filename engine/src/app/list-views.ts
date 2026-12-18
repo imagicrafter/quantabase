@@ -70,7 +70,7 @@ type ViewTable = {
 };
 
 function tableHtml(t: ViewTable, group: ViewGroup<Row>): string {
-  const head = `<tr><th>Title</th>${t.cols.map((c) => `<th>${esc(fieldLabel(c))}</th>`).join("")}</tr>`;
+  const head = `<tr><th>Title</th>${t.cols.map((c) => `<th>${esc(fieldLabel(c, t.def.fields))}</th>`).join("")}</tr>`;
   const body = group.rows
     .map((r) => {
       const id = String(r["id"] ?? "");
@@ -116,7 +116,7 @@ export function viewPaneHtml(input: ViewPaneInput): string {
     return { ...g, rows, all: g.rows.length };
   }).filter((g) => g.rows.length > 0);
   const more = total > VIEW_ROWS ? `<p class="hint">Showing the first ${VIEW_ROWS}.</p>` : "";
-  const hint = `<p class="hint">${esc(total)} ${total === 1 ? "page" : "pages"}${input.plan.dueOnly ? `, soonest ${esc(input.plan.sort ?? "")} first` : ""}</p>`;
+  const hint = `<p class="hint">${esc(total)} ${total === 1 ? "page" : "pages"}${input.plan.dueOnly ? `, soonest ${esc(fieldLabel(input.plan.sort ?? "", input.def.fields).toLowerCase())} first` : ""}</p>`;
   const inner = input.plan.group
     ? capped
         .map((g) => `<details class="view-group"${g.closed ? "" : " open"}><summary><span>${esc(g.label)}</span> <span class="count">${esc(g.all)}</span></summary>${tableHtml(t, g)}</details>`)

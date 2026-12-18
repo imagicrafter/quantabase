@@ -42,10 +42,25 @@ describe("view labels and plans", () => {
     const plan = viewPlan(def("deals"), "pipeline")!;
     expect(plan.group).toEqual({
       field: "stage",
+      label: "Stage",
       order: ["lead", "qualified", "proposal", "negotiation", "won", "lost"],
       closed: ["won", "lost"],
     });
     expect(plan).toMatchObject({ sort: "next_date", desc: false, dueOnly: false });
+  });
+
+  it("a view's own label wins, else its name in plain words", () => {
+    expect(viewPlans(def("deals")).map((p) => p.label)).toEqual(["Pipeline", "By value"]);
+    expect(viewPlans(def("projects")).map((p) => [p.name, p.label])).toEqual([["by_stage", "By stage"]]);
+    const unlabelled = { ...def("deals"), list_views: [{ name: "late_ones", sort: "next_date" }] };
+    expect(viewPlans(unlabelled)[0]?.label).toBe("Late ones");
+  });
+
+  it("the empty group is named after the field's own label, in lower case", () => {
+    expect(viewPlan(def("projects"), "by_stage")!.group?.label).toBe("Stage");
+    const relabelled = { ...def("deals"), fields: def("deals").fields.map((f) => (f.name === "stage" ? { ...f, label: "Where it stands" } : f)) };
+    const groups = runView([r("n", {})], viewPlan(relabelled, "pipeline")!, (x) => x.fields);
+    expect(groups[0]!.label).toBe("No where it stands set");
   });
 
   it("an unknown view name is undefined", () => {
@@ -146,13 +161,13 @@ describe("runView", () => {
       ["lead", false],
       ["proposal", false],
       ["paused", false],
-      [null, false],
+      [null, true],
       ["won", true],
       ["lost", true],
     ]);
     expect(ids(groups[1]!.rows)).toEqual(["p1", "p2"]);
     expect(groups[0]!.label).toBe("Lead");
-    expect(groups[3]!.label).toBe("No stage");
+    expect(groups[3]!.label).toBe("No stage set");
   });
 });
 

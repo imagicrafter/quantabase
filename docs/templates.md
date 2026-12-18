@@ -26,8 +26,9 @@ drawers:
         field: organisation      # consensus compares pages by this field, not by the slug
         single_open: { field: stage, closed: [won, lost] }   # one open page per anchor: update it, never duplicate
     fields:
-      - { name: stage, kind: enum, values: [lead, won, lost] }   # text|date|number|enum|key|email|url
+      - { name: stage, kind: enum, values: [lead, won, lost], label: Stage }   # text|date|number|enum|key|email|url
       - { name: value, kind: number }
+      - { name: next_date, kind: date, label: Follow up on }   # label: what a person sees (1-40 characters), optional
     sections: [Summary, Need, Proposal, Timeline, Notes]
     signals:                     # when the curator should make a page here ("make one when")
       - A request for a price, a proposal or a scope of work
@@ -48,8 +49,25 @@ drawers:
       notes:                     # extra one-line rules shown to the curator for this drawer
         - A project page does not replace the deal page; make both when both apply
     list_views:
-      - { name: pipeline, filter: stage, sort: value, desc: true }
+      - { name: pipeline, label: Pipeline, filter: stage, sort: value, desc: true }   # label: the tab's name, optional
 ```
+
+## Labels
+
+A field and a list view may carry a `label` (1 to 40 characters). It is for
+people only: the app shows it as a column heading, a row name on a page, a
+form label and a tab name, and `get_entity_schema` returns it. Names,
+view names and stored data never change. Without a `label` the name is shown
+in plain words (`next_step` is "Next step"). The shipped templates name
+`next_date` "Follow up on", `last_contact` "Last contact" and `next_step`
+"Next step" everywhere.
+
+The base drawers: **projects** have the fields `organisation`, `status`
+(shown as "Stage"), `next_step` and `next_date` ("Follow up on", set by the
+curator), and one list view, `by_stage`. They used to have `start_date`,
+`due_date` and a view `active`; a page made before that keeps its two
+dates, which show under Details on the page, and `list_entities` with the
+view `active` on projects is refused with the names the drawer has now.
 
 ## List views
 
@@ -79,7 +97,9 @@ The rules, the same in both:
 - A view with a `filter` field groups by it: an enum in its value order,
   other values next, pages with no value after them, and the values that
   close a page (`key_rule.anchor.single_open.closed`, such as `won` and
-  `lost` on deals) at the end, collapsed in the app.
+  `lost` on deals) at the end, collapsed in the app. The group with no value
+  is also collapsed in the app, and is named "No <field label> set" ("No
+  stage set").
 - A view with no `filter` that sorts a date field oldest first (base
   `people.follow_up`) is a due list: only pages with that date are listed,
   and a date before today is flagged overdue.

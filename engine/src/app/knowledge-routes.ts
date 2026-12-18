@@ -172,7 +172,7 @@ function listPane(v: View, def: DrawerDef | undefined, result: Row, timeZone?: s
     })
     .join("");
   const search = `<form method="get" action="/app/knowledge/${esc(v.drawer)}" class="search-row">${keep}<label class="sr-only" for="q">Search this shelf</label><input type="search" id="q" name="q" value="${esc(v.query ?? "")}" maxlength="100" placeholder="Search ${esc(def?.label ?? v.drawer)}"><button type="submit">${icon("search", 16)}<span class="sr-only">Search</span></button></form><p class="hint"><a href="/app/knowledge">Search all shelves</a></p>`;
-  const head = `<tr><th>${sortLink(v, "title", "Title")}</th>${cols.map((c) => `<th>${esc(fieldLabel(c))}</th>`).join("")}<th>${sortLink(v, "updated", "Updated")}</th></tr>`;
+  const head = `<tr><th>${sortLink(v, "title", "Title")}</th>${cols.map((c) => `<th>${esc(fieldLabel(c, def?.fields))}</th>`).join("")}<th>${sortLink(v, "updated", "Updated")}</th></tr>`;
   const body = rows
     .map((r) => {
       const id = str(r["id"]);
