@@ -37,6 +37,8 @@ export type DrawerQuery = {
   readonly desc: boolean;
   readonly offset: number;
   readonly limit: number;
+  /** Only pages nobody has checked yet (0102). */
+  readonly unchecked: boolean;
 };
 
 export type EntityRowsOptions = { readonly hasField?: string };
@@ -211,7 +213,7 @@ export const liveStore: AppStore = {
     obj(
       await rpc("app_drawer_pages", {
         p_email: email, p_drawer: q.drawer, p_query: q.query, p_topic: q.topic,
-        p_sort: q.sort, p_desc: q.desc, p_offset: q.offset, p_limit: q.limit,
+        p_sort: q.sort, p_desc: q.desc, p_offset: q.offset, p_limit: q.limit, p_unchecked: q.unchecked,
       }),
     ) ?? {},
   entityRows: async (email, drawers, opts) => {

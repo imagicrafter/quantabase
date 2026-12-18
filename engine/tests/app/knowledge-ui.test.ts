@@ -5,7 +5,7 @@ import { makeOwnerRoutes } from "../../src/app/owner-routes.js";
 import { advancedHtml, makeIndexingRoutes } from "../../src/app/indexing-routes.js";
 import { makePipelineRoutes } from "../../src/app/pipeline-routes.js";
 import { makeSettingsRoutes } from "../../src/app/settings-routes.js";
-import { editedProperties, lastChangeHtml, pageViewHtml } from "../../src/app/page-view.js";
+import { checkedState, editedProperties, lastChangeHtml, pageViewHtml } from "../../src/app/page-view.js";
 import { listColumns } from "../../src/app/knowledge-routes.js";
 import { fillChrome, roleLabel } from "../../src/app/chrome.js";
 import { appLayout } from "../../src/app/html.js";
@@ -361,6 +361,93 @@ describe("one page: page first", () => {
   });
 });
 
+describe("Checked, not status", () => {
+  const pageHtml = async (w: ReturnType<typeof world>, over: Record<string, unknown> = {}) => {
+    w.fake.state.page = { ...w.fake.state.page, ...over };
+    return (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
+  };
+  const CHECKED = { status: "current", reviewed: "2026-12-03T10:00:00Z", updated_at: "2026-12-02T09:00:00Z" };
+
+  it("checkedState: checked, changed since, or unchecked", () => {
+    expect(checkedState(CHECKED)).toBe("checked");
+    expect(checkedState({ ...CHECKED, updated_at: "2026-12-03T10:00:00Z" })).toBe("checked");
+    expect(checkedState({ ...CHECKED, updated_at: "2026-12-04T09:00:00Z" })).toBe("changed");
+    expect(checkedState({ ...CHECKED, status: "unreviewed" })).toBe("unchecked");
+    expect(checkedState({ ...CHECKED, status: "draft" })).toBe("unchecked");
+    expect(checkedState({ ...CHECKED, reviewed: null })).toBe("unchecked");
+    expect(checkedState({})).toBe("unchecked");
+  });
+
+  it("the three trust lines, above the Last change line", async () => {
+    const w = world();
+    const checked = await pageHtml(w, CHECKED);
+    expect(checked).toContain('<p class="trust">Checked 3 Dec 2026.</p>');
+    expect(checked.indexOf('class="trust')).toBeLessThan(checked.indexOf('class="hint last-change"'));
+    expect(await pageHtml(w, { ...CHECKED, updated_at: "2026-12-05T09:00:00Z" })).toContain('<p class="trust warn">Checked 3 Dec 2026, changed since.</p>');
+    expect(await pageHtml(w, { status: "unreviewed", reviewed: null })).toContain('<p class="trust">Not checked yet.</p>');
+  });
+
+  it("Mark as checked shows when unchecked or changed, not when checked", async () => {
+    const w = world();
+    expect(await pageHtml(w, CHECKED)).not.toContain("Mark as checked");
+    expect(await pageHtml(w, { ...CHECKED, updated_at: "2026-12-05T09:00:00Z" })).toContain("Mark as checked");
+    const un = await pageHtml(w, { status: "draft", reviewed: null });
+    expect(un).toContain("Mark as checked");
+    expect(un).toContain(`action="/app/pages/${PAGE_ID}/reviewed"`);
+    expect(un).not.toContain("Mark reviewed");
+  });
+
+  it("Details has one Checked row and no Page status or Reviewed", async () => {
+    const w = world();
+    const html = await pageHtml(w, CHECKED);
+    const details = /<details class="card properties">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
+    expect(details.match(/prop-name">Checked</g)?.length).toBe(1);
+    expect(details).toContain("3 Dec 2026");
+    expect(details).not.toContain("Page status");
+    expect(details).not.toContain("Reviewed");
+    expect(await pageHtml(w, { status: "draft", reviewed: null })).toMatch(/prop-name">Checked<[\s\S]*?not yet/);
+  });
+
+  it("no screen word draft, unreviewed or current for a page", async () => {
+    const w = world();
+    const html = await pageHtml(w, { status: "unreviewed", reviewed: null });
+    expect(visibleText(html)).not.toMatch(/\b(draft|unreviewed|current)\b/);
+    const edit = await (await w.http.get(`/app/pages/${PAGE_ID}/edit`, ASSERT.reader)).text();
+    expect(edit).not.toContain('name="status"');
+    expect(visibleText(edit)).not.toMatch(/\b(draft|unreviewed)\b/);
+  });
+
+  it("a save without a status keeps the page's status, and does not mark it checked", async () => {
+    const w = world();
+    w.fake.state.page = { ...w.fake.state.page, status: "unreviewed" };
+    const csrf = csrfIn(await (await w.http.get(`/app/pages/${PAGE_ID}/edit`, ASSERT.reader)).text());
+    const res = await w.http.post(`/app/pages/${PAGE_ID}`, { csrf, expected_hash: H64("a"), props: "1", title: "Acme", description: "d", aliases: "", tags: "", related: "", body: "x" }, ASSERT.reader);
+    expect(res.status).toBe(200);
+    expect((w.fake.calls.find((c) => c.fn === "savePage")?.args[1] as Record<string, unknown>)["status"]).toBe("unreviewed");
+    expect(editedProperties({ key: "a", status: "draft", fields: {} }, {}, orgs)).toMatchObject({ status: "draft" });
+  });
+
+  it("the shelf has a Not checked yet chip: off by default, on with checked=no, the store gets the filter", async () => {
+    const w = world();
+    const off = await (await w.http.get("/app/knowledge/organisations", ASSERT.reader)).text();
+    expect(off).toContain('<a class="chip link" href="/app/knowledge/organisations?checked=no">Not checked yet</a>');
+    expect(w.fake.calls.find((c) => c.fn === "drawerPages")?.args[1]).toMatchObject({ unchecked: false });
+    const w2 = world();
+    const on = await (await w2.http.get("/app/knowledge/organisations?checked=no&topic=clients&size=25&p=2", ASSERT.reader)).text();
+    expect(on).toContain('<a class="chip link on" href="/app/knowledge/organisations?topic=clients&amp;size=25">Not checked yet</a>');
+    expect(w2.fake.calls.find((c) => c.fn === "drawerPages")?.args[1]).toMatchObject({ unchecked: true, topic: "clients" });
+    expect(on).toContain("checked=no&amp;size=25&amp;p=3");
+  });
+
+  it("search, sort and topic links keep checked=no", async () => {
+    const w = world();
+    const html = await (await w.http.get("/app/knowledge/organisations?checked=no&topic=clients", ASSERT.reader)).text();
+    expect(html).toContain('name="checked" value="no"');
+    expect(html).toMatch(/href="\/app\/knowledge\/organisations\?topic=clients&amp;checked=no&amp;sort=title/);
+    expect(html).toMatch(/class="chip link" href="\/app\/knowledge\/organisations\?checked=no">All topics/);
+  });
+});
+
 describe("one page", () => {
   it("shows properties typed, the body rendered, and links", async () => {
     const w = world();
@@ -373,7 +460,7 @@ describe("one page", () => {
     expect(html).toContain("Last contact");
     expect(html).toContain("Other names");
     expect(html).toContain(">Shelf<");
-    expect(html).toContain("Page status");
+    expect(html).not.toContain("Page status");
     expect(html).toContain('action="/app/pages/' + PAGE_ID + '/pin"');
     expect(html).not.toContain("/setup/indexing/reindex");
     expect(html).not.toContain("/setup/repair");
@@ -563,7 +650,7 @@ describe("one page", () => {
 
   it("property checks", () => {
     const cur = { key: "acme.com", status: "unreviewed", fields: { custom: 1 } };
-    expect(editedProperties(cur, { status: "gone" }, orgs)).toMatch(/Status/);
+    expect(editedProperties(cur, { status: "gone" }, orgs)).toMatch(/status is not allowed/);
     expect(editedProperties(cur, { related: "acme.com" }, orgs)).toMatch(/itself/);
     expect(editedProperties(cur, { tags: "has space" }, orgs)).toMatch(/not a valid/);
     expect(editedProperties(cur, { f_next_date: "2026-02-30" }, orgs)).toMatch(/date/);
