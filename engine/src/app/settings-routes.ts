@@ -275,7 +275,7 @@ const template: Handler = async (c, me, deps) => {
     return `<label><input type="checkbox" name="template" value="${esc(name)}"${chosen.has(name) ? " checked" : ""}> <strong>${esc(t?.label ?? name)}</strong>: ${esc(t?.description ?? "")} <span class="hint">${adds}</span></label>`;
   }).join("");
   const base = (all.get("base")?.drawers ?? []).map((d) => d.label).join(", ");
-  const body = card(`<p>Every Engine files pages in the basic drawers: ${esc(base)}. Pick the kinds of business this Engine is for; each adds its own drawers. The curator, get_entity_schema and save_page all use this choice.</p>
+  const body = card(`<p>Every Engine files pages on the basic shelves: ${esc(base)}. Pick the kinds of business this Engine is for; each adds its own shelves. The curator, get_entity_schema and save_page all use this choice.</p>
 ${postForm("/setup/template", deps.csrf.token(me.email, "template"), boxes, "Save")}`);
   return page(c, "/setup/template", "Template", body);
 };
@@ -293,7 +293,7 @@ const saveTemplate: Handler = async (c, me, deps) => {
   if (bad.length > 0 || names.length > 10) return page(c, "/setup/template", "Not saved", notice("error", "Choose from the templates listed."), 400);
   const saved = await deps.store.setTemplates(me.email, names);
   logger.info({ templates: saved }, "app: templates chosen");
-  return sendMessage(c, "setup", 200, "Saved", saved.length ? `This Engine uses: base, ${saved.join(", ")}.` : "This Engine uses the basic drawers only.");
+  return sendMessage(c, "setup", 200, "Saved", saved.length ? `This Engine uses: base, ${saved.join(", ")}.` : "This Engine uses the basic shelves only.");
 };
 
 // ── model key ───────────────────────────────────────────────────────────────

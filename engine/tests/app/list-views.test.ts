@@ -78,8 +78,8 @@ describe("drawer list views", () => {
     const { html } = await get(world(), "/app/knowledge/deals?lv=pipeline");
     expect(increasing(order(html, [">Lead<", ">Proposal<", ">Won<", ">Lost<"]))).toBe(true);
     expect(html).not.toContain(">Qualified<");
-    expect(html).toMatch(/<th>value<\/th>/);
-    expect(html).toMatch(/<th>next_date<\/th>/);
+    expect(html).toMatch(/<th>Value<\/th>/);
+    expect(html).toMatch(/<th>Follow up on<\/th>/);
     expect(html).toContain("12000");
     expect(html).toMatch(/<details class="view-group" open><summary>.*Lead/s);
     expect(html).toMatch(/<details class="view-group"><summary><span>Won<\/span>/);

@@ -40,7 +40,7 @@ describe("the product name", () => {
 
 describe("the shared shell", () => {
   it("has a sidebar menu with icons, marks the current screen, and no script or inline style", () => {
-    const html = appLayout("app", "/app/knowledge", "Knowledge", "<p>x</p>");
+    const html = appLayout("app", "/app/knowledge", "Reading room", "<p>x</p>");
     expect(html).toContain('class="sidebar"');
     expect(html).toMatch(/<a class="nav-item active" href="\/app\/knowledge" aria-current="page"><svg/);
     expect(html).toContain('href="/app/todo"');
@@ -121,6 +121,7 @@ describe("the shared shell", () => {
       expect(helperFor(here).length).toBeGreaterThan(10);
     }
     expect(helperFor("/app/knowledge/people")).toBe(helperFor("/app/knowledge"));
+    expect(helperFor("/app/knowledge")).toBe("The reading room: every page you can read, sorted onto shelves.");
   });
 
   it("every setup screen has its own helper line, not the general Settings one", () => {
@@ -192,7 +193,7 @@ describe("the Knowledge menu", () => {
     expect(html).toContain("<svg");
   });
 
-  it("GET /app/knowledge shows the drawers with counts", async () => {
+  it("GET /app/knowledge shows the shelves with counts", async () => {
     const w = world();
     const res = await w.http.get("/app/knowledge", ASSERT.reader);
     expect(res.status).toBe(200);
