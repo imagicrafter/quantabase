@@ -153,11 +153,11 @@ export function followUps(rows: readonly Row[], drawers: readonly DrawerDef[], n
     .sort((a, b) => compareValues(fieldsOf(a)[FOLLOW_FIELD], fieldsOf(b)[FOLLOW_FIELD], false, "date"));
 }
 
-export function followUpCardHtml(result: EntityRows | null, drawers: readonly DrawerDef[], nowMs: number, timeZone?: string): string {
+export function followUpCardHtml(result: EntityRows | null, drawers: readonly DrawerDef[], nowMs: number, timeZone?: string, title = "Follow up"): string {
   const all = followUpDrawers(drawers);
   const href = all.some((d) => d.id === "people") ? "/app/knowledge/people?lv=follow_up" : "/app/knowledge";
   if (result === null) {
-    return card(`<h2>Follow up</h2><p class="hint">This list could not be read just now. <a href="${esc(href)}">Open it</a>.</p>`);
+    return card(`<h2>${esc(title)}</h2><p class="hint">This list could not be read just now. <a href="${esc(href)}">Open it</a>.</p>`);
   }
   const due = followUps(result.rows, all, nowMs, timeZone);
   const today = todayIso(nowMs, timeZone);
@@ -173,6 +173,6 @@ export function followUpCardHtml(result: EntityRows | null, drawers: readonly Dr
     })
     .join("");
   const more = due.length > FOLLOW_UP_LIMIT ? `<p><a href="${esc(href)}">See the people to follow up</a></p>` : "";
-  return card(`<h2>Follow up <span class="count">${esc(due.length)}</span></h2><p class="hint">Pages whose next date is in the next ${FOLLOW_UP_DAYS} days or has passed.</p>${result.truncated ? CUT : ""}${
+  return card(`<h2>${esc(title)} <span class="count">${esc(due.length)}</span></h2><p class="hint">Pages whose next date is in the next ${FOLLOW_UP_DAYS} days or has passed.</p>${result.truncated ? CUT : ""}${
     due.length ? `<ul class="todo">${items}</ul>${more}` : "<p>Nothing here.</p>"}`);
 }

@@ -238,7 +238,7 @@ ${hidden("csrf", claimFormToken(cookie, "database"))}
 <input type="email" id="owner_email" name="owner_email" value="${esc(values.owner)}" autocomplete="email" required maxlength="254">
 <label for="owner_name">What should your pages call you?</label>
 <input type="text" id="owner_name" name="owner_name" value="${esc(values.name ?? "")}" autocomplete="given-name" required maxlength="${PAGE_NAME_MAX}" placeholder="e.g. your first name">
-<p class="hint">The curator writes your pages with this name: "Ann decided ...", "Ann sent Pat the SOW". You can change it later under Staff &amp; settings.</p>
+<p class="hint">The curator writes your pages with this name: "Ann decided ...", "Ann sent Pat the SOW". You can change it later under Settings.</p>
 <label for="ref">Supabase project ref</label>
 <input type="text" id="ref" name="ref" value="${esc(values.ref)}" required maxlength="20" pattern="[a-z0-9]{20}" spellcheck="false">
 <p class="hint">The 20 letters in your project's address, https://<strong>ref</strong>.supabase.co. It must be the project this app is deployed with.</p>

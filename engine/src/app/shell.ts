@@ -11,7 +11,7 @@ import { MARK_ADMIN, MARK_TREE, MARK_TREE_END, MARK_USER } from "./chrome.js";
  * match them (email-guard.ts); the email_off markers stay as a second line.
  * The sidebar is the same everywhere: Home, the Library (Reading room, Find
  * a page, To do, Sources), and for administrators and on /setup the
- * Engine (Pipeline, Ledger, Staff & settings > the setup screens).
+ * Engine (Pipeline, Costs, Settings > the setup screens).
  */
 
 export const PRODUCT_NAME = "Quantabase";
@@ -25,7 +25,7 @@ export type NavItem = {
   readonly group?: string;
 };
 
-/** The setup screens: the sub-items of "Staff & settings". */
+/** The setup screens: the sub-items of "Settings". */
 export const SETUP_NAV: readonly NavItem[] = [
   { href: "/setup/people", label: "People and topics", icon: "users", group: "Settings" },
   { href: "/setup/topics", label: "Topics", icon: "tag", group: "Settings" },
@@ -71,7 +71,7 @@ const HELPERS: Readonly<Record<string, string>> = {
   "/app/flagged": "Mail that looked like it was giving orders. Nothing in it was acted on.",
   "/app/duplicates": "Pages that may be the same thing. Merge them or keep them apart.",
   "/app/sources": "Sources: your rules for which mail, meetings and Claude Code sessions the library keeps.",
-  "/setup": "Staff and settings: who can sign in and how the Engine is set up.",
+  "/setup": "Settings: who can sign in and how the Engine is set up.",
   "/setup/people": "Who can read the library, and which topics each person sees.",
   "/setup/repair": "Fix what the curator got wrong: rebuild an item, fetch a meeting again, delete or restore a page, and the rules it follows.",
   "/setup/topics": "The topics the curator files pages under, by itself. Move pages, rename, merge or delete topics.",
@@ -125,15 +125,15 @@ function navLink(item: NavItem, here: string, extra = ""): string {
 
 /**
  * The administrators' section, the same on every page that shows it:
- * Pipeline, Ledger, and "Staff & settings", which opens (details/summary,
+ * Pipeline, Costs, and "Settings", which opens (details/summary,
  * no script) to the setup screens. Open while one of them is the current screen.
  */
 export function engineNavHtml(here: string): string {
   const pipeline = navLink({ href: PIPELINE_HREF, label: "Pipeline", icon: "filter" }, here);
-  const ledger = navLink({ href: LEDGER_HREF, label: "Ledger", icon: "chart" }, here);
+  const ledger = navLink({ href: LEDGER_HREF, label: "Costs", icon: "chart" }, here);
   const inSettings = SETUP_NAV.some((i) => isHere(i, here));
   const subs = SETUP_NAV.map((i) => navLink(i, here, " nav-subitem")).join("");
-  return `<div class="menu-header">Engine</div>${pipeline}${ledger}<details class="nav-sub"${inSettings ? " open" : ""}><summary class="nav-item">${icon("users")}<span>Staff &amp; settings</span></summary>${subs}</details>`;
+  return `<div class="menu-header">Engine</div>${pipeline}${ledger}<details class="nav-sub"${inSettings ? " open" : ""}><summary class="nav-item">${icon("users")}<span>Settings</span></summary>${subs}</details>`;
 }
 
 /** The setup screens as a card of links: what /setup shows once sign-in is done. */

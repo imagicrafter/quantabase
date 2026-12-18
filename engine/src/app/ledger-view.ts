@@ -2,7 +2,7 @@ import { esc, hidden, when } from "./html.js";
 import type { Row } from "./store.js";
 
 /**
- * The Ledger screen's HTML (pipeline-routes.ts): model spend this month
+ * The Costs screen's HTML (pipeline-routes.ts): model spend this month
  * (UTC), the month-end projection, the budget and its rule, a daily bar
  * chart split by role with a marker on each day a setting changed, and a
  * small items table. The chart is inline SVG drawn on the server (no script,
@@ -90,7 +90,7 @@ export function chartSvg(days: readonly Day[], changes: readonly Change[], month
 <p class="legend"><span class="key author"></span> Author <span class="key cataloguer"></span> Cataloguer <span class="key other"></span> Desk editor and Fact-checker <span class="key mark"></span> a setting changed</p>`;
 }
 
-/** The one sentence for a budget pause (the Ledger and the Pipeline screen both say it). */
+/** The one sentence for a budget pause (Costs and the Pipeline screen both say it). */
 export const budgetPauseText = (spent: number, budget: number): string =>
   `Paused by the budget rule: ${usd(spent)} of ${usd(budget)}. It starts again on the 1st, or when you raise the budget.`;
 

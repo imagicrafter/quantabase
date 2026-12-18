@@ -89,17 +89,19 @@ describe("the shared shell", () => {
     expect(navOf(setup)).not.toContain("Subscriptions");
   });
 
-  it("Engine has Pipeline, Ledger and Staff & settings; it expands (details/summary, no script) to the setup screens", () => {
+  it("Engine has Pipeline, Costs and Settings; it expands (details/summary, no script) to the setup screens", () => {
     const html = appLayout("setup", "/setup/timer", "Timer", "");
     const engine = html.slice(html.indexOf('<div class="menu-header">Engine</div>'));
     expect(engine).toMatch(/^<div class="menu-header">Engine<\/div><a class="nav-item" href="\/setup\/pipeline">.*<a class="nav-item" href="\/setup\/ledger">/s);
-    expect(engine).toMatch(/<details class="nav-sub" open><summary class="nav-item">.*<span>Staff &amp; settings<\/span><\/summary>/s);
+    expect(engine).toMatch(/<details class="nav-sub" open><summary class="nav-item">.*<span>Settings<\/span><\/summary>/s);
     const labels = [...engine.matchAll(/class="nav-item nav-subitem[^"]*" href="([^"]+)"[^>]*>.*?<span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]);
     expect(labels).toEqual([
       ["/setup/people", "People and topics"], ["/setup/topics", "Topics"], ["/setup/repair", "Repair"], ["/setup", "Sign-in"], ["/setup/model", "Model key"], ["/setup/backup", "Backups"],
       ["/setup/database", "Database"], ["/setup/updates", "Updates"], ["/setup/health", "Health"], ["/setup/template", "Template"], ["/setup/timer", "Timer"],
     ]);
     expect(engine).toMatch(/href="\/setup\/timer" aria-current="page"/);
+    expect(html).not.toMatch(/Ledger|Staff/);
+    expect(html).toContain("<span>Costs</span>");
     noScriptNoStyle(html);
   });
 
@@ -123,6 +125,7 @@ describe("the shared shell", () => {
       expect(helperFor(here).length).toBeGreaterThan(10);
     }
     expect(helperFor("/app/knowledge/people")).toBe(helperFor("/app/knowledge"));
+    expect(helperFor("/setup")).toBe("Settings: who can sign in and how the Engine is set up.");
     expect(helperFor("/app/knowledge")).toBe("The reading room: every page you can read, sorted onto shelves.");
   });
 

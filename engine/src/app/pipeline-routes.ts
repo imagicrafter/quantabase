@@ -148,7 +148,7 @@ const redo: Handler = async (c, me, deps) => {
 
 const ledger: Handler = async (c, me, deps) => {
   const l = await read(deps.store.ledger, me.email);
-  if (!l) return page(c, LEDGER_HREF, "Ledger", UPDATE_NEEDED);
+  if (!l) return page(c, LEDGER_HREF, "Costs", UPDATE_NEEDED);
   const owner = l["is_owner"] === true;
   const csrf = owner ? deps.csrf.token(me.email, SCOPE) : null;
   const since = new Date(String(l["since"] ?? ""));
@@ -187,7 +187,7 @@ const ledger: Handler = async (c, me, deps) => {
     : "";
   const lastChanges = Object.fromEntries(changes.map((x) => [x.setting, { at: x.at, by: x.by }]));
   const rule = card(`<h2>Budget rule</h2>${budgetForm(l, csrf, lastChanges, changedMarker)}`);
-  return page(c, LEDGER_HREF, "Ledger", summary + chart + items + rule + log);
+  return page(c, LEDGER_HREF, "Costs", summary + chart + items + rule + log);
 };
 
 const set: Handler = async (c, me, deps) => {
