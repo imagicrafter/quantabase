@@ -11,7 +11,7 @@ import { cellText, fieldLabel } from "./labels.js";
 import { chosenDrawers, DRAWER_ID } from "./knowledge.js";
 import { rowsOptionsFor, viewPaneHtml, viewTabsHtml } from "./list-views.js";
 import { checkedState, editFormHtml, pageViewHtml } from "./page-view.js";
-import type { DrawerQuery, Row } from "./store.js";
+import { AppMissingFunctionError, type DrawerQuery, type Row } from "./store.js";
 import { shareHtml, shareStateOf } from "./share-view.js";
 
 /**
@@ -212,6 +212,18 @@ export function pageActions(me: Allowed, deps: ScreenDeps, p: Row, back: string)
   };
 }
 
+const NEEDS_UPDATE = "This filter needs a database update. Ask an administrator to open Settings > Database.";
+
+/** The shelf's page list. A database without 0102 cannot filter: give the plain list and say so. */
+async function shelfPages(deps: ScreenDeps, email: string, q: DrawerQuery): Promise<{ result: Row; outdated: boolean }> {
+  try {
+    return { result: await deps.store.drawerPages(email, q), outdated: false };
+  } catch (err) {
+    if (!(q.unchecked && err instanceof AppMissingFunctionError)) throw err;
+    return { result: await deps.store.drawerPages(email, { ...q, unchecked: false }), outdated: true };
+  }
+}
+
 export const knowledgeDrawer: Handler = async (c, me, deps) => {
   const id = c.req.param("drawer") ?? "";
   if (!DRAWER_ID.test(id)) return sendMessage(c, "app", 404, "Not found", "There is no such shelf.");
@@ -222,8 +234,8 @@ export const knowledgeDrawer: Handler = async (c, me, deps) => {
   const v: View = { ...parsed, lv: plan ? plan.name : null };
   const open = c.req.query("page") ?? "";
   if (UUID.test(open)) return c.redirect(c.req.query("mode") === "edit" ? `/app/pages/${open}/edit` : pageLink(v, open), 302);
-  const [result, viewRows] = await Promise.all([
-    plan ? Promise.resolve<Row>({ total: 1 }) : deps.store.drawerPages(me.email, parsed),
+  const [{ result, outdated }, viewRows] = await Promise.all([
+    plan ? Promise.resolve({ result: { total: 1 } as Row, outdated: false }) : shelfPages(deps, me.email, parsed),
     plan
       ? deps.store.entityRows(me.email, [id], rowsOptionsFor(plan)).then(
           (got) => (v.topic ? { ...got, rows: got.rows.filter((r) => strs(r["topics"]).includes(v.topic ?? "")) } : got),
@@ -236,7 +248,7 @@ export const knowledgeDrawer: Handler = async (c, me, deps) => {
   const list = plan && def
     ? tabs(v, def) + viewPaneHtml({ plan, def, rows: viewRows, listColumns: listColumns(def), nowMs: deps.now(), ...(deps.timeZone ? { timeZone: deps.timeZone } : {}), pageHref: (pid) => pageLink(v, pid) })
     : listPane(v, def, result, deps.timeZone);
-  const body = `<p class="hint crumbs"><a href="/app/knowledge">Reading room</a> / ${esc(label)} · ${esc(ASK_CLAUDE)}</p><div class="card shelf">${list}</div>`;
+  const body = `<p class="hint crumbs"><a href="/app/knowledge">Reading room</a> / ${esc(label)} · ${esc(ASK_CLAUDE)}</p><div class="card shelf">${outdated ? `<p class="hint warn">${esc(NEEDS_UPDATE)}</p>` : ""}${list}</div>`;
   return show(c, `/app/knowledge/${id}`, label, body);
 };
 

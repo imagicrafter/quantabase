@@ -10,6 +10,7 @@ import { listColumns } from "../../src/app/knowledge-routes.js";
 import { fillChrome, roleLabel } from "../../src/app/chrome.js";
 import { appLayout } from "../../src/app/html.js";
 import { entitySchema } from "../../src/entities/templates.js";
+import { AppMissingFunctionError } from "../../src/app/store.js";
 import { ASSERT, H64, OWNER, PAGE_ID, READER, client, createScreens, csrfIn } from "./fakes.js";
 
 function world() {
@@ -437,6 +438,19 @@ describe("Checked, not status", () => {
     expect(on).toContain('<a class="chip link on" href="/app/knowledge/organisations?topic=clients&amp;size=25">Not checked yet</a>');
     expect(w2.fake.calls.find((c) => c.fn === "drawerPages")?.args[1]).toMatchObject({ unchecked: true, topic: "clients" });
     expect(on).toContain("checked=no&amp;size=25&amp;p=3");
+  });
+
+  it("on a database without 0102 the filter shows the unfiltered list and one plain line, still 200", async () => {
+    const w = world();
+    const real = w.deps.store.drawerPages;
+    w.deps.store.drawerPages = async (email, q) => (q.unchecked ? Promise.reject(new AppMissingFunctionError("app_drawer_pages")) : real(email, q));
+    const res = await w.http.get("/app/knowledge/organisations?checked=no", ASSERT.reader);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("This filter needs a database update. Ask an administrator to open Settings &gt; Database.");
+    expect(html).toContain("Acme &lt;Corp&gt;");
+    const plain = await (await w.http.get("/app/knowledge/organisations", ASSERT.reader)).text();
+    expect(plain).not.toContain("needs a database update");
   });
 
   it("search, sort and topic links keep checked=no", async () => {

@@ -209,11 +209,14 @@ export const liveStore: AppStore = {
   restore: async (email, historyId, expectedHash) =>
     saved(await rpc("app_page_restore", { p_email: email, p_history_id: historyId, p_expected_hash: expectedHash })),
   knowledgeTree: async (email) => obj(await rpc("app_knowledge_tree", { p_email: email })) ?? {},
+  // p_unchecked (0102) is sent only when the filter is on, so a database that has
+  // not been updated yet still answers the plain list.
   drawerPages: async (email, q) =>
     obj(
       await rpc("app_drawer_pages", {
         p_email: email, p_drawer: q.drawer, p_query: q.query, p_topic: q.topic,
-        p_sort: q.sort, p_desc: q.desc, p_offset: q.offset, p_limit: q.limit, p_unchecked: q.unchecked,
+        p_sort: q.sort, p_desc: q.desc, p_offset: q.offset, p_limit: q.limit,
+        ...(q.unchecked ? { p_unchecked: true } : {}),
       }),
     ) ?? {},
   entityRows: async (email, drawers, opts) => {
