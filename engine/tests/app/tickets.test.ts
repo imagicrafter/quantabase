@@ -38,12 +38,12 @@ function world(over: { ticket?: Row | null; close?: boolean } = {}) {
 }
 
 describe("Tickets", () => {
-  it("To do lists open tickets first for an administrator, with 'looks fixed since'", async () => {
+  it("To do lists open tickets after changes and held mail, for an administrator, with 'looks fixed since'", async () => {
     const html = await (await world().http.get("/app/todo", ASSERT.owner)).text();
     expect(html).toContain("<h2>Tickets <span class=\"count\">1</span></h2>");
     expect(html).toContain('<a href="/app/tickets/QB-0012"><span class="ticket-ref">QB-0012</span>');
     expect(html).toContain("looks fixed since 2026-11-22 11:00 UTC");
-    expect(html.indexOf("Tickets")).toBeLessThan(html.indexOf("Changes to approve"));
+    expect(html.indexOf("<h2>Changes to approve")).toBeLessThan(html.indexOf("<h2>Tickets"));
   });
 
   it("To do has no Tickets section for someone who is not an administrator", async () => {

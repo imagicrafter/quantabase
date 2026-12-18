@@ -15,6 +15,12 @@ entry says so when updating needs more than the steps in
 the three new updates (migrations 0102 to 0104) are applied by the deploy;
 otherwise apply them on the Database screen.
 
+- **Home, To do and menu names.** Home answers "what needs me today": the
+  search box, what needs you, the week's follow-ups and what changed lately.
+  To do lists follow-ups first, shows each look-alike pair once and keeps
+  them out of the headline count ("7 things need you. 12 pairs of pages may
+  be the same."). In the menu, Ledger is now **Costs** and Staff & settings is
+  now **Settings**; the addresses do not change.
 - **The budget rule can pause the curator.** On the Ledger, "Then" has a
   third choice, *Pause the curator*. When this month's spend reaches the rule,
   nothing new is read or written (summaries included) until the 1st, or until

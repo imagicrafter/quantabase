@@ -17,7 +17,7 @@ import { cataloguerExpertsHtml } from "./cataloguer-view.js";
  *   items that failed, the timer's health, and re-run pending summaries.
  * Uncertain decisions only when consensus is on, under a collapsed "Advanced".
  * The old Settings card is gone: curator on/off is the timer's job (and the
- *   safe Pause on the Pipeline), the model key is under Staff & settings.
+ *   safe Pause on the Pipeline), the model key is under Settings.
  */
 
 export const EMBEDDING_MODEL = "gte-small (384 dimensions, Supabase embed function)";

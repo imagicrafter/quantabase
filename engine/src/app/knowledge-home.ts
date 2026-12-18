@@ -40,10 +40,15 @@ function shelvesHtml(shelves: readonly Shelf[]): string {
   return `<h2>Shelves</h2><p class="hint">${sum}</p><ul class="folders">${tiles}</ul>`;
 }
 
+/** The "Recently changed" card, the same on the front page and on Home. */
+export function recentCardHtml(recent: readonly PageLink[], shelves: readonly Shelf[]): string {
+  return linkListHtml("Recently changed", recent.slice(0, RECENT_LIMIT), new Map(shelves.map((s) => [s.id, s.label])));
+}
+
 /** The front page with no search. */
 export function homeHtml(ask: string, shelves: readonly Shelf[], pinned: readonly PageLink[], recent: readonly PageLink[]): string {
   const labels = new Map(shelves.map((s) => [s.id, s.label]));
-  return `${searchFormHtml("")}<div class="card callout"><p>${icon("bulb", 18)} ${esc(ask)}</p></div>${linkListHtml("Pinned", pinned, labels)}${linkListHtml("Recently changed", recent.slice(0, RECENT_LIMIT), labels)}${shelvesHtml(shelves)}`;
+  return `${searchFormHtml("")}<div class="card callout"><p>${icon("bulb", 18)} ${esc(ask)}</p></div>${linkListHtml("Pinned", pinned, labels)}${recentCardHtml(recent, shelves)}${shelvesHtml(shelves)}`;
 }
 
 /** The search results, and nothing else but a way back. */

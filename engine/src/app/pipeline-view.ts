@@ -166,7 +166,7 @@ export function settingHtml(def: SettingDef, current: string, changes: Row, csrf
 /** The curator is paused by the budget rule (0104): the reason, and no switch that would pretend to lift it. */
 function budgetPauseHtml(p: Row, marker: string): string {
   const text = esc(budgetPauseText(Number(p["budget_spent_usd"]) || 0, Number(p["budget_usd"]) || 0));
-  return `<div class="tune"><span class="tune-label">Curator</span><p class="tune-value"><strong>${text}</strong></p><p class="effect">Mail waits; nothing is lost. Change the rule on the <a href="/setup/ledger">Ledger</a>.</p>${marker}</div>`;
+  return `<div class="tune"><span class="tune-label">Curator</span><p class="tune-value"><strong>${text}</strong></p><p class="effect">Mail waits; nothing is lost. Change the rule on <a href="/setup/ledger">Costs</a>.</p>${marker}</div>`;
 }
 
 /** The pause switch, on the New mail alert card: a 24-hour pause, or resume. Off says Off. */

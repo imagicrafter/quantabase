@@ -16,13 +16,14 @@ import { unlinkSource } from "./unlink-view.js";
 import type { Row } from "./store.js";
 import { addSourceRoutes } from "./sources-routes.js";
 import { addDuplicateRoutes } from "./duplicates-routes.js";
+import { addHomeRoutes } from "./home-routes.js";
 import { addTodoRoutes } from "./todo-routes.js";
 import { addTicketRoutes } from "./tickets-routes.js";
 
 /**
  * The owner screens, under /app, for any active person on this Engine:
  *
- *   /app                       counts and links
+ *   /app                       Home: what needs you today (home-routes.ts)
  *   /app/reviews               curator changes waiting for your yes
  *   /app/reviews/:id           one change with its diff; approve or reject
  *   /app/flagged               items held by the steering screen; release or discard
@@ -81,21 +82,6 @@ function idParam(c: Context): string | null {
   const id = c.req.param("id") ?? "";
   return UUID.test(id) ? id : null;
 }
-
-// ── home ────────────────────────────────────────────────────────────────────
-
-const home: Handler = async (c, me) => {
-  const who = me.who ?? {};
-  const body = card(`<p>Signed in as ${esc(me.email)}.</p>
-<ul>
-<li><a href="/app/reviews">Waiting for your yes</a>: ${esc(who["pending_reviews"] ?? 0)}</li>
-<li><a href="/app/flagged">Flagged items</a>: ${esc(who["flagged"] ?? 0)}</li>
-<li><a href="/app/knowledge">Reading room</a>: ${esc(who["pages"] ?? 0)} pages</li>
-<li><a href="/app/duplicates">Possible duplicates</a>: pages that look like the same thing</li>
-<li><a href="/app/sources">Sources</a>: your accounts and the rules that decide what is kept</li>
-</ul>`);
-  return page(c, "/app", "Your Engine", body);
-};
 
 // ── reviews ─────────────────────────────────────────────────────────────────
 
@@ -307,7 +293,7 @@ const restore: Handler = async (c, me, deps) => {
 export function makeOwnerRoutes(use: () => ScreenDeps): Hono {
   const app = new Hono();
   const h = (handler: Handler) => (c: Context) => signedIn(use(), handler)(c);
-  app.get("/", h(home));
+  addHomeRoutes(app, h);
   app.get("/reviews", h(reviews));
   app.get("/reviews/:id", h(reviewOne));
   app.post("/reviews/:id/decide", h(decide));

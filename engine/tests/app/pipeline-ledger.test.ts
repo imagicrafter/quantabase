@@ -305,7 +305,7 @@ describe("the budget pause", () => {
     expect(html.match(/Paused by the budget rule: \$20\.00 of \$25\.00\./g)?.length).toBe(2); // the banner and the Curator card
     expect(html).not.toContain("Resume now");
     expect(html).not.toContain("Pause for 24 hours");
-    expect(html).toContain('href="/setup/ledger"');
+    expect(html).toContain('Change the rule on <a href="/setup/ledger">Costs</a>');
     clean(html);
     const reader = await (await world({ pipeline: PAUSED_PIPELINE }).http.get("/setup/pipeline", ASSERT.owner)).text();
     expect(reader).toContain("Mail waits; nothing is lost.");
@@ -321,6 +321,8 @@ describe("the budget pause", () => {
 describe("Ledger", () => {
   it("shows spend, the month-end projection, the budget, the chart with a marker, and items", async () => {
     const html = await (await world().http.get("/setup/ledger", ASSERT.owner)).text();
+    expect(html).toContain("<h1>Costs</h1>");
+    expect(html).not.toContain("Ledger");
     expect(html).toContain("<strong>$10.00</strong>");
     expect(html).toContain("$30.00"); // 10 over 10 days, 30 days in November
     expect(html).toContain("$25.00");

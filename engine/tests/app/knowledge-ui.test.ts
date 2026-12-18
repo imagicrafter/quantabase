@@ -48,7 +48,7 @@ describe("the menu: signed-in person and the Knowledge tree", () => {
     clean(html);
   });
 
-  it("an administrator also gets Pipeline and Ledger", async () => {
+  it("an administrator also gets Pipeline and Costs", async () => {
     const w = world();
     const html = await (await w.http.get("/app", ASSERT.owner)).text();
     expect(html).toContain('href="/setup/pipeline"');
