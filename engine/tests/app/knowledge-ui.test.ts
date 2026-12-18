@@ -121,6 +121,20 @@ describe("the Knowledge screens", () => {
     clean(html);
   });
 
+  it("a result shows its description and day in the Engine time zone; an older database sends no description", async () => {
+    const w = world();
+    w.deps.timeZone = "America/Chicago";
+    const row = { id: PAGE_ID, key: "acme.com", drawer: "organisations", title: "Acme", status: "current", updated_at: "2026-11-19T02:00:00Z" };
+    w.deps.store.pages = async () => [{ ...row, description: "Supplier of <lanterns>" }];
+    const html = await (await w.http.get("/app/knowledge?q=lanterns", ASSERT.reader)).text();
+    expect(html).toContain('<p class="hint">Supplier of &lt;lanterns&gt;</p>');
+    expect(html).toContain("18 Nov 2026");
+    w.deps.store.pages = async () => [row];
+    const old = await (await w.http.get("/app/knowledge?q=lanterns", ASSERT.reader)).text();
+    expect(old).toContain("1 page matches");
+    expect(old).not.toMatch(/<p class="hint">[^<]*<\/p><span/);
+  });
+
   it("a search with no match says so, and escapes what was typed", async () => {
     const w = world();
     w.deps.store.pages = async () => [];

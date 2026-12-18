@@ -70,7 +70,7 @@ export const knowledgeHome: Handler = async (c, me, deps) => {
     ...Object.keys(counts).filter((k) => DRAWER_ID.test(k) && !drawers.some((d) => d.id === k)).map((k) => ({ id: k, label: k, count: Number(counts[k]) })),
   ];
   const links = (v: unknown): PageLink[] => (Array.isArray(v) ? v.map((r) => ({ id: str(object(r)["id"]), title: str(object(r)["title"]), drawer: str(object(r)["drawer"]) })).filter((l) => UUID.test(l.id)) : []);
-  const body = found !== null ? resultsHtml(q, found, shelves) : homeHtml(ASK_CLAUDE, shelves, links(tree["pinned"]), links(tree["recent"]));
+  const body = found !== null ? resultsHtml(q, found, shelves, deps.timeZone) : homeHtml(ASK_CLAUDE, shelves, links(tree["pinned"]), links(tree["recent"]));
   return show(c, "/app/knowledge", "Reading room", body);
 };
 

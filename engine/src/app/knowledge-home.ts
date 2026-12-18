@@ -47,14 +47,14 @@ export function homeHtml(ask: string, shelves: readonly Shelf[], pinned: readonl
 }
 
 /** The search results, and nothing else but a way back. */
-export function resultsHtml(q: string, rows: readonly Row[], shelves: readonly Shelf[]): string {
+export function resultsHtml(q: string, rows: readonly Row[], shelves: readonly Shelf[], timeZone?: string): string {
   const labels = new Map(shelves.map((s) => [s.id, s.label]));
   const back = `${HOME}?q=${encodeURIComponent(q)}`;
   const items = rows
     .map((r) => {
       const drawer = str(r["drawer"]);
       const description = str(r["description"]);
-      const when = day(r["updated_at"]);
+      const when = day(r["updated_at"], timeZone);
       return `<li>${icon(drawerIcon(drawer), 16)} <a href="${pageHref(str(r["id"]), back)}">${esc(r["title"])}</a>${description ? `<p class="hint">${esc(description)}</p>` : ""}<span class="hint">${esc(labels.get(drawer) ?? drawer)}${when ? ` · ${esc(when)}` : ""}</span></li>`;
     })
     .join("");
