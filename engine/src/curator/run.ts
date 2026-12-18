@@ -274,6 +274,7 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
   });
   if (tuning.paused) {
     stats["paused"] = true;
+    if (tuning.pausedReason) stats["paused_reason"] = tuning.pausedReason;
     return;
   }
   const consensus = await deps.store.consensus().catch(() => ({
