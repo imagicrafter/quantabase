@@ -134,9 +134,9 @@ export type PageViewContext = {
   readonly timeZone?: string;
 };
 
-function actionBar(id: string, actions: ViewActions): string {
+function actionBar(id: string, back: string, actions: ViewActions): string {
   const more = `<details class="more"><summary>More</summary><div class="more-buttons"><a class="button secondary" href="/app/pages/${esc(id)}/history">${icon("clock", 16)}<span>History</span></a>${actions.reindexForm}</div></details>`;
-  return `<div class="page-actions"><a class="button" href="/app/pages/${esc(id)}/edit">${icon("template", 16)}<span>Edit</span></a>${actions.pinForm}${actions.reviewForm}${more}</div>`;
+  return `<div class="page-actions"><a class="button" href="/app/pages/${esc(id)}/edit?back=${esc(encodeURIComponent(back))}">${icon("template", 16)}<span>Edit</span></a>${actions.pinForm}${actions.reviewForm}${more}</div>`;
 }
 
 /** One page, top to bottom: back link, buttons, lead, facts, last change, text, links, who reads it, details. */
@@ -146,8 +146,9 @@ export function pageViewHtml(p: Row, drawer: DrawerDef | undefined, links: Row |
   const shelf = esc(drawer?.label ?? p["drawer"]);
   const crumb = `<p class="hint crumbs"><a href="${esc(ctx.back)}">← Back to ${shelf}</a>${pending}</p>`;
   const lead = p["description"] ? `<p class="lead">${esc(p["description"])}</p>` : "";
-  const read = `<div class="page-read">${lead}${factsHtml(p, drawer, ctx.timeZone)}${lastChangeHtml(p, ctx.history ?? [], ctx.timeZone)}<article class="card markdown">${renderMarkdown(str(p["body"]))}</article></div>`;
-  return `${crumb}${actionBar(id, actions)}${read}${linksPanelHtml(links)}${ctx.share ?? ""}${detailsHtml(p, drawer, ctx.timeZone)}`;
+  const text = `<article class="card markdown">${renderMarkdown(str(p["body"]))}</article>`;
+  const read = `${lead}${factsHtml(p, drawer, ctx.timeZone)}${lastChangeHtml(p, ctx.history ?? [], ctx.timeZone)}${text}${linksPanelHtml(links)}${ctx.share ?? ""}${detailsHtml(p, drawer, ctx.timeZone)}`;
+  return `${crumb}${actionBar(id, ctx.back, actions)}<div class="page-read">${read}</div>`;
 }
 
 // ── the edit form ───────────────────────────────────────────────────────────
@@ -166,14 +167,14 @@ function fieldInput(def: DrawerDef["fields"][number], value: unknown): string {
   return `${label}<input type="${type}" id="${esc(name)}" name="${esc(name)}" value="${v}" maxlength="300"${type === "number" ? ' step="any"' : ""}>`;
 }
 
-export function editFormHtml(p: Row, drawer: DrawerDef | undefined, csrf: string, timeZone?: string): string {
+export function editFormHtml(p: Row, drawer: DrawerDef | undefined, csrf: string, timeZone?: string, back?: string): string {
   const id = str(p["id"]);
   const fields = object(p["fields"]);
   const statusOpts = STATUSES.map((s) => `<option value="${s}"${p["status"] === s ? " selected" : ""}>${s}</option>`).join("");
   const drawerFields = drawer
     ? drawer.fields.map((d) => fieldInput(d, fields[d.name])).join("")
     : '<p class="hint">This shelf is not in the chosen templates, so its fields are kept as they are.</p>';
-  return `<form method="post" action="/app/pages/${esc(id)}" class="edit-form">${hidden("csrf", csrf)}${hidden("expected_hash", str(p["content_hash"]))}${hidden("props", "1")}
+  return `<form method="post" action="/app/pages/${esc(id)}" class="edit-form">${hidden("csrf", csrf)}${hidden("expected_hash", str(p["content_hash"]))}${hidden("props", "1")}${back ? hidden("back", back) : ""}
 <div class="card"><h2>Properties</h2>
 <p class="hint">Key <code>${esc(p["key"])}</code> · owner ${esc(p["owner"])} · created ${esc(day(p["created_at"], timeZone))} (these do not change here).</p>
 <label for="title">Title</label><input type="text" id="title" name="title" value="${esc(p["title"])}" maxlength="300" required>
@@ -186,7 +187,7 @@ ${drawerFields}
 </div>
 <div class="card"><h2>Text</h2><label for="body">Markdown</label><textarea id="body" name="body" rows="24" maxlength="${MAX_BODY}">${esc(p["body"])}</textarea>
 <p class="hint">Saving writes a new version (the old one stays in the history) and queues a new summary. If the page changed since you opened it, the save is refused and nothing is lost.</p>
-<p><button type="submit">Save</button> <a href="/app/pages/${esc(id)}">Cancel</a></p></div>
+<p><button type="submit">Save</button> <a href="${esc(back ? `/app/pages/${id}?back=${encodeURIComponent(back)}` : `/app/pages/${id}`)}">Cancel</a></p></div>
 </form>`;
 }
 

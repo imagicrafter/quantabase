@@ -48,13 +48,13 @@ export const INDEXING_HREF = "/setup/indexing";
 export const APP_NAV: readonly NavItem[] = [
   { href: "/app", label: "Home", icon: "home" },
   { href: "/app/knowledge", label: "Reading room", icon: "book", group: "Library" },
-  { href: "/app/pages", label: "Find a page", icon: "search", group: "Library" },
   { href: "/app/todo", label: "To do", icon: "clipboard", group: "Library" },
   { href: "/app/sources", label: "Sources", icon: "rss", group: "Library" },
 ];
 
 /** Screens that belong to a menu item without being under its address. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
+  "/app/knowledge": ["/app/pages"],
   "/app/todo": ["/app/reviews", "/app/flagged", "/app/duplicates"],
   [PIPELINE_HREF]: [INDEXING_HREF],
 };
@@ -66,7 +66,6 @@ const ALSO: Readonly<Record<string, readonly string[]>> = {
 const HELPERS: Readonly<Record<string, string>> = {
   "/app": "Your library at a glance: what is new and what needs you.",
   "/app/knowledge": "The reading room: every page you can read, sorted onto shelves.",
-  "/app/pages": "Search every page you can read by its name or words in it.",
   "/app/todo": "Everything waiting for you in one list: changes to approve, held mail and look-alike pages.",
   "/app/reviews": "Changes the curator will not make without your yes.",
   "/app/flagged": "Mail that looked like it was giving orders. Nothing in it was acted on.",
@@ -89,6 +88,8 @@ const HELPERS: Readonly<Record<string, string>> = {
 };
 
 export function helperFor(here: string): string {
+  // One page and its edit and history screens have no helper line.
+  if (here.startsWith("/app/pages/")) return "";
   const key = Object.keys(HELPERS)
     .filter((k) => here === k || here.startsWith(`${k}/`))
     .sort((a, b) => b.length - a.length)[0];

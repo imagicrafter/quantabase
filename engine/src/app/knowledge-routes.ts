@@ -5,7 +5,8 @@ import { logger } from "../log/logger.js";
 import { markHere } from "./chrome.js";
 import { UUID, readForm, safeBack, type Allowed, type ScreenDeps } from "./guard.js";
 import { appLayout, day, esc, hidden, sendMessage, sendPage } from "./html.js";
-import { drawerIcon, icon } from "./icons.js";
+import { icon } from "./icons.js";
+import { homeHtml, resultsHtml, type PageLink } from "./knowledge-home.js";
 import { cellText, fieldLabel } from "./labels.js";
 import { chosenDrawers, DRAWER_ID } from "./knowledge.js";
 import { rowsOptionsFor, viewPaneHtml, viewTabsHtml } from "./list-views.js";
@@ -42,8 +43,9 @@ const str = (v: unknown): string => (typeof v === "string" ? v : v === null || v
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 const object = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
 
-const show = (c: Context, here: string, title: string, body: string, status: 200 | 400 | 404 = 200) => {
-  markHere(c, here);
+/** `here` picks the menu item and helper line; `mark` (default `here`) is what the sidebar tree marks. */
+const show = (c: Context, here: string, title: string, body: string, status: 200 | 400 | 404 = 200, mark: string = here) => {
+  markHere(c, mark);
   return sendPage(c, status, appLayout("app", here.split("?")[0] ?? here, title, body));
 };
 
@@ -55,18 +57,20 @@ export async function drawerFor(deps: ScreenDeps, id: string): Promise<{ all: re
 // ── the folders ─────────────────────────────────────────────────────────────
 
 export const knowledgeHome: Handler = async (c, me, deps) => {
-  const [chosen, tree] = await Promise.all([deps.store.templates(), deps.store.knowledgeTree(me.email)]);
+  const q = (c.req.query("q") ?? "").trim().slice(0, 100);
+  const [chosen, tree, found] = await Promise.all([
+    deps.store.templates(),
+    deps.store.knowledgeTree(me.email),
+    q ? deps.store.pages(me.email, q) : Promise.resolve(null),
+  ]);
   const counts = object(tree["counts"]);
   const drawers = chosenDrawers(chosen);
-  const list = [
+  const shelves = [
     ...drawers.map((d) => ({ id: d.id, label: d.label, count: Number(counts[d.id] ?? 0) })),
     ...Object.keys(counts).filter((k) => DRAWER_ID.test(k) && !drawers.some((d) => d.id === k)).map((k) => ({ id: k, label: k, count: Number(counts[k]) })),
   ];
-  const total = list.reduce((n, f) => n + f.count, 0);
-  const tiles = list
-    .map((f) => `<li><a class="folder" href="/app/knowledge/${esc(f.id)}"><span class="folder-icon">${icon(drawerIcon(f.id), 24)}</span><span class="folder-name">${esc(f.label)}</span><span class="count">${esc(f.count)} ${f.count === 1 ? "page" : "pages"}</span></a></li>`)
-    .join("");
-  const body = `<div class="card callout"><p>${icon("bulb", 18)} ${esc(ASK_CLAUDE)}</p></div><p class="hint">${esc(total)} ${total === 1 ? "page" : "pages"} ${list.length === 1 ? "on 1 shelf" : `on ${esc(list.length)} shelves`}.</p><ul class="folders">${tiles}</ul>`;
+  const links = (v: unknown): PageLink[] => (Array.isArray(v) ? v.map((r) => ({ id: str(object(r)["id"]), title: str(object(r)["title"]), drawer: str(object(r)["drawer"]) })).filter((l) => UUID.test(l.id)) : []);
+  const body = found !== null ? resultsHtml(q, found, shelves) : homeHtml(ASK_CLAUDE, shelves, links(tree["pinned"]), links(tree["recent"]));
   return show(c, "/app/knowledge", "Reading room", body);
 };
 
@@ -105,8 +109,11 @@ export function drawerHref(v: View, change: Readonly<Record<string, string | num
   return `/app/knowledge/${v.drawer}${qs ? `?${qs}` : ""}`;
 }
 
+/** A page's address with the address its Back link goes to. */
+export const pageAddress = (id: string, back: string): string => `/app/pages/${id}?back=${encodeURIComponent(back)}`;
+
 /** A page's own address, with the shelf address it was opened from as its Back link. */
-const pageLink = (v: View, id: string): string => `/app/pages/${id}?back=${encodeURIComponent(drawerHref(v))}`;
+const pageLink = (v: View, id: string): string => pageAddress(id, drawerHref(v));
 
 /** The few columns a drawer shows besides title: its list views' fields. */
 export function listColumns(def: DrawerDef | undefined): string[] {
@@ -155,7 +162,7 @@ function listPane(v: View, def: DrawerDef | undefined, result: Row, timeZone?: s
       return val ? hidden(k, val) : "";
     })
     .join("");
-  const search = `<form method="get" action="/app/knowledge/${esc(v.drawer)}" class="search-row">${keep}<label class="sr-only" for="q">Search this shelf</label><input type="search" id="q" name="q" value="${esc(v.query ?? "")}" maxlength="100" placeholder="Search ${esc(def?.label ?? v.drawer)}"><button type="submit">${icon("search", 16)}<span class="sr-only">Search</span></button></form>`;
+  const search = `<form method="get" action="/app/knowledge/${esc(v.drawer)}" class="search-row">${keep}<label class="sr-only" for="q">Search this shelf</label><input type="search" id="q" name="q" value="${esc(v.query ?? "")}" maxlength="100" placeholder="Search ${esc(def?.label ?? v.drawer)}"><button type="submit">${icon("search", 16)}<span class="sr-only">Search</span></button></form><p class="hint"><a href="/app/knowledge">Search all shelves</a></p>`;
   const head = `<tr><th>${sortLink(v, "title", "Title")}</th>${cols.map((c) => `<th>${esc(fieldLabel(c))}</th>`).join("")}<th>${sortLink(v, "updated", "Updated")}</th></tr>`;
   const body = rows
     .map((r) => {
@@ -239,10 +246,10 @@ export const pageAlone: Handler = async (c, me, deps) => {
   const shelf = `/app/knowledge/${str(p["drawer"])}`;
   const { def } = await drawerFor(deps, str(p["drawer"]));
   const back = safeBack(c.req.query("back"), shelf);
-  const self = `/app/pages/${id}?back=${encodeURIComponent(back)}`;
+  const self = pageAddress(id, back);
   const shared = shareHtml(shareStateOf(share), id, deps.csrf.token(me.email, `page:${id}`), self);
   const ctx = { back, history, share: shared, ...(deps.timeZone ? { timeZone: deps.timeZone } : {}) };
-  return show(c, shelf, str(p["title"]), pageViewHtml(p, def, links, pageActions(me, deps, p, self), ctx));
+  return show(c, `/app/pages/${id}`, str(p["title"]), pageViewHtml(p, def, links, pageActions(me, deps, p, self), ctx), 200, shelf);
 };
 
 export const pageEdit: Handler = async (c, me, deps) => {
@@ -250,9 +257,11 @@ export const pageEdit: Handler = async (c, me, deps) => {
   if (!UUID.test(id)) return sendMessage(c, "app", 404, "Not found", "There is no such page.");
   const p = await deps.store.pageView(me.email, id);
   if (!p) return sendMessage(c, "app", 404, "Not found", "You have no such page.");
+  const shelf = `/app/knowledge/${str(p["drawer"])}`;
   const { def } = await drawerFor(deps, str(p["drawer"]));
-  const crumb = `<p class="hint crumbs"><a href="/app/pages/${esc(id)}">Back to the page</a></p>`;
-  return show(c, `/app/pages/${id}`, `Edit: ${str(p["title"])}`, crumb + editFormHtml(p, def, deps.csrf.token(me.email, `page:${id}`), deps.timeZone));
+  const back = safeBack(c.req.query("back"), shelf);
+  const crumb = `<p class="hint crumbs"><a href="${esc(pageAddress(id, back))}">Back to the page</a></p>`;
+  return show(c, `/app/pages/${id}`, `Edit: ${str(p["title"])}`, crumb + editFormHtml(p, def, deps.csrf.token(me.email, `page:${id}`), deps.timeZone, back), 200, shelf);
 };
 
 export const openByKey: Handler = async (c, me, deps) => {
