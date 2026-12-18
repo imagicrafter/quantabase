@@ -9,6 +9,23 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## Unreleased
+
+**Updating:** Force Rebuild and Deploy. No database update in this release.
+
+- **Plain labels come from the templates.** A field and a list view may carry
+  a `label` (for people only; names and stored data do not change). The app
+  and `get_entity_schema` show it. `next_date` reads "Follow up on",
+  `last_contact` "Last contact" and `next_step` "Next step". A grouped list's
+  empty group reads "No stage set" and is closed.
+- **Projects no longer have Start date and Due date; they have Follow up on.**
+  Old values are kept on the page under Details. The projects list view
+  `active` is now `by_stage` ("By stage"); `list_entities` with `view:
+  "active"` on projects is refused and names the views projects has now. A
+  curator reply that still sends `start_date` or `due_date` for a project
+  has those two fields left out; the run is not affected. This changes what
+  the curator and `get_entity_schema` see on every Engine.
+
 ## 1.0.0-rc.14 - 2026-12-02
 
 **Updating:** Force Rebuild and Deploy. No database update in this release.

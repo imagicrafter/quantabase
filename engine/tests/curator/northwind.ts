@@ -54,7 +54,7 @@ export const NORTHWIND_PLAN = {
     },
     {
       drawer: "projects", key: PROJECT, title: "Northwind Logistics pilot", description: "6-week pilot from 2026-12-01.",
-      fields: { organisation: ORG, status: "proposed", start_date: "2026-12-01", next_step: "Send the SOW by 2026-11-25" },
+      fields: { organisation: ORG, status: "proposed", next_date: "2026-11-25", next_step: "Send the SOW by 2026-11-25" },
       related: [PERSON, ORG, DEAL],
       sections: [
         { heading: "Summary", text: "A 6-week pilot for Northwind Logistics starting 2026-12-01, led by Pat Rivera." },

@@ -376,6 +376,49 @@ describe("one page: page first", () => {
   });
 });
 
+describe("a project page, new and old", () => {
+  const project = (fields: Record<string, unknown>) => ({ drawer: "projects", key: "project:harbour", title: "Harbour rollout", description: "", fields, status: "current", reviewed: null });
+  const open = async (w: ReturnType<typeof world>, fields: Record<string, unknown>, path = `/app/pages/${PAGE_ID}`) => {
+    w.fake.state.page = { ...w.fake.state.page, ...project(fields) };
+    return (await w.http.get(path, ASSERT.reader)).text();
+  };
+
+  it("shows Stage, Next step and Follow up on, and never two rows called status", async () => {
+    const w = world();
+    const html = await open(w, { status: "active", next_step: "Book the crew", next_date: "2026-12-10" });
+    const facts = /<dl class="facts">([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
+    expect(facts).toMatch(/<dt>Stage<\/dt><dd>[^<]*<span[^>]*>active</);
+    expect(facts).toContain("<dt>Next step</dt>");
+    expect(facts).toContain("<dt>Follow up on</dt><dd><time datetime=\"2026-12-10\">10 Dec 2026</time></dd>");
+    expect(visibleText(html)).not.toMatch(/\bstatus\b/i);
+  });
+
+  it("an old page with start_date and due_date still opens, with both values under Details", async () => {
+    const w = world();
+    const html = await open(w, { status: "active", start_date: "2026-09-01", due_date: "2026-12-01", next_step: "x" });
+    const details = /<details class="card properties">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
+    expect(details).toContain("prop-name\">Start date<");
+    expect(details).toContain("2026-09-01");
+    expect(details).toContain("prop-name\">Due date<");
+    expect(details).toContain("2026-12-01");
+    const facts = /<dl class="facts">([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
+    expect(facts).not.toContain("Start date");
+  });
+
+  it("saving the edit form keeps the stored dates", async () => {
+    const w = world();
+    const edit = await open(w, { status: "active", start_date: "2026-09-01", due_date: "2026-12-01" }, `/app/pages/${PAGE_ID}/edit`);
+    expect(edit).toContain(">Stage</label>");
+    expect(edit).toContain(">Follow up on</label>");
+    expect(edit).not.toContain("start_date");
+    const csrf = csrfIn(edit);
+    const res = await w.http.post(`/app/pages/${PAGE_ID}`, { csrf, expected_hash: H64("a"), props: "1", title: "Harbour rollout", description: "d", aliases: "", tags: "", related: "", f_status: "done", f_next_date: "2026-12-20", body: "x" }, ASSERT.reader);
+    expect(res.status).toBe(200);
+    const saved = w.fake.calls.find((c) => c.fn === "savePage")?.args[1] as Record<string, unknown>;
+    expect(saved["fields"]).toEqual({ status: "done", next_date: "2026-12-20", start_date: "2026-09-01", due_date: "2026-12-01" });
+  });
+});
+
 describe("Checked, not status", () => {
   const pageHtml = async (w: ReturnType<typeof world>, over: Record<string, unknown> = {}) => {
     w.fake.state.page = { ...w.fake.state.page, ...over };

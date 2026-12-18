@@ -65,9 +65,9 @@ drawers:
     fields:
       - { name: organisation, kind: key, text: Key of the person's organisation page }
       - { name: role, kind: text }
-      - { name: last_contact, kind: date }
-      - { name: next_step, kind: text }
-      - { name: next_date, kind: date }
+      - { name: last_contact, kind: date, label: Last contact }
+      - { name: next_step, kind: text, label: Next step }
+      - { name: next_date, kind: date, label: Follow up on }
     sections: [Summary, Contact, Working with them, Timeline, Notes]
     signals:
       - A sender or attendee who appears more than once
@@ -78,8 +78,8 @@ drawers:
     curator:
       links_to: [organisations, projects, deals]
     list_views:
-      - { name: recent_contact, sort: last_contact, desc: true }
-      - { name: follow_up, sort: next_date, desc: false }
+      - { name: recent_contact, label: Recent contact, sort: last_contact, desc: true }
+      - { name: follow_up, label: Follow up, sort: next_date, desc: false }
 
   - id: organisations
     label: Organisations
@@ -92,9 +92,9 @@ drawers:
     fields:
       - { name: role, kind: enum, values: [client, prospect, partner, vendor, member, tenant, other] }
       - { name: stage, kind: text }
-      - { name: last_contact, kind: date }
-      - { name: next_step, kind: text }
-      - { name: next_date, kind: date }
+      - { name: last_contact, kind: date, label: Last contact }
+      - { name: next_step, kind: text, label: Next step }
+      - { name: next_date, kind: date, label: Follow up on }
     sections: [Summary, People, Work together, Timeline, Notes]
     signals:
       - Mail from or to an address at the domain
@@ -105,7 +105,7 @@ drawers:
     curator:
       links_to: [people]
     list_views:
-      - { name: by_role, filter: role, sort: last_contact, desc: true }
+      - { name: by_role, label: By role, filter: role, sort: last_contact, desc: true }
 
   - id: projects
     label: Projects
@@ -117,20 +117,19 @@ drawers:
       anchor: { field: organisation }
     fields:
       - { name: organisation, kind: key }
-      - { name: status, kind: enum, values: [proposed, active, paused, done, dropped] }
-      - { name: start_date, kind: date }
-      - { name: due_date, kind: date }
-      - { name: next_step, kind: text }
+      - { name: status, kind: enum, values: [proposed, active, paused, done, dropped], label: Stage }
+      - { name: next_step, kind: text, label: Next step }
+      - { name: next_date, kind: date, label: Follow up on }
     sections: [Summary, Scope, Deliverables, Out of scope asks, Timeline, Notes]
     signals:
       - A piece of work with a start, an end and a named outcome
     update_rules:
-      auto: [organisation, status, start_date, due_date, next_step]
+      auto: [organisation, status, next_step, next_date]
       needs_yes: []
     curator:
       links_to: [organisations, people]
     list_views:
-      - { name: active, filter: status, sort: due_date, desc: false }
+      - { name: by_stage, label: By stage, filter: status, sort: next_date, desc: false }
 
   - id: meetings
     label: Meetings
@@ -154,7 +153,7 @@ drawers:
       notes:
         - A recap email from a meeting tool (Fireflies, Zoom, Teams, Google Meet) is about a meeting that may already have a page; update the meetings page with the same title and date, never make a second one
     list_views:
-      - { name: recent, sort: date, desc: true }
+      - { name: recent, label: Recent, sort: date, desc: true }
 
   - id: decisions
     label: Decisions
@@ -165,7 +164,7 @@ drawers:
     fields:
       - { name: date, kind: date }
       - { name: project, kind: key }
-      - { name: status, kind: enum, values: [proposed, decided, reversed] }
+      - { name: status, kind: enum, values: [proposed, decided, reversed], label: State }
     sections: [Context, Decision, Why, Consequences]
     signals:
       - '"We decided", "agreed" or "going with" in a meeting or thread'
@@ -181,7 +180,7 @@ drawers:
       notes:
         - Before a new decision, look for one on the same subject for the same project or organisation in the last month and update it instead
     list_views:
-      - { name: recent, sort: date, desc: true }
+      - { name: recent, label: Recent, sort: date, desc: true }
 
   - id: concepts
     label: Concepts
@@ -217,7 +216,7 @@ drawers:
     curator:
       judgement: high
     list_views:
-      - { name: recent, sort: date, desc: true }
+      - { name: recent, label: Recent, sort: date, desc: true }
 
   - id: playbooks
     label: Playbooks

@@ -81,7 +81,7 @@ export function factsHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: stri
   const fields = object(p["fields"]);
   const items = (drawer?.fields ?? [])
     .filter((d) => hasValue(fields[d.name]))
-    .map((d) => `<div><dt>${esc(fieldLabel(d.name))}</dt><dd>${typedValue(d, fields[d.name], timeZone)}</dd></div>`);
+    .map((d) => `<div><dt>${esc(fieldLabel(d.name, drawer?.fields))}</dt><dd>${typedValue(d, fields[d.name], timeZone)}</dd></div>`);
   return items.length === 0 ? "" : `<dl class="facts">${items.join("")}</dl>`;
 }
 
@@ -91,7 +91,7 @@ export function detailsHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: st
   const defs = drawer?.fields ?? [];
   const extra = Object.keys(fields)
     .filter((k) => !defs.some((d) => d.name === k))
-    .map((k) => propRow(fieldLabel(k), esc(fields[k])));
+    .map((k) => propRow(fieldLabel(k, defs), esc(fields[k])));
   const rows = [
     propRow("Key", `<code>${esc(p["key"])}</code>`),
     propRow("Shelf", chip(str(p["drawer"]))),
@@ -173,7 +173,7 @@ export function pageViewHtml(p: Row, drawer: DrawerDef | undefined, links: Row |
 function fieldInput(def: DrawerDef["fields"][number], value: unknown): string {
   const name = `f_${def.name}`;
   const v = esc(value ?? "");
-  const label = `<label for="${esc(name)}">${esc(fieldLabel(def.name))}</label>`;
+  const label = `<label for="${esc(name)}">${esc(fieldLabel(def.name, [def]))}</label>`;
   if (def.kind === "enum") {
     const opts = ["", ...(def.values ?? [])]
       .map((o) => `<option value="${esc(o)}"${str(value) === o ? " selected" : ""}>${esc(o || "(empty)")}</option>`)

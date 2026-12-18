@@ -386,6 +386,10 @@ describe("list_entities", () => {
     expect(keys(out)).toEqual(["deal:b"]);
   });
 
+  it("the old projects view name active is refused with the names projects has now", async () => {
+    await expect(tool("list_entities").run({ drawer: "projects", view: "active" }, CTX)).rejects.toThrow(/no list view "active".*Its views: by_stage/);
+  });
+
   it("an unknown view is refused with the names it has", async () => {
     await expect(run({ view: "follow_up" })).rejects.toThrow(/pipeline, by_value/);
   });
@@ -564,6 +568,16 @@ describe("get_entity_schema", () => {
     expect(out.drawers.map((d) => d.id)).toContain("deals");
     expect(out.available).toContain("property");
     expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("carries the plain labels, and projects no longer list start_date or due_date", async () => {
+    const out = (await tool("get_entity_schema").run({ templates: [] }, CTX)) as {
+      drawers: Array<{ id: string; fields: Array<{ name: string; label?: string }>; list_views: Array<{ name: string; label?: string }> }>;
+    };
+    const projects = out.drawers.find((d) => d.id === "projects")!;
+    expect(projects.fields.map((f) => f.name)).toEqual(["organisation", "status", "next_step", "next_date"]);
+    expect(projects.fields.find((f) => f.name === "next_date")?.label).toBe("Follow up on");
+    expect(projects.list_views).toEqual([expect.objectContaining({ name: "by_stage", label: "By stage" })]);
   });
 
   it("without arguments returns the templates this Engine uses", async () => {
