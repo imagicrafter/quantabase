@@ -27,7 +27,7 @@ function validPattern(s: string): boolean {
   }
 }
 
-const Field = z
+export const fieldSchema = z
   .object({
     name: Slug,
     kind: z.enum(["text", "date", "number", "enum", "key", "email", "url"]),
@@ -41,8 +41,9 @@ const Field = z
   .refine((f) => (f.kind === "enum") === (f.values !== undefined && f.values.length > 0), {
     message: "an enum field needs values, and only an enum field has them",
   });
+const Field = fieldSchema;
 
-const ListView = z
+export const listViewSchema = z
   .object({
     name: Slug,
     filter: Slug.optional(),
@@ -52,6 +53,7 @@ const ListView = z
     label: z.string().min(1).max(40).optional(),
   })
   .strict();
+const ListView = listViewSchema;
 
 const Drawer = z
   .object({

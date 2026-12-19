@@ -1,4 +1,6 @@
 import { entitySchema } from "../entities/templates.js";
+import { effectiveLayout } from "../entities/layout.js";
+import { EMPTY_OVERLAY } from "../entities/layout-schema.js";
 import { DEFAULT_TUNING, type SummaryLength } from "./tuning.js";
 import { logger } from "../log/logger.js";
 import { alreadyHas, updatedPage, type Generated, type SourceRef } from "./apply.js";
@@ -287,7 +289,9 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
   const make = (name: string) =>
     (deps.makeModel ?? doInference)(name, key, { maxOutputTokens: outputLimit(name, consensus.maxOutputTokens ?? {}) });
   const model = make(settings.model);
-  const schema = entitySchema(settings.templates);
+  // The shipped templates plus the owner's layout (read once per run; null before 0106 or in a store without it).
+  const layout = await (deps.store.layout?.() ?? Promise.resolve(null));
+  const schema = effectiveLayout(entitySchema(settings.templates), layout?.overlay ?? EMPTY_OVERLAY);
   stats["consensus"] = consensus.enabled;
   const spend = { usage: emptyUsage() };
   const note = (u: Usage | undefined) => void (spend.usage = mergeUsage(spend.usage, u ?? emptyUsage()));

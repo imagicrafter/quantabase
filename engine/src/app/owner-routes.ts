@@ -6,7 +6,7 @@ import { diffHtml, lineDiff } from "./diff.js";
 import { readForm, requirePerson, safeBack, storeFailure, UUID, type Allowed, type ScreenDeps } from "./guard.js";
 import { appLayout, card, esc, hidden, notice, postForm, sendMessage, sendPage, when } from "./html.js";
 import { buildTree, roleLabel, setChrome } from "./chrome.js";
-import { chosenDrawers } from "./knowledge.js";
+import { appDrawers } from "./knowledge.js";
 import {
   drawerFor, knowledgeDrawer, knowledgeHome, markReviewed, openByKey, pageAddress, pageAlone, pageEdit, pinPage,
 } from "./knowledge-routes.js";
@@ -64,8 +64,9 @@ function signedIn(deps: ScreenDeps, handler: Handler) {
 async function recordChrome(c: Context, me: Allowed, deps: ScreenDeps): Promise<void> {
   const base = { email: me.email, role: roleLabel(me.who), isAdmin: me.who?.["role"] === "administrator" };
   try {
-    const [chosen, row] = await Promise.all([deps.store.templates(), deps.store.knowledgeTree(me.email)]);
-    setChrome(c, { ...base, tree: buildTree(row, chosenDrawers(chosen)) });
+    // The layout is read before the menu is drawn: owner shelves get their icons on the first request.
+    const [drawers, row] = await Promise.all([appDrawers(deps.store), deps.store.knowledgeTree(me.email)]);
+    setChrome(c, { ...base, tree: buildTree(row, drawers) });
   } catch {
     setChrome(c, base);
   }

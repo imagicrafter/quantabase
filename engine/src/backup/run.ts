@@ -1,4 +1,5 @@
 import { db } from "../db.js";
+import { getLayout } from "../entities/layout-store.js";
 import { loadTemplates } from "../entities/templates.js";
 import { allowOutboundHost } from "../http/outbound-allowlist.js";
 import { logger } from "../log/logger.js";
@@ -63,6 +64,17 @@ export function drawerLabels(): Record<string, string> {
   return labels;
 }
 
+/** Shipped labels, with the owner's own shelves and new names on top. Shipped alone when the layout cannot be read. */
+export async function layoutLabels(): Promise<Record<string, string>> {
+  const shipped = drawerLabels();
+  try {
+    const { schema } = await getLayout();
+    return { ...shipped, ...Object.fromEntries(schema.drawers.map((d) => [d.id, d.label] as const)) };
+  } catch {
+    return shipped;
+  }
+}
+
 export async function runBackup(deps: BackupDeps): Promise<BackupOutcome> {
   const target = await deps.store.claim();
   if (!target) return "not_due";
@@ -71,7 +83,7 @@ export async function runBackup(deps: BackupDeps): Promise<BackupOutcome> {
     const token = await deps.store.token();
     if (!token) throw new Error("no GitHub token in the vault (kbe_backup_token)");
     const [pages, log] = await Promise.all([allPages(deps.store), deps.store.log(LOG_ROWS)]);
-    const files = renderVault({ pages, log, now, labels: deps.labels ?? drawerLabels() });
+    const files = renderVault({ pages, log, now, labels: deps.labels ?? (await layoutLabels()) });
     (deps.allowHost ?? allowOutboundHost)(GITHUB_API_HOST);
     const result = await pushFiles({
       token,

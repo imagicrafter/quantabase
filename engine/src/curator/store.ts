@@ -5,6 +5,8 @@ import type { Candidate } from "./output.js";
 import type { IndexRow } from "./page-index.js";
 import { parseRules, type OwnerRule } from "./owner-rules.js";
 import type { DrivePage } from "./drive-match.js";
+import type { Overlay } from "../entities/layout-schema.js";
+import { parseLayoutRow } from "../entities/layout-store.js";
 
 /**
  * The curator's only way into the database: the 0053 functions, granted to
@@ -389,6 +391,20 @@ export const store = {
       }));
     } catch (err) {
       if (err instanceof StoreError && err.code === MISSING_FUNCTION) return [];
+      throw err;
+    }
+  },
+
+  /**
+   * The owner's layout overlay and house style note (0106), read once per
+   * run. Null before 0106 is applied: the shipped templates alone.
+   */
+  async layout(): Promise<{ readonly overlay: Overlay; readonly houseStyle: string } | null> {
+    try {
+      const row = parseLayoutRow(await call("engine_layout_get"));
+      return { overlay: row.overlay, houseStyle: row.houseStyle };
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return null;
       throw err;
     }
   },

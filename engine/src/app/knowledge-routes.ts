@@ -8,7 +8,7 @@ import { appLayout, day, esc, hidden, sendMessage, sendPage } from "./html.js";
 import { icon } from "./icons.js";
 import { homeHtml, resultsHtml, type PageLink } from "./knowledge-home.js";
 import { cellText, fieldLabel } from "./labels.js";
-import { chosenDrawers, DRAWER_ID } from "./knowledge.js";
+import { appDrawers, DRAWER_ID } from "./knowledge.js";
 import { rowsOptionsFor, viewPaneHtml, viewTabsHtml } from "./list-views.js";
 import { checkedState, editFormHtml, pageViewHtml } from "./page-view.js";
 import { AppMissingFunctionError, type DrawerQuery, type Row } from "./store.js";
@@ -50,7 +50,7 @@ const show = (c: Context, here: string, title: string, body: string, status: 200
 };
 
 export async function drawerFor(deps: ScreenDeps, id: string): Promise<{ all: readonly DrawerDef[]; def: DrawerDef | undefined }> {
-  const all = chosenDrawers(await deps.store.templates());
+  const all = await appDrawers(deps.store);
   return { all, def: all.find((d) => d.id === id) };
 }
 
@@ -58,13 +58,12 @@ export async function drawerFor(deps: ScreenDeps, id: string): Promise<{ all: re
 
 export const knowledgeHome: Handler = async (c, me, deps) => {
   const q = (c.req.query("q") ?? "").trim().slice(0, 100);
-  const [chosen, tree, found] = await Promise.all([
-    deps.store.templates(),
+  const [drawers, tree, found] = await Promise.all([
+    appDrawers(deps.store),
     deps.store.knowledgeTree(me.email),
     q ? deps.store.pages(me.email, q) : Promise.resolve(null),
   ]);
   const counts = object(tree["counts"]);
-  const drawers = chosenDrawers(chosen);
   const shelves = [
     ...drawers.map((d) => ({ id: d.id, label: d.label, count: Number(counts[d.id] ?? 0) })),
     ...Object.keys(counts).filter((k) => DRAWER_ID.test(k) && !drawers.some((d) => d.id === k)).map((k) => ({ id: k, label: k, count: Number(counts[k]) })),

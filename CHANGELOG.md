@@ -12,9 +12,17 @@ entry says so when updating needs more than the steps in
 ## Unreleased
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,
-the four new updates (migrations 0102 to 0105) are applied by the deploy;
+the five new updates (migrations 0102 to 0106) are applied by the deploy;
 otherwise apply them on the Database screen.
 
+- **Your own layout, underneath (no screen yet).** Migration 0106 and the
+  Engine now know an owner's layout: their own shelves, extra sections and
+  fields, new names on screen, and fields or sections hidden from new writing,
+  kept as a short list of changes on top of the shipped templates (with a
+  history, owner only). Every screen, tool, the writer and the backup read the
+  shipped templates plus those changes in one place, with one cached read
+  (30 seconds). Nothing changes until a layout is saved; the Layouts screen
+  and the owner's tools come next.
 - **Drive files are linked, not copied (plugin 0.7.0).** The ingest plan for
   Drive now asks for a card and no file text, and the `ingest` skill never
   opens a Drive file, so a Drive run is quick and cheap and no file text

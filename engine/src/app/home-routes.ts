@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono";
 import { getChrome } from "./chrome.js";
 import type { Allowed, ScreenDeps } from "./guard.js";
 import { appLayout, card, esc, sendPage } from "./html.js";
-import { chosenDrawers } from "./knowledge.js";
+import { appDrawers } from "./knowledge.js";
 import { recentCardHtml, searchFormHtml, type PageLink, type Shelf } from "./knowledge-home.js";
 import { FOLLOW_UP_ROWS, followUpCardHtml, followUpDrawers } from "./list-views.js";
 import { homeBackupLine, readBackupLight } from "./backup-light.js";
@@ -39,7 +39,7 @@ export function needsYouHtml(reviews: readonly Row[] | null, flagged: readonly R
 }
 
 const home: Handler = async (c, me, deps) => {
-  const drawers = followUpDrawers(chosenDrawers(await deps.store.templates().catch(() => [])));
+  const drawers = followUpDrawers(await appDrawers(deps.store).catch(() => []));
   // The backup is the Engine owner's alone: nobody else causes a backup read, or sees a line.
   const owner = me.who?.["is_owner"] === true;
   const [reviews, flagged, follow, backup] = await Promise.all([
