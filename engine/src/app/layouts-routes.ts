@@ -42,16 +42,17 @@ const newShelf: Handler = async (c, me, deps, svc) => {
 const shelf: Handler = async (c, me, deps, svc) => {
   const id = c.req.query("id") ?? "";
   const cur = await svc.current();
-  const body = ID.test(id) ? shelfBody(cur, await shipped(), id, csrfFor(deps, me)) : null;
-  return body === null ? sendMessage(c, "setup", 404, "No such shelf", "Open the list of shelves and pick one.") : page(c, "Shelf", body);
+  const made = ID.test(id) ? shelfBody(cur, await shipped(), id, csrfFor(deps, me)) : null;
+  return made === null ? sendMessage(c, "setup", 404, "No such shelf", "Open the list of shelves and pick one.") : page(c, made.title, made.html);
 };
 
 async function refused(c: Context, me: Allowed, deps: ScreenDeps, svc: LayoutService, failed: Failed, id: string): Promise<Response> {
   const cur = await svc.current();
   const csrf = csrfFor(deps, me);
   if (failed.op === "add-shelf") return page(c, "Add a shelf", newShelfBody(csrf, failed), 400);
-  const body = failed.op === "reset" ? listBody(cur, await shipped(), csrf, failed.errors) : shelfBody(cur, await shipped(), id, csrf, failed);
-  return page(c, "Not saved", body ?? "", 400);
+  if (failed.op === "reset") return page(c, "Not saved", listBody(cur, await shipped(), csrf, failed.errors), 400);
+  const made = shelfBody(cur, await shipped(), id, csrf, failed);
+  return page(c, made?.title ?? "Not saved", made?.html ?? "", 400);
 }
 
 const change: Handler = async (c, me, deps, svc) => {

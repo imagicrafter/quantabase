@@ -225,4 +225,101 @@ describe("before the database update", () => {
   });
 });
 
-vi.restoreAllMocks();
+describe("a screen a person with no training can read", () => {
+  it("the shelf page is titled with the shelf's name, with a trail back at the top", async () => {
+    const w = world();
+    const html = await (await w.http.get("/setup/layouts/shelf?id=projects", OWNER)).text();
+    expect(html).toContain("<title>Projects");
+    expect(html).toMatch(/<p class="trail"><a href="\/setup\/layouts">Layouts<\/a> &gt; Projects<\/p>/);
+  });
+
+  it("each name box is labelled by its field in plain words, with the kind as a small hint", async () => {
+    const w = world();
+    const html = await (await w.http.get("/setup/layouts/shelf?id=projects", OWNER)).text();
+    expect(html).toMatch(/<label for="labels-field\.organisation">Organisation <span class="hint">Link to another page<\/span><\/label>/);
+    expect(html).toMatch(/<label for="labels-field\.next_date">Next date /);
+    expect(html).not.toMatch(/Field: /);
+    expect(html).not.toContain(">Key<");
+  });
+
+  it("fields the Engine reads show no Hide button, only 'always shown'; others get a small quiet one", async () => {
+    const w = world();
+    const html = await (await w.http.get("/setup/layouts/shelf?id=projects", OWNER)).text();
+    const row = (name: string) => new RegExp(`<tr><td>${name}</td>.*?</tr>`).exec(html)?.[0] ?? "";
+    for (const locked of ["Stage", "Next step", "Follow up on", "Organisation"]) {
+      expect(row(locked)).toContain("always shown");
+      expect(row(locked)).not.toContain("<button");
+    }
+    const sections = /<h2>Sections<\/h2>.*?<\/table>/s.exec(html)?.[0] ?? "";
+    expect(/<tr><td>Timeline<\/td>.*?<\/tr>/.exec(sections)?.[0]).toContain("always shown");
+    expect(/<tr><td>Scope<\/td>.*?<\/tr>/.exec(sections)?.[0]).toContain('class="quiet"');
+  });
+
+  it("row actions are quiet and side by side; only a form's main action is solid", async () => {
+    const w = world();
+    const html = await (await w.http.get("/setup/layouts/shelf?id=projects", OWNER)).text();
+    const scopes = html.match(/<tr><td>Scope<\/td>.*?<\/tr>/)?.[0] ?? "";
+    expect((scopes.match(/<div class="row-actions">/g) ?? []).length).toBe(1);
+    expect((scopes.match(/class="quiet"/g) ?? []).length).toBe(3);
+    expect(scopes).not.toMatch(/<button type="submit">/);
+    expect(html).toMatch(/<button type="submit">Save the name<\/button>/);
+  });
+
+  it("the add forms are closed until needed, and open again when their last try was refused", async () => {
+    const w = world();
+    const html = await (await w.http.get("/setup/layouts/shelf?id=projects", OWNER)).text();
+    for (const t of ["Add a field", "Add a section", "Add a list"]) expect(html).toContain(`<details class="add"><summary>${t}</summary>`);
+    expect(html).toContain("A list is a tab on the shelf");
+    expect(html).toContain("Group the pages by this field");
+    const refused = await (await w.http.post("/setup/layouts/change", { csrf: csrfIn(html), op: "add-field", shelf: "projects", label: "Status", kind: "text" }, OWNER)).text();
+    expect(refused).toContain('<details class="add" open><summary>Add a field</summary>');
+    expect(html).toMatch(/<input type="text" id="add-field-label"/);
+  });
+
+  it("saving the names form untouched changes nothing", async () => {
+    const w = world();
+    const html = await (await w.http.get("/setup/layouts/shelf?id=projects", OWNER)).text();
+    const fields: Record<string, string> = { csrf: csrfIn(html), op: "labels", shelf: "projects" };
+    for (const m of html.matchAll(/name="((?:field|view)\.[a-z_]+)" value="([^"]*)"/g)) fields[m[1] as string] = m[2] as string;
+    const res = await (await w.http.post("/setup/layouts/change", fields, OWNER)).text();
+    expect(res).toContain("Nothing changes.");
+  });
+});
+
+describe("the list page", () => {
+  it("says 1 field, no fields, 3 fields", async () => {
+    const w = world();
+    await (await addRisks(w)).apply();
+    await w.http.post("/setup/layouts/change", { csrf: await token(w), op: "add-field", shelf: "risks", label: "Impact", kind: "text" }, OWNER);
+    const html = await (await w.http.get("/setup/layouts", OWNER)).text();
+    expect(html).toContain("no fields, 2 sections");
+    expect(html).not.toMatch(/\b1 fields|\b0 fields/);
+    expect(html).toMatch(/\d+ fields, \d+ sections/);
+  });
+
+  it("Add a shelf and History sit on their own line above the table; Start again is its own quiet warning card at the bottom", async () => {
+    const w = world();
+    await (await addRisks(w)).apply();
+    const html = await (await w.http.get("/setup/layouts", OWNER)).text();
+    const line = html.indexOf('class="actions-line"');
+    expect(line).toBeGreaterThan(0);
+    expect(line).toBeLessThan(html.indexOf("<table"));
+    const again = html.slice(html.indexOf("<h2>Start again</h2>"));
+    expect(again).toContain('class="quiet warn"');
+    expect(again).not.toMatch(/<button type="submit">/);
+    expect(again).not.toContain("Add a shelf");
+  });
+});
+
+describe("Add a shelf", () => {
+  it("asks the name first, then the id with what it is for, in plain inputs, and says fields come later", async () => {
+    const w = world();
+    const html = await (await w.http.get("/setup/layouts/new", OWNER)).text();
+    expect(html.indexOf('id="label"')).toBeLessThan(html.indexOf('id="id"'));
+    expect(html).toContain("It cannot be changed later");
+    expect(html).toContain("Used inside the keys");
+    expect(html).toContain("You add fields after the shelf is made.");
+    expect(html).toMatch(/<input type="text" id="id"/);
+    expect(html).toMatch(/<input type="text" id="label"/);
+  });
+});

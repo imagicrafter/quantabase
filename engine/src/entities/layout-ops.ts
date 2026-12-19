@@ -1,4 +1,5 @@
 import { effectiveLayout } from "./layout.js";
+import { viewLabel } from "./views.js";
 import { isPlain, NAME_PATTERN, SHELF_ID, type Overlay, type OverlayEdit, type OverlayField } from "./layout-schema.js";
 import type { DrawerDef, EntitySchema } from "./templates.js";
 
@@ -98,7 +99,7 @@ function labelMap(base: readonly { name: string; label?: string | undefined }[],
     const v = f[`${prefix}${x.name}`];
     if (v === undefined) continue;
     const typed = v.trim();
-    if (typed === "" || typed === (x.label ?? x.name)) delete next[x.name];
+    if (typed === "" || typed === (x.label ?? x.name) || typed === (x.label ?? viewLabel(x.name))) delete next[x.name];
     else next[x.name] = typed;
   }
   return next;

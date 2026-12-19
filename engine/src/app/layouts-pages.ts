@@ -12,30 +12,31 @@ import { card, esc, hidden, postForm, when } from "./html.js";
 const ownerNote = (cur: Current): string =>
   cur.isOwner ? "" : '<p class="hint">Only the Engine owner can change the layout. You can look.</p>';
 
-function change(csrf: string, op: string, button: string): string {
-  return postForm("/setup/layouts/change", csrf, hidden("op", op), button);
-}
+const count = (n: number, one: string): string => (n === 0 ? `no ${one}s` : n === 1 ? `1 ${one}` : `${n} ${one}s`);
 
 export function listBody(cur: Current, shipped: EntitySchema, csrf: string, errors: readonly string[] = []): string {
   const own = ownShelfIds(cur.overlay);
   const rows = effectiveLayout(shipped, cur.overlay).drawers.map((d) =>
-    `<tr><td><a href="/setup/layouts/shelf?id=${esc(d.id)}">${esc(d.label)}</a>${own.has(d.id) ? ' <span class="hint">yours</span>' : ""}</td><td>${esc(d.fields.length)} fields, ${esc(d.sections.length)} sections</td></tr>`).join("");
+    `<tr><td><a href="/setup/layouts/shelf?id=${esc(d.id)}">${esc(d.label)}</a>${own.has(d.id) ? ' <span class="hint">yours</span>' : ""}</td><td>${esc(count(d.fields.length, "field"))}, ${esc(count(d.sections.length, "section"))}</td></tr>`).join("");
   const edited = Object.keys(cur.overlay.edits ?? {}).length + (cur.overlay.shelves ?? []).length > 0;
-  const actions = cur.isOwner
-    ? `<p><a class="button" href="/setup/layouts/new">Add a shelf</a> <a href="/setup/layouts/history">History</a></p>${edited ? `<h3>Start again</h3><p class="hint">Back to the layout that came with this release. Your pages stay; a shelf that holds pages stops this.</p>${change(csrf, "reset", "Preview going back to the shipped layout")}` : ""}`
-    : '<p><a href="/setup/layouts/history">History</a></p>';
-  return `${errorsCard(errors)}${ownerNote(cur)}${card(`<table><thead><tr><th>Shelf</th><th>What it holds</th></tr></thead><tbody>${rows}</tbody></table>`)}${card(actions)}`;
+  const top = `<p class="actions-line">${cur.isOwner ? '<a class="button" href="/setup/layouts/new">Add a shelf</a> ' : ""}<a href="/setup/layouts/history">History</a></p>`;
+  const again = cur.isOwner && edited
+    ? card(`<h2>Start again</h2><p class="hint">Back to the layout that came with this release. Your pages stay; a shelf that holds pages stops this.</p>${postForm("/setup/layouts/change", csrf, hidden("op", "reset"), "Preview going back to the shipped layout").replace('<button type="submit">', '<button type="submit" class="quiet warn">')}`)
+    : "";
+  return `${errorsCard(errors)}${ownerNote(cur)}${top}${card(`<table><thead><tr><th>Shelf</th><th>What it holds</th></tr></thead><tbody>${rows}</tbody></table>`)}${again}`;
 }
 
 export function newShelfBody(csrf: string, failed?: Failed): string {
   const v = (k: string, d = ""): string => (failed?.op === "add-shelf" ? failed.form[k] : undefined) ?? d;
   const icons = [...ICON_NAMES].sort().map((n) => `<option value="${esc(n)}"${v("icon", "folder") === n ? " selected" : ""}>${esc(n)}</option>`).join("");
-  const inner = `${hidden("op", "add-shelf")}<label for="id">Shelf id</label><input id="id" name="id" value="${esc(v("id"))}" maxlength="40" autocomplete="off" spellcheck="false"><p class="hint">Lower-case letters and hyphens, such as <code>risks</code>. Pages on this shelf get keys like risks:vendor-delay. <strong>It cannot be changed later.</strong></p>
-<label for="label">Shelf name</label><input id="label" name="label" value="${esc(v("label"))}" maxlength="40" autocomplete="off">
+  const text = (id: string, label: string, max: number): string => `<label for="${id}">${label}</label><input type="text" id="${id}" name="${id}" value="${esc(v(id))}" maxlength="${max}" autocomplete="off">`;
+  const inner = `${hidden("op", "add-shelf")}${text("label", "Shelf name", 40)}
+${text("id", "Shelf id", 40)}<p class="hint">Used inside the keys of this shelf's pages, such as <code>risks:vendor-delay</code>. Lower-case letters and hyphens. <strong>It cannot be changed later.</strong></p>
 <label for="icon">Icon</label><select id="icon" name="icon">${icons}</select>
-<label for="when">When should a page be made here? One plain sentence for the writer (optional).</label><input id="when" name="when" value="${esc(v("when"))}" maxlength="200" autocomplete="off">
+${text("when", "When should a page be made here? (optional)", 200)}<p class="hint">One plain sentence the writer reads.</p>
 <label for="sections">Sections, one per line</label><textarea id="sections" name="sections" rows="4">${esc(v("sections", "Summary"))}</textarea>`;
-  return `${failed ? errorsCard(failed.errors) : ""}${card(`<h2>Add a shelf</h2>${postForm("/setup/layouts/change", csrf, inner, "Preview the new shelf")}`)}<p><a href="/setup/layouts">All shelves</a></p>`;
+  const body = card(`<h2>Add a shelf</h2>${postForm("/setup/layouts/change", csrf, inner, "Preview the new shelf")}<p class="hint">You add fields after the shelf is made.</p>`);
+  return `<p class="trail"><a href="/setup/layouts">Layouts</a> &gt; Add a shelf</p>${failed ? errorsCard(failed.errors) : ""}${body}`;
 }
 
 /** What would change, in people's words, and the one Apply button for exactly this content. */
