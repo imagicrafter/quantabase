@@ -66,8 +66,13 @@ function scopeFor(source: IngestSource): Scope {
         list: "List Google Drive files modified after `since`. Oldest first. Docs, Sheets, Slides, PDFs and text files only; skip folders, images and video.",
         source_id: "the Drive file id",
         title: "the file name",
-        body: "the file's text exactly as read",
         source_created_at: "the file's modified time",
+        card:
+          'a Drive file card, from the listing or the file\'s metadata only: {"kind": "drive-file", "file_id": the Drive file id, "name": the file name, ' +
+          '"folders": [the folder names above the file, outermost first; the nearest folder alone if that is all the connector gives], ' +
+          '"description": the file\'s description (leave out if none), "owner": the owner\'s address (leave out if not given), ' +
+          '"editors": [the editors\' addresses (leave out if not given)], "modified": the modified time, "url": the file\'s own link}. Send it as `card`, with no `body`',
+        no_file_text: "Do not open or read the file. Send no file text.",
       };
     case "fireflies":
       return {

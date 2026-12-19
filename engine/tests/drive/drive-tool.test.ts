@@ -43,3 +43,19 @@ describe("record_source_item with a Drive card", () => {
     expect(out).toEqual({ id: "s1", version: 1, status: "new" });
   });
 });
+
+describe("an old plugin (Drive body, no card) against this Engine", () => {
+  it("still records, with its own body and no card in metadata", async () => {
+    const out = await tool("record_source_item").run({ source: "drive", source_id: "FILEID00001", title: "Plan", body: "the file text" }, CTX);
+    expect(out).toEqual({ id: "s1", version: 1, status: "new" });
+    const sent = rpcMock.mock.calls[0]![1].p_item;
+    expect(sent.body).toBe("the file text");
+    expect(sent.metadata?.card).toBeUndefined();
+  });
+
+  it("describes the card path in plain words", () => {
+    expect(tool("record_source_item").description).toMatch(/For Drive, send `card` and no file text/);
+    const field = (tool("record_source_item").shape as Record<string, { description?: string }>)["card"];
+    expect(field?.description).toMatch(/no file text/i);
+  });
+});

@@ -1,6 +1,6 @@
 ---
 name: ingest
-description: Copy new items from ONE source account (gmail or fireflies, with the account's address) or ONE source (drive, calendar) into the person's Quantabase (their knowledge Engine), unchanged, with record_source_item. Mechanical only - no summaries, no judgement. The Engine keeps only what the person's own inclusion rules include. A Fireflies account the Engine's own webhook feeds is skipped. Use when a scheduled task or the person says "run ingest for gmail ann@work.example", "ingest my mail / Drive / meetings / calendar into the Engine", or "ingest SOURCE ACCOUNT". One source per run.
+description: Copy new items from ONE source account (gmail or fireflies, with the account's address) or ONE source (drive, calendar) into the person's Quantabase (their knowledge Engine), unchanged, with record_source_item. A Drive file is sent as a card (where the file is), never its text. Mechanical only - no summaries, no judgement. The Engine keeps only what the person's own inclusion rules include. A Fireflies account the Engine's own webhook feeds is skipped. Use when a scheduled task or the person says "run ingest for gmail ann@work.example", "ingest my mail / Drive / meetings / calendar into the Engine", or "ingest SOURCE ACCOUNT". One source per run.
 ---
 
 # ingest: copy new items into the Engine
@@ -83,6 +83,7 @@ It returns:
   Step 2a
 - `scope.source_id`, `scope.title`, `scope.body`, `scope.source_created_at`,
   `scope.provider`: what to put in each field of `record_source_item`
+- `scope.card` (Drive): what to put in `card`
 - `scope.tags` (Drive): what to pass in `tags`
 - `cursor_rule`: what to pass as `cursor`
 
@@ -121,7 +122,7 @@ Use the source's own connector, read-only, as `scope.list` says.
 | Source | List with (names vary by host; use the matching read-only tool) | Read one item with |
 |---|---|---|
 | gmail | the Gmail message search tool with `query` (one result per MESSAGE, not per thread) | the get-message tool (for example `get_message`) |
-| drive | the Drive search tool (for example `search_files`) for files modified after `since` | the read-file tool (for example `read_file_content`) |
+| drive | the Drive search tool (for example `search_files`) for files modified after `since` | the metadata tool (for example `get_file_metadata`) only if the listing lacks folders, owner or editors; never open the file |
 | fireflies | the transcripts list tool (for example `fireflies_get_transcripts`) from `since`, kept to `filter` | the transcript tool (for example `fireflies_get_transcript`) for the full transcript, and the summary tool (for example `fireflies_get_summary`) when there is one |
 | calendar | the list-events tool (for example `list_events`) from `since` to now | the get-event tool if the list lacks the description |
 
@@ -140,7 +141,8 @@ Use the source's own connector, read-only, as `scope.list` says.
 
 ### Step 3. Hand over each item, oldest first
 
-For each item, read it in full, then call `record_source_item` once with:
+For each item, read it in full (a Drive file is NOT read: see the Drive rule
+below), then call `record_source_item` once with:
 
 ```json
 {
@@ -169,11 +171,23 @@ For each item, read it in full, then call `record_source_item` once with:
   with no transcript yet goes with its summary only.
 - Fireflies `provider`: `meeting_id`, `channel_ids`, `participants` (their
   email addresses), `organizer_email`, `date`.
+- **For Drive, never call a read-file or download tool.** Send `card` (as
+  `scope.card` says, from the listing or the file's metadata) and no `body`.
+  Example:
+  `{"source": "drive", "source_id": "<file id>", "title": "<file name>",
+  "card": {"kind": "drive-file", "file_id": "<file id>", "name": "<file name>",
+  "folders": ["<outer folder>", "<nearest folder>"], "modified": "<modified time>",
+  "url": "<the file's own link>"}, "source_created_at": "<modified time>",
+  "cursor": "<modified time>", "tags": [...]}`.
+  Add `description`, `owner` and `editors` to the card only when the listing
+  or metadata gives them. If the plan has no `scope.card` (an Engine older
+  than this change), do what this skill did before: read the file and send its
+  text as `body`.
 - Drive `tags`: the item's folder and description, **unchanged**, exactly as
   `scope.tags` says. Calendar events have none: leave `tags` out.
 - Never add `topics` or `owner`. Do not add anything not listed above.
-- If the body is longer than 500,000 characters, keep the first 500,000 and
-  add `"metadata": {"truncated": true}`.
+- If a body (not a Drive card) is longer than 500,000 characters, keep the
+  first 500,000 and add `"metadata": {"truncated": true}`.
 - The reply has `status`: `new`, `new_version`, `unchanged` or
   `not_included`. `new` and `new_version` count as **saved**. `unchanged` is
   fine: it was already in the Engine. `not_included` is normal: the person's
