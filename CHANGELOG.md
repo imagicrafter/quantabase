@@ -12,8 +12,22 @@ entry says so when updating needs more than the steps in
 ## Unreleased
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,
-the three new updates (migrations 0102 to 0104) are applied by the deploy;
+the four new updates (migrations 0102 to 0105) are applied by the deploy;
 otherwise apply them on the Database screen.
+
+- **Drive files can be linked from your pages.** `record_source_item` takes a
+  Drive file card (`card`): the file's name, folders, date, owner and editors,
+  description, link and Drive id, never its text. The Engine keeps one line,
+  and a body sent with a card is ignored. The curator, with no model, matches
+  the card to your own organisation, project and deal pages (a folder or the
+  file name says its name, or an editor belongs to the organisation), and to a
+  meeting page for a recap file. It adds one line to a new `Files` section:
+  `- [name](link) · folder · modified day`. A page that matches twice, or not
+  at all, gets nothing and the reason shows under "left out". A re-sent card
+  replaces its own line; Repair does not stack lines. A page that more people
+  can read than can read the file is never written to. Nothing is read from
+  Drive. Until migration 0105 is applied, cards wait with the reason "needs
+  database update 0105" and are queued again when it is.
 
 - **A backup light, and a restore that was tried.** The Engine owner sees
   whether the nightly page backup worked: a line on Home when it is off,

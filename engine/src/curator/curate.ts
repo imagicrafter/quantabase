@@ -1,4 +1,6 @@
 import type { EntitySchema } from "../entities/templates.js";
+import { applyDriveCard } from "./drive-card.js";
+import { driveCardOf } from "./drive-match.js";
 import { withMeetingPage } from "./meeting-page.js";
 import { alreadyHas, newPage, sourceRef, updatedPage, withUpdateLine, type Generated } from "./apply.js";
 import { inline, screen } from "./guard.js";
@@ -638,6 +640,9 @@ export async function curateItem(item: ClaimedItem, deps: CurateDeps): Promise<I
 }
 
 async function decideItem(item: ClaimedItem, deps: CurateDeps): Promise<ItemResult> {
+  // A Drive file card is linked by code, before anything reads it: no model, no search on its text (drive-card.ts).
+  const card = driveCardOf(item);
+  if (card) return applyDriveCard(item, card, deps);
   if (!item.released) {
     const held = screen(item.title, item.body);
     if (held.flagged) {

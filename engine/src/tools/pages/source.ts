@@ -4,6 +4,7 @@ import { untrustedText } from "../../entities/untrusted.js";
 import { sourceTags } from "../../sources/index.js";
 import { isNoteSource, noteTitle, renderNote } from "../../sources/session-note.js";
 import { without } from "../../sources/rules.js";
+import { cardTitle, renderCard } from "../../sources/drive-card.js";
 import { pageRpc, rowsOf } from "./rpc.js";
 import { getSourceItemSchema, recordSourceItemSchema } from "./schemas.js";
 
@@ -22,8 +23,13 @@ type Parsed = Omit<ReturnType<typeof recordSourceItemSchema.parse>, "topics" | "
  * metadata.note for the curator. Every other source must send `body` and no
  * note.
  */
-function withBody(p: Parsed): Omit<Parsed, "note"> & { body: string } {
-  const { note, ...rest } = p;
+function withBody(p: Parsed): Omit<Parsed, "note" | "card"> & { body: string } {
+  const { note, card, ...rest } = p;
+  if (card) {
+    if (p.source !== "drive") throw new McpAppError("invalid_argument", "card is only for Drive files");
+    // The file's text is never stored for a card: the body is the one line the card renders.
+    return { ...rest, title: rest.title ?? cardTitle(card), body: renderCard(card), metadata: { ...(rest.metadata ?? {}), card } };
+  }
   if (isNoteSource(p.source)) {
     if (!note) throw new McpAppError("invalid_argument", `${p.source} items are session notes: pass note, not body (update the plugin)`);
     return {

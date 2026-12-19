@@ -29,7 +29,7 @@ drawers:
       - { name: stage, kind: enum, values: [lead, won, lost], label: Stage }   # text|date|number|enum|key|email|url
       - { name: value, kind: number }
       - { name: next_date, kind: date, label: Follow up on }   # label: what a person sees (1-40 characters), optional
-    sections: [Summary, Need, Proposal, Timeline, Notes]
+    sections: [Summary, Need, Proposal, Timeline, Files, Notes]
     signals:                     # when the curator should make a page here ("make one when")
       - A request for a price, a proposal or a scope of work
     update_rules:

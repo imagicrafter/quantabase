@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { patchSchema } from "../../entities/sections.js";
 import { RECORD_SOURCES } from "../../sources/index.js";
+import { driveCardSchema } from "../../sources/drive-card.js";
 import { sessionNoteSchema } from "../../sources/session-note.js";
 
 /** Tool argument shapes. None of them has an owner: the owner is the caller. */
@@ -145,6 +146,9 @@ export const recordSourceItemSchema = z
       .optional(),
     // claude-code only: the session note (sources/session-note.ts).
     note: sessionNoteSchema.optional(),
+    // Drive only: a file card (sources/drive-card.ts). The Engine renders the
+    // body from it; any text sent as `body` with a card is ignored.
+    card: driveCardSchema.optional(),
     // Accepted and DROPPED: the topic and owner are never the run's to say.
     topics: z.unknown().optional(),
     owner: z.unknown().optional(),

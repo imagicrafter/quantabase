@@ -81,3 +81,39 @@ Then list the provider in `engine/src/sources/index.ts`, add the source to
 `INGEST_SOURCES` in `engine/src/tools/pages/ingest-plan.ts` with its listing
 steps, and add tests next to `engine/tests/sources/providers.test.ts`. A
 source with no provider keeps no tags, so its items stay with their owner.
+
+## Drive file cards and the `Files` section
+
+A Drive file can be sent as a card instead of text: `record_source_item` with
+`source: "drive"` and `card` (`kind: "drive-file"`, `file_id`, `name`,
+`folders`, `description`, `owner`, `editors`, `modified`, `url`). The Engine
+keeps only that. Its body is one line made from the card ("Drive file: name |
+folders | modified day | link"), so a rename, a move or a new date is a new
+version. Any `body` sent with a card is ignored and never reaches a model.
+
+The link is the card's own only when it is plain `https` on `drive.google.com`
+or `docs.google.com` and holds the file id; otherwise the Engine builds
+`https://drive.google.com/open?id=<id>`. A `file_id` that is not letters,
+digits, `_` and `-` (10 to 200) is refused.
+
+The curator links the card without a model (`curator/drive-card.ts`). On each
+of the owner's shelves (organisations, projects, deals) the strongest level
+that matches must name exactly one page: (a) a folder above the file is named
+like the page (title or other name), (b) the page's title or other name is in
+the file's name as whole words, (c) the owner or an editor has a person page
+whose `organisation` points at an organisation page. A recap file whose name
+has a meeting page's title and whose modified day is that meeting's day or the
+next goes to the meeting page. A tie or no match writes nothing and leaves a
+reason (`more than one page matched: <shelf>`, `no page matched this file`).
+The owner's and editors' addresses are used to find person pages only; they
+are never written to a page or to a reason.
+
+The line `- [name](link) · folder · modified YYYY-MM-DD` goes in a `Files`
+section (before `Notes`, or at the end of the page; on a meeting page before
+`Transcript`). The line is found again by the file id inside its link, as a
+whole id, so a re-sent card replaces its own line and a Repair re-run does not
+stack lines. A page is written only when it is no more widely shared than the
+file: its topics must be the file's topics (the same rule as any curated item),
+else the reason is "page is shared more widely than the file". Migration 0105
+adds `curator_drive_pages`, which gives the curator the owner's pages without
+their text. Before it is applied, a card waits and is queued again by 0105.

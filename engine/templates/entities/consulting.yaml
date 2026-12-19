@@ -21,7 +21,7 @@ drawers:
       - { name: next_step, kind: text, label: Next step }
       - { name: next_date, kind: date, label: Follow up on }
       - { name: last_contact, kind: date, label: Last contact }
-    sections: [Summary, Need, Proposal, Timeline, Notes]
+    sections: [Summary, Need, Proposal, Timeline, Files, Notes]
     signals:
       - A request for a price, a proposal or a scope of work
       - The item names money (a budget, price, fee or value) or asks for a price, a proposal, a quote or a scope of work
