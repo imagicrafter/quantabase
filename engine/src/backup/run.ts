@@ -4,7 +4,7 @@ import { loadTemplates } from "../entities/templates.js";
 import { allowOutboundHost } from "../http/outbound-allowlist.js";
 import { logger } from "../log/logger.js";
 import { GITHUB_API_HOST, GitHubError, pushFiles, type FetchLike } from "./github.js";
-import { renderVault, type BackupPage, type LogEntry } from "./render.js";
+import { renderVault, type BackupPage, type LogEntry, type VaultLayout } from "./render.js";
 
 /**
  * The nightly one-way backup, run from the curator tick (curator/run.ts).
@@ -35,6 +35,8 @@ export type BackupDeps = {
   readonly fetch: FetchLike;
   readonly now?: () => Date;
   readonly labels?: Readonly<Record<string, string>>;
+  /** The layout to keep in the vault; absent: read it (an old database or an error leaves it out). */
+  readonly layout?: VaultLayout | null;
   readonly allowHost?: (host: string) => void;
 };
 
@@ -75,6 +77,16 @@ export async function layoutLabels(): Promise<Record<string, string>> {
   }
 }
 
+/** The owner's layout for the vault; undefined before migration 0106 or when it cannot be read. */
+export async function layoutForVault(): Promise<VaultLayout | undefined> {
+  try {
+    const { version, overlay, houseStyle } = await getLayout();
+    return { version, overlay, houseStyle };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function runBackup(deps: BackupDeps): Promise<BackupOutcome> {
   const target = await deps.store.claim();
   if (!target) return "not_due";
@@ -83,7 +95,8 @@ export async function runBackup(deps: BackupDeps): Promise<BackupOutcome> {
     const token = await deps.store.token();
     if (!token) throw new Error("no GitHub token in the vault (kbe_backup_token)");
     const [pages, log] = await Promise.all([allPages(deps.store), deps.store.log(LOG_ROWS)]);
-    const files = renderVault({ pages, log, now, labels: deps.labels ?? (await layoutLabels()) });
+    const layout = deps.layout === undefined ? await layoutForVault() : (deps.layout ?? undefined);
+    const files = renderVault({ pages, log, now, labels: deps.labels ?? (await layoutLabels()), layout });
     (deps.allowHost ?? allowOutboundHost)(GITHUB_API_HOST);
     const result = await pushFiles({
       token,

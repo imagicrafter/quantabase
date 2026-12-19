@@ -13,7 +13,7 @@ import { z } from "zod";
 
 /** Plain words only: no control characters, no markup, no braces, no backslash. */
 const MARKUP = /[<>`{}\\]/;
-const isPlain = (s: string): boolean => !MARKUP.test(s) && ![...s].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
+export const isPlain = (s: string): boolean => !MARKUP.test(s) && ![...s].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
 const PLAIN_MESSAGE = "use plain words (no markup or special characters)";
 const plain = (max: number) => z.string().trim().min(1).max(max).refine(isPlain, PLAIN_MESSAGE);
 
@@ -21,7 +21,9 @@ const plain = (max: number) => z.string().trim().min(1).max(max).refine(isPlain,
 export const SHELF_ID = /^[a-z][a-z-]{0,38}[a-z]$/;
 
 const Slug = z.string().regex(/^[a-z][a-z0-9_-]*$/).max(40);
-const Name = z.string().trim().min(1).max(60).regex(/^[A-Za-z0-9][A-Za-z0-9 ,'&/()-]*$/, "a name is plain words, letters and numbers");
+/** A section name: letters, numbers, spaces and a few marks. */
+export const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ,'&/()-]*$/;
+const Name = z.string().trim().min(1).max(60).regex(NAME_PATTERN, "a name is plain words, letters and numbers");
 
 /** A field an owner adds: the kinds the schema already has; no free `text` (it would reach the prompt). */
 export const overlayFieldSchema = z

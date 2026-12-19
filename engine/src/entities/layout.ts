@@ -63,7 +63,7 @@ function fieldsAfter(d: DrawerDef, e: OverlayEdit): FieldDef[] {
     .filter((f) => !hidden.has(f.name))
     .map((f) => (labels[f.name] ? { ...f, label: labels[f.name] as string } : f));
   const have = new Set(d.fields.map((f) => f.name));
-  return [...kept, ...(e.add_fields ?? []).filter((f) => !have.has(f.name)).map(fieldOf)];
+  return [...kept, ...(e.add_fields ?? []).filter((f) => !have.has(f.name) && !hidden.has(f.name)).map(fieldOf)];
 }
 
 function sectionsAfter(d: DrawerDef, e: OverlayEdit): string[] {

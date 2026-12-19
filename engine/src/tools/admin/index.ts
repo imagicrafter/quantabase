@@ -2,6 +2,7 @@ import type { ToolSpec } from "../../mcp/tool-helpers.js";
 import { addPersonTool } from "./add-person.js";
 import { deactivatePersonTool } from "./deactivate-person.js";
 import { grantTopicTool } from "./grant-topic.js";
+import { layoutTools } from "./layout.js";
 import { listIssuesTool } from "./list-issues.js";
 import { listPeopleTool } from "./list-people.js";
 import { reactivatePersonTool } from "./reactivate-person.js";
@@ -26,6 +27,7 @@ export const adminTools: readonly ToolSpec[] = [
   ...repairTools,
   ...ruleTools,
   ...agentTools,
+  ...layoutTools,
 ];
 
 export { isAdministrator } from "./is-admin.js";

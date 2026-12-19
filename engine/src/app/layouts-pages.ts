@@ -1,0 +1,70 @@
+import type { Current, HistoryRow, Preview } from "../entities/layout-service.js";
+import { ownShelfIds } from "../entities/layout.js";
+import { effectiveLayout } from "../entities/layout.js";
+import type { Form } from "../entities/layout-ops.js";
+import type { EntitySchema } from "../entities/templates.js";
+import { errorsCard, type Failed } from "./layouts-shelf.js";
+import { ICON_NAMES } from "./icons.js";
+import { card, esc, hidden, postForm, when } from "./html.js";
+
+/** The other pages of the Layouts screen: the shelves, Add a shelf, Preview and History. */
+
+const ownerNote = (cur: Current): string =>
+  cur.isOwner ? "" : '<p class="hint">Only the Engine owner can change the layout. You can look.</p>';
+
+function change(csrf: string, op: string, button: string): string {
+  return postForm("/setup/layouts/change", csrf, hidden("op", op), button);
+}
+
+export function listBody(cur: Current, shipped: EntitySchema, csrf: string, errors: readonly string[] = []): string {
+  const own = ownShelfIds(cur.overlay);
+  const rows = effectiveLayout(shipped, cur.overlay).drawers.map((d) =>
+    `<tr><td><a href="/setup/layouts/shelf?id=${esc(d.id)}">${esc(d.label)}</a>${own.has(d.id) ? ' <span class="hint">yours</span>' : ""}</td><td>${esc(d.fields.length)} fields, ${esc(d.sections.length)} sections</td></tr>`).join("");
+  const edited = Object.keys(cur.overlay.edits ?? {}).length + (cur.overlay.shelves ?? []).length > 0;
+  const actions = cur.isOwner
+    ? `<p><a class="button" href="/setup/layouts/new">Add a shelf</a> <a href="/setup/layouts/history">History</a></p>${edited ? `<h3>Start again</h3><p class="hint">Back to the layout that came with this release. Your pages stay; a shelf that holds pages stops this.</p>${change(csrf, "reset", "Preview going back to the shipped layout")}` : ""}`
+    : '<p><a href="/setup/layouts/history">History</a></p>';
+  return `${errorsCard(errors)}${ownerNote(cur)}${card(`<table><thead><tr><th>Shelf</th><th>What it holds</th></tr></thead><tbody>${rows}</tbody></table>`)}${card(actions)}`;
+}
+
+export function newShelfBody(csrf: string, failed?: Failed): string {
+  const v = (k: string, d = ""): string => (failed?.op === "add-shelf" ? failed.form[k] : undefined) ?? d;
+  const icons = [...ICON_NAMES].sort().map((n) => `<option value="${esc(n)}"${v("icon", "folder") === n ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const inner = `${hidden("op", "add-shelf")}<label for="id">Shelf id</label><input id="id" name="id" value="${esc(v("id"))}" maxlength="40" autocomplete="off" spellcheck="false"><p class="hint">Lower-case letters and hyphens, such as <code>risks</code>. Pages on this shelf get keys like risks:vendor-delay. <strong>It cannot be changed later.</strong></p>
+<label for="label">Shelf name</label><input id="label" name="label" value="${esc(v("label"))}" maxlength="40" autocomplete="off">
+<label for="icon">Icon</label><select id="icon" name="icon">${icons}</select>
+<label for="when">When should a page be made here? One plain sentence for the writer (optional).</label><input id="when" name="when" value="${esc(v("when"))}" maxlength="200" autocomplete="off">
+<label for="sections">Sections, one per line</label><textarea id="sections" name="sections" rows="4">${esc(v("sections", "Summary"))}</textarea>`;
+  return `${failed ? errorsCard(failed.errors) : ""}${card(`<h2>Add a shelf</h2>${postForm("/setup/layouts/change", csrf, inner, "Preview the new shelf")}`)}<p><a href="/setup/layouts">All shelves</a></p>`;
+}
+
+/** What would change, in people's words, and the one Apply button for exactly this content. */
+export function previewBody(p: Preview, csrf: string, back: string, extra = ""): string {
+  const list = p.changes.length === 0 ? "<p>Nothing changes.</p>" : `<ul>${p.changes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
+  const apply = p.isOwner && p.changes.length > 0
+    ? postForm("/setup/layouts/apply", csrf, `${hidden("layout", JSON.stringify(p.next))}${hidden("expected", String(p.version))}<label for="note">A short note for the history (optional)</label><input id="note" name="note" maxlength="200" autocomplete="off">`, "Apply these changes")
+    : "";
+  return `${card(`<h2>Check this change</h2>${list}${extra}${apply}<p><a href="${esc(back)}">No, go back</a></p>`)}`;
+}
+
+function historyRow(r: HistoryRow, current: number, owner: boolean): string {
+  const open = r.version === current ? '<span class="hint">current</span>' : `<a href="/setup/layouts/restore?version=${esc(r.version)}">${owner ? "Look and restore" : "Look"}</a>`;
+  return `<tr><td>${esc(r.version)}</td><td>${esc(when(r.at))}</td><td>${esc(r.by)}</td><td>${esc(r.note)}</td><td>${open}</td></tr>`;
+}
+
+export function historyBody(cur: Current, errors: readonly string[] = []): string {
+  const rows = cur.history.map((r) => historyRow(r, cur.version, cur.isOwner)).join("");
+  const table = rows ? `<table><thead><tr><th>Version</th><th>When</th><th>Who</th><th>Note</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : "<p>No changes saved yet. The shipped layout is in use.</p>";
+  return `${errorsCard(errors)}${card(`<h2>History</h2>${table}<p class="hint">Restoring an old version saves it as a new one. Nothing is lost.</p>`)}<p><a href="/setup/layouts">All shelves</a></p>`;
+}
+
+export function restoreBody(p: Preview, version: number, csrf: string, styleChanges: boolean): string {
+  const extra = styleChanges ? "<p>The house style note changes too.</p>" : "";
+  const apply = p.isOwner
+    ? postForm("/setup/layouts/restore", csrf, `${hidden("version", String(version))}${hidden("expected", String(p.version))}`, `Restore version ${version}`)
+    : "";
+  const list = p.changes.length === 0 ? "<p>Nothing changes.</p>" : `<ul>${p.changes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
+  return card(`<h2>Version ${esc(version)} would bring back</h2>${list}${extra}${apply}<p><a href="/setup/layouts/history">No, go back</a></p>`);
+}
+
+export const typedForm = (form: Form, keep: readonly string[] = []): Form => Object.fromEntries(Object.entries(form).filter(([k]) => k !== "csrf" && !keep.includes(k)));

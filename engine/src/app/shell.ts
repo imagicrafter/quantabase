@@ -37,6 +37,7 @@ export const SETUP_NAV: readonly NavItem[] = [
   { href: "/setup/updates", label: "Updates", icon: "upload", group: "Settings" },
   { href: "/setup/health", label: "Health", icon: "heart", group: "Settings" },
   { href: "/setup/template", label: "Template", icon: "template", group: "Settings" },
+  { href: "/setup/layouts", label: "Layouts", icon: "folder", group: "Settings" },
   { href: "/setup/timer", label: "Timer", icon: "clock", group: "Settings" },
 ];
 
@@ -81,6 +82,7 @@ const HELPERS: Readonly<Record<string, string>> = {
   "/setup/updates": "Which version this Engine runs, what is new, and how to update it.",
   "/setup/health": "A quick check that every part of the Engine answers.",
   "/setup/template": "Which kinds of pages (shelves) this library keeps.",
+  "/setup/layouts": "Your own shelves, fields and sections on top of the shipped ones. Preview first; every version is kept.",
   "/setup/timer": "The clock that wakes the curator to read new mail.",
   [PIPELINE_HREF]: "How new mail becomes pages, step by step, and the few safe choices you can make.",
   [INDEXING_HREF]: "How new mail becomes pages, step by step, and the few safe choices you can make.",

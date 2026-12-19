@@ -733,6 +733,14 @@ commit.
   `fireflies_id` on a meeting (never over a field of the same name). A field
   that shares a header line's name is written `field_<name>`.
 
+- **Your layout.** If you saved a layout (Settings > Layouts), the vault also
+  holds one file, `engine-layout.json`: your own shelves, the fields,
+  sections and names you changed, the "when to make a page" lines, the house
+  style note and the version number. It holds only what you typed on the
+  Layouts screen: no email address, no secret, no page text and no history
+  (who changed what stays in the Engine). It is written only once a layout
+  exists, so an Engine that never used Layouts has no such file.
+
 ### Restoring pages from the backup
 
 Restore one person at a time from a checkout of the backup repository.
@@ -792,7 +800,14 @@ To bring the pages into a fresh Engine:
    apply every update (a restore needs migration 0078).
 2. Add each person and their topics again, by hand: `python -m qbe people add`
    and `python -m qbe people grant`. A backup does not carry people or grants.
-3. For each person, from a checkout of the backup repository:
+3. If the backup has `engine-layout.json`, put the layout back first, so the
+   shelves exist when the pages arrive. As the Engine owner, ask Claude to
+   "preview the layout in engine-layout.json" (the `admin_layout_preview` tool
+   takes its `layout` part), look at the changes, and say yes to
+   `admin_layout_apply`. The same can be done by hand on Settings > Layouts.
+   The restore below also reads this file, so pages on your own shelves come
+   back with their keys even before the layout is applied.
+4. For each person, from a checkout of the backup repository:
 
 ```
 python -m qbe pages import <checkout> --owner person@example.com --from-backup

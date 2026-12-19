@@ -230,3 +230,55 @@ def test_the_restore_drill_one_person_back_a_second_run_adds_nothing(tmp_path):
     again = pages.apply(store, plan_backup(VAULT, owner=OWNER), OWNER, ctx, restore=True)
     assert again["created"] == 0 and again["exists"] == 8
     assert set(store.held) == set(want)
+
+
+# ── a shelf the owner made (migration 0106, brief 13b) ──────────────────────
+
+OWN_SHELF_VAULT = Path(__file__).parent / "fixtures" / "backup_own_shelf"
+
+
+def test_a_page_on_an_owner_made_shelf_comes_back_with_its_key_and_fields():
+    got = plan_backup(OWN_SHELF_VAULT, owner="ann@example.com", keep_topics=True)
+    assert got.skipped == []
+    [only] = got.pages
+    assert only.page["drawer"] == "risks"
+    assert only.page["key"] == "risks:vendor-delay"
+    assert only.page["fields"] == {"impact": "high"}
+    assert only.page["title"] == "Vendor delay"
+
+
+def test_without_the_layout_file_the_shelf_is_unknown_and_the_page_is_listed_not_lost(tmp_path):
+    folder = tmp_path / "vault"
+    shutil.copytree(OWN_SHELF_VAULT, folder)
+    (folder / "engine-layout.json").unlink()
+    got = plan_backup(folder, owner="ann@example.com", keep_topics=True)
+    assert got.pages == []
+    assert [reason for _, reason in got.skipped] == ['no drawer "risks"']
+
+
+def test_a_layout_file_that_cannot_be_read_is_listed_and_ignored(tmp_path):
+    folder = tmp_path / "vault"
+    shutil.copytree(OWN_SHELF_VAULT, folder)
+    (folder / "engine-layout.json").write_text("{not json", encoding="utf-8")
+    got = plan_backup(folder, owner="ann@example.com", keep_topics=True)
+    assert any(rel == "engine-layout.json" for rel, _ in got.skipped)
+    assert got.pages == []
+
+
+def test_the_file_names_the_shelves_the_pages_use_and_no_others(tmp_path):
+    folder = tmp_path / "vault"
+    shutil.copytree(OWN_SHELF_VAULT, folder)
+    doc = json.loads((folder / "engine-layout.json").read_text(encoding="utf-8"))
+    doc["layout"]["shelves"][0]["id"] = "people"
+    (folder / "engine-layout.json").write_text(json.dumps(doc), encoding="utf-8")
+    got = plan_backup(folder, owner="ann@example.com", keep_topics=True)
+    assert got.pages == []  # the page is on "risks"; the file now names only "people", a shipped shelf
+
+
+def test_a_shelf_id_with_a_digit_or_a_path_is_never_taken(tmp_path):
+    folder = tmp_path / "vault"
+    shutil.copytree(OWN_SHELF_VAULT, folder)
+    doc = json.loads((folder / "engine-layout.json").read_text(encoding="utf-8"))
+    doc["layout"]["shelves"][0]["id"] = "risks2"
+    (folder / "engine-layout.json").write_text(json.dumps(doc), encoding="utf-8")
+    assert plan_backup(folder, owner="ann@example.com", keep_topics=True).pages == []

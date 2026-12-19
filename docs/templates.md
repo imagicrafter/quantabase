@@ -511,6 +511,15 @@ that was just hidden; the page stays and the value shows under Details.
 Before migration 0106 the Engine runs on the shipped templates exactly as
 before.
 
-`scripts/kbe/pages_import.py` reads only the shipped templates folder; see
-the restore notes in the operations guide (a later release writes the layout
-into the backup).
+The nightly backup keeps the layout as one file, `engine-layout.json`, in the
+vault, and `pages import --from-backup` reads the shelves named in it (see the
+restore steps in the operations guide). A plain wiki import still reads only
+the shipped templates folder.
+
+The owner changes the layout on **Settings > Layouts** (one job per page: the
+shelves, one shelf, Add a shelf, Preview, History) or through the four tools
+`admin_layout_get`, `admin_layout_preview`, `admin_layout_apply` and
+`admin_layout_restore`. Every change shows a preview in plain words first, and
+Apply carries exactly the previewed content and the version it was made
+against; a newer version is refused with a reload message. Administrators who
+are not the owner can look, not change.
