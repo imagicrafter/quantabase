@@ -15,6 +15,7 @@ import type { Patch } from "../entities/sections.js";
 import { duplicateThresholds } from "./quality.js";
 import { DeadlineError, HARD_CAP_MS, HEARTBEAT_MS, HOLDER, LEASE_SECONDS, withDeadline } from "./lease.js";
 import { fileDueItems, makeFiler, type Filer } from "./topic-filing.js";
+import { driveCardOf } from "./drive-match.js";
 import { fileDuePages, fileRequest, gapPass } from "./topic-refile.js";
 
 /**
@@ -218,7 +219,8 @@ async function curateItems(
       try {
         // Automatic topics (0089): filed first, so every page lookup and
         // write below already uses the item's topics.
-        const filed = filer ? await filer(item) : null;
+        // A Drive file card is never read by a model, the topic filer included (drive-card.ts).
+        const filed = filer && !driveCardOf(item) ? await filer(item) : null;
         if (filed) {
           note(filed.usage);
           if (filed.filed) add("topics_filed");

@@ -95,7 +95,7 @@ drawers:
       - { name: last_contact, kind: date, label: Last contact }
       - { name: next_step, kind: text, label: Next step }
       - { name: next_date, kind: date, label: Follow up on }
-    sections: [Summary, People, Work together, Timeline, Notes]
+    sections: [Summary, People, Work together, Timeline, Files, Notes]
     signals:
       - Mail from or to an address at the domain
       - A company named in a meeting title or file name
@@ -120,7 +120,7 @@ drawers:
       - { name: status, kind: enum, values: [proposed, active, paused, done, dropped], label: Stage }
       - { name: next_step, kind: text, label: Next step }
       - { name: next_date, kind: date, label: Follow up on }
-    sections: [Summary, Scope, Deliverables, Out of scope asks, Timeline, Notes]
+    sections: [Summary, Scope, Deliverables, Out of scope asks, Timeline, Files, Notes]
     signals:
       - A piece of work with a start, an end and a named outcome
     update_rules:

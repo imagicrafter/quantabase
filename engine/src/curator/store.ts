@@ -4,6 +4,7 @@ import { logger } from "../log/logger.js";
 import type { Candidate } from "./output.js";
 import type { IndexRow } from "./page-index.js";
 import { parseRules, type OwnerRule } from "./owner-rules.js";
+import type { DrivePage } from "./drive-match.js";
 
 /**
  * The curator's only way into the database: the 0053 functions, granted to
@@ -388,6 +389,22 @@ export const store = {
       }));
     } catch (err) {
       if (err instanceof StoreError && err.code === MISSING_FUNCTION) return [];
+      throw err;
+    }
+  },
+
+  /**
+   * The owner's pages a Drive file card may belong to (0105): what matching
+   * needs, no page text. Null before 0105 is applied.
+   */
+  async drivePages(itemId: string, emails: readonly string[], day: string | null): Promise<readonly DrivePage[] | null> {
+    try {
+      return rows(await call("curator_drive_pages", { p_item_id: itemId, p_emails: emails, p_day: day })).map((r) => ({
+        id: str(r["id"]), key: str(r["key"]), drawer: str(r["drawer"]), title: str(r["title"]), aliases: list(r["aliases"]),
+        organisation: strOrNull(r["organisation"]), topics: list(r["topics"]), day: strOrNull(r["day"]), reachable: r["reachable"] === true,
+      }));
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return null;
       throw err;
     }
   },
