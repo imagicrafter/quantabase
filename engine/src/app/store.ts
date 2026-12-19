@@ -1,5 +1,6 @@
 import { db } from "../db.js";
 import { logger } from "../log/logger.js";
+import { dropLayoutCache, getLayout, type Layout } from "../entities/layout-store.js";
 import { runTwoStep, type TwoStepResult, type TwoStepSpec } from "../tools/admin/rpc.js";
 
 /**
@@ -111,6 +112,8 @@ export type AppStore = {
   readonly rerunSummaries: (email: string) => Promise<number>;
   // settings (administrators)
   readonly templates: () => Promise<string[]>;
+  /** The effective layout (chosen templates + the owner's overlay), cached; absent in older fakes. */
+  readonly layout?: () => Promise<Layout>;
   readonly setTemplates: (email: string, names: readonly string[]) => Promise<string[]>;
   readonly topics: (email: string) => Promise<Row[]>;
   /** Make a topic (administrators only, checked in the database). True when new. */
@@ -272,8 +275,10 @@ export const liveStore: AppStore = {
     const data = await rpc("engine_templates_get", {});
     return Array.isArray(data) ? data.map(String) : [];
   },
+  layout: getLayout,
   setTemplates: async (email, names) => {
     const data = await rpc("app_templates_set", { p_email: email, p_names: names });
+    dropLayoutCache();
     return Array.isArray(data) ? data.map(String) : [];
   },
   topics: async (email) => list(await rpc("app_topics_list", { p_email: email })),

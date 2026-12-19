@@ -4,7 +4,8 @@ import type { ToolSpec } from "../../mcp/tool-helpers.js";
 import { firstValue, groupByKey, summariseEntities, type PageRow } from "../../entities/group.js";
 import { TEMPLATE_NAMES, allDrawerIds, entitySchema, type DrawerDef } from "../../entities/templates.js";
 import { flagsOverdue, isOverdue, todayIso, viewPlan, type ViewPlan } from "../../entities/views.js";
-import { chosenSchema, chosenTemplates } from "../../entities/chosen.js";
+import { getLayout } from "../../entities/layout-store.js";
+import { effectiveLayout, ownShelfIds } from "../../entities/layout.js";
 import { env } from "../../env.js";
 import { pageRpc, rowsOf } from "./rpc.js";
 import {
@@ -28,7 +29,7 @@ export async function findEntity(input: z.infer<typeof findEntitySchema>, sub: s
 
 /** The drawer's definition: the chosen templates first, then any template. */
 async function drawerDef(id: string): Promise<DrawerDef | undefined> {
-  const chosen = (await chosenSchema()).drawers.find((d) => d.id === id);
+  const chosen = (await getLayout()).schema.drawers.find((d) => d.id === id);
   return chosen ?? entitySchema(TEMPLATE_NAMES).drawers.find((d) => d.id === id);
 }
 
@@ -81,7 +82,8 @@ function listRowsOf(data: unknown): { rows: PageRow[]; truncated: boolean } {
 }
 
 export async function listEntities(input: z.infer<typeof listEntitiesSchema>, sub: string) {
-  if (!allDrawerIds().has(input.drawer)) {
+  const layout = await getLayout();
+  if (!allDrawerIds().has(input.drawer) && !ownShelfIds(layout.overlay).has(input.drawer)) {
     throw new McpAppError("invalid_argument", `Unknown drawer "${input.drawer}"`);
   }
   const def = await drawerDef(input.drawer);
@@ -188,8 +190,9 @@ export const entitySchemaTool: ToolSpec = {
   shape: entitySchemaSchema.shape,
   run: async (params) => {
     const input = entitySchemaSchema.parse(params);
-    const chosen = await chosenTemplates();
-    const schema = input.templates ? entitySchema(input.templates) : await chosenSchema();
+    const layout = await getLayout();
+    const chosen = layout.templates;
+    const schema = input.templates ? effectiveLayout(entitySchema(input.templates), layout.overlay) : layout.schema;
     return { available: TEMPLATE_NAMES, chosen: ["base", ...chosen], ...schema };
   },
 };

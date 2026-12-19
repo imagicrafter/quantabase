@@ -1,3 +1,4 @@
+import { lastLayout } from "../entities/layout-store.js";
 import { loadTemplates } from "../entities/templates.js";
 
 /**
@@ -65,6 +66,7 @@ const DRAWER_ICONS: ReadonlyMap<string, string> = new Map(
 
 /** The icon for a drawer (entity type), from its template. Unknown drawers get a folder. */
 export function drawerIcon(drawer: string): IconName {
-  const name = DRAWER_ICONS.get(drawer);
+  // The owner's own shelves: from the layout this process last read (a cold process reads it before the menu is drawn; until then, the folder).
+  const name = DRAWER_ICONS.get(drawer) ?? lastLayout()?.icons.get(drawer);
   return name !== undefined && ICON_NAMES.has(name) ? (name as IconName) : "folder";
 }

@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono";
 import type { Allowed, ScreenDeps } from "./guard.js";
 import { appLayout, card, esc, sendPage, when } from "./html.js";
 import { icon } from "./icons.js";
-import { chosenDrawers } from "./knowledge.js";
+import { appDrawers } from "./knowledge.js";
 import { FOLLOW_UP_ROWS, followUpCardHtml, followUpDrawers, followUps } from "./list-views.js";
 import type { Row } from "./store.js";
 import { ticketLine } from "./tickets-routes.js";
@@ -73,7 +73,7 @@ export function headlineHtml(needs: number, lookAlikes: number): string {
 
 const todo: Handler = async (c, me, deps) => {
   const admin = me.who?.["role"] === "administrator" && deps.store.tickets !== undefined;
-  const drawers = followUpDrawers(chosenDrawers(await deps.store.templates().catch(() => [])));
+  const drawers = followUpDrawers(await appDrawers(deps.store).catch(() => []));
   const [tickets, reviews, flagged, dupRows, follow] = await Promise.all([
     admin && deps.store.tickets ? safe(deps.store.tickets(me.email, "open")) : Promise.resolve(null),
     safe(deps.store.reviews(me.email, "pending")),

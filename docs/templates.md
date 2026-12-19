@@ -468,3 +468,49 @@ with the database's safety rules, and corrected by the owner on the Topics
 screen. [manual.md, 4.5](manual.md#45-topics-how-pages-are-filed) has the
 rules: how topics are chosen, what keeps them safe and how the curator
 learns from the owner.
+
+## The owner's layout (overlay)
+
+The shipped templates are the defaults for every Engine. On top of them the
+Engine owner can keep a **layout**: their own shelves, extra sections and
+fields on any shelf, new names on screen, and fields or sections hidden from
+new writing. It is stored by migration 0106 as one JSON document per saved
+version (`engine_layout_versions`, append only), and holds **only what the
+owner changed**, never a copy of the templates. `effectiveLayout(shipped,
+overlay)` (`engine/src/entities/layout.ts`) merges the two; every reader of
+templates (the tools, the app screens, the curator, the backup) takes its
+schema from that one function, so a new release's template changes still
+arrive for everything the owner did not touch. With no layout saved nothing
+changes anywhere.
+
+What a layout may do: add a shelf (a lower-case id of letters and hyphens, a
+name, an icon from the app's set, fields, sections, list views, one plain
+sentence saying when to make a page); on any shelf add a section or field,
+change the name shown for a field, list view or the shelf, reorder sections,
+add a list view, hide a field or section from new writing (old values stay on
+pages and show under Details).
+
+What it may never do: change a shelf's id or key rule once it exists; change a
+field's name or kind once any page holds a value for it; remove a shelf that
+holds pages; touch the page shape of a shelf whose key comes from a source id
+(meetings); change the key rule of a shipped shelf. An owner's shelf always
+has a `slug` key (`<id>:<name>`), made by code; a shelf id may not be a
+shipped shelf, a key prefix any template uses, or a word the app uses in its
+addresses. Every name and sentence is plain text (no markup) because some of
+it reaches the writer prompt.
+
+The merged result is checked by the same schema as the YAML files plus those
+rules; any problem refuses the whole save with one reason per line
+(`engine/src/entities/layout-check.ts`). Only the Engine owner can save a
+layout or restore a version, checked in the database; administrators can read
+it. The Engine reads the layout with one call (`engine_layout_get`), cached for
+30 seconds per process and dropped when this process saves one, so a second
+running Engine catches up within 30 seconds. A stale Engine can, for those
+seconds, accept a page on a shelf that was just removed or a value for a field
+that was just hidden; the page stays and the value shows under Details.
+Before migration 0106 the Engine runs on the shipped templates exactly as
+before.
+
+`scripts/kbe/pages_import.py` reads only the shipped templates folder; see
+the restore notes in the operations guide (a later release writes the layout
+into the backup).
