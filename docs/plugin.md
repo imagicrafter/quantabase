@@ -5,7 +5,7 @@ skills and the Engine connector:
 
 | Part | What it does |
 |---|---|
-| `ingest` skill | One run copies new items from ONE source account (Gmail or Fireflies, by address) or ONE source (Drive, Calendar) into the Engine, unchanged, with `record_source_item`. No summaries, no judgement. The Engine keeps only what the person's own inclusion rules include ([source-rules.md](source-rules.md)). Reports `listed N, saved N, left out N`. |
+| `ingest` skill | One run copies new items from ONE source account (Gmail or Fireflies, by address) or ONE source (Drive, Calendar) into the Engine, unchanged, with `record_source_item` (a Drive file is sent as a card, where it is, never its text). No summaries, no judgement. The Engine keeps only what the person's own inclusion rules include ([source-rules.md](source-rules.md)). Reports `listed N, saved N, left out N`. |
 | `send-session` skill | At the end of a Claude Code session, Claude writes a short session note (labelled items with exact quotes and the pages they concern), shows it, and on a yes sends it to the Engine in one call. Hints, not page edits. See [Sending a Claude Code session](#sending-a-claude-code-session). |
 | `suggest-rules` skill | Reads only the header metadata of one Gmail account's last 90 days (who the person sent mail to, who writes to them, which mail they answered), counts it on their machine, asks them a few questions about who to keep, and sends the Engine counts per address and per domain with their picks. The Sources screen shows the picks ticked; the person saves the rules there. See [Suggesting Gmail rules](#suggesting-gmail-rules). |
 | `schedule-setup` skill | Walks the person through tool permissions, a first run by hand, and one scheduled task per source on the smallest model. |

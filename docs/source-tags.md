@@ -82,6 +82,16 @@ Then list the provider in `engine/src/sources/index.ts`, add the source to
 steps, and add tests next to `engine/tests/sources/providers.test.ts`. A
 source with no provider keeps no tags, so its items stay with their owner.
 
+## Drive files are linked, not copied
+
+From plugin 0.7.0 a Drive ingest run sends a card for each file (where it is:
+name, folders, date, link) and never opens the file, so no file text reaches
+the Engine. The Engine puts a link on the pages the file belongs to. A file is
+linked only on a page shared with the same people as the file. A file from a
+folder with no topic switched on is left out, and the reason shows on the
+item. An older plugin that sends the file's text still works; a new plugin on
+an older Engine reads the text as before.
+
 ## Drive file cards and the `Files` section
 
 A Drive file can be sent as a card instead of text: `record_source_item` with

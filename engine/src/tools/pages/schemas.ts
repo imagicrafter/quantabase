@@ -148,7 +148,9 @@ export const recordSourceItemSchema = z
     note: sessionNoteSchema.optional(),
     // Drive only: a file card (sources/drive-card.ts). The Engine renders the
     // body from it; any text sent as `body` with a card is ignored.
-    card: driveCardSchema.optional(),
+    card: driveCardSchema
+      .describe("Drive only: the file's card (name, folders, owner and editors, modified time, link, id). Send it instead of the file's text; the Engine links the file on the pages it belongs to and stores no file text. A body sent with it is ignored.")
+      .optional(),
     // Accepted and DROPPED: the topic and owner are never the run's to say.
     topics: z.unknown().optional(),
     owner: z.unknown().optional(),

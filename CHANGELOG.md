@@ -15,6 +15,12 @@ entry says so when updating needs more than the steps in
 the four new updates (migrations 0102 to 0105) are applied by the deploy;
 otherwise apply them on the Database screen.
 
+- **Drive files are linked, not copied (plugin 0.7.0).** The ingest plan for
+  Drive now asks for a card and no file text, and the `ingest` skill never
+  opens a Drive file, so a Drive run is quick and cheap and no file text
+  reaches your Engine. Update the plugin to 0.7.0. An older plugin that still
+  sends the text keeps working, and the new plugin on an older Engine reads
+  the text as before.
 - **Drive files can be linked from your pages.** `record_source_item` takes a
   Drive file card (`card`): the file's name, folders, date, owner and editors,
   description, link and Drive id, never its text. The Engine keeps one line,

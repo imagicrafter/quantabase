@@ -175,8 +175,43 @@ describe("get_ingest_plan: Drive and Calendar keep the cursor plan", () => {
       const scope = out["scope"] as Record<string, unknown>;
       expect(typeof scope["list"]).toBe("string");
       expect(typeof scope["source_id"]).toBe("string");
-      expect(typeof scope["body"]).toBe("string");
+      // Drive sends a card, never text (12b); every other source still sends a body.
+      expect(typeof scope[source === "drive" ? "card" : "body"]).toBe("string");
     }
+  });
+
+  it("the Drive plan asks for a card and no body, and says not to open the file", async () => {
+    rpcMock.mockResolvedValue({ data: [], error: null });
+    const out = (await plan().run({ source: "drive" }, CTX)) as Record<string, unknown>;
+    const scope = out["scope"] as Record<string, unknown>;
+    expect(scope["body"]).toBeUndefined();
+    const card = String(scope["card"]);
+    for (const field of ["kind", "file_id", "name", "folders", "description", "owner", "editors", "modified", "url"]) expect(card).toContain(field);
+    expect(card).toContain('"drive-file"');
+    expect(String(scope["no_file_text"])).toBe("Do not open or read the file. Send no file text.");
+    // The folder and description tags are exactly as before.
+    expect(String(scope["tags"])).toMatch(/folder/i);
+    expect(scope["source_id"]).toBe("the Drive file id");
+  });
+
+  it("the other plans keep their body rule word for word", async () => {
+    rpcMock.mockResolvedValue({ data: [], error: null });
+    const cal = (await plan().run({ source: "calendar" }, CTX)) as Record<string, unknown>;
+    expect((cal["scope"] as Record<string, unknown>)["body"]).toBe("start, end, attendees, location, then the description exactly as read");
+    expect((cal["scope"] as Record<string, unknown>)["card"]).toBeUndefined();
+    rpcMock.mockResolvedValue({ data: rulesPlanRow({ source: "gmail" }), error: null });
+    const mail = (await plan().run({ source: "gmail", account: "ann@work.example" }, CTX)) as Record<string, unknown>;
+    expect((mail["scope"] as Record<string, unknown>)["body"]).toBe("the one message: From, To, Cc, Date, then its text exactly as read");
+    expect((mail["scope"] as Record<string, unknown>)["card"]).toBeUndefined();
+  });
+
+  it("the skill sends a Drive card, never reads a Drive file, and still works on an Engine with no scope.card", () => {
+    const skill = readFileSync(new URL("../../../plugin/qb-engine/skills/ingest/SKILL.md", import.meta.url), "utf8");
+    const drive = skill.split("\n").find((l) => l.startsWith("| drive |")) ?? "";
+    expect(drive).not.toMatch(/read_file_content|read-file|download/i);
+    expect(skill).toMatch(/for Drive, never call a read-file or download tool/i);
+    expect(skill).toMatch(/If the plan has no `scope\.card`/);
+    expect(skill).toContain('"card"');
   });
 
   it("a Fireflies item carries the summary and the full transcript, never the summary alone", async () => {
