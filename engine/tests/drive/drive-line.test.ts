@@ -59,3 +59,13 @@ describe("the Files line", () => {
     expect(fileLine(card({ name: "a](http://evil.example) [b" }))).not.toContain("](http://evil");
   });
 });
+
+describe("a link that holds a longer id", () => {
+  it("gets the canonical link, and sending the card twice leaves one line", () => {
+    const c = card({ file_id: "abcdefghij", url: "https://docs.google.com/document/d/abcdefghijKLM/edit" });
+    expect(fileLine(c)).toContain("(https://drive.google.com/open?id=abcdefghij)");
+    const once = withFileLine(PAGE, c);
+    expect(withFileLine(once, c)).toBe(once);
+    expect(once.match(/- \[/g)).toHaveLength(1);
+  });
+});

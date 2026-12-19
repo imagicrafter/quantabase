@@ -34,6 +34,12 @@ export const driveCardSchema = z
 
 export type DriveCard = z.infer<typeof driveCardSchema>;
 
+/** Does `text` hold the file id as a WHOLE id (never as the start, end or middle of a longer one)? */
+export function holdsId(text: string, fileId: string): boolean {
+  const re = new RegExp(`(?<![A-Za-z0-9_-])${fileId.replace(/[-_]/g, (c) => `\\${c}`)}(?![A-Za-z0-9_-])`);
+  return re.test(text);
+}
+
 const HOSTS = new Set(["drive.google.com", "docs.google.com"]);
 
 /** The address that opens a file given only its id. */
@@ -48,7 +54,7 @@ export function safeUrl(raw: string | undefined, fileId: string): string {
   try {
     const u = new URL(raw ?? "");
     const clean = u.protocol === "https:" && HOSTS.has(u.hostname) && u.username === "" && u.password === "" && u.port === "";
-    if (clean && u.href.includes(fileId)) return u.href.replace(/\(/g, "%28").replace(/\)/g, "%29");
+    if (clean && holdsId(u.href, fileId)) return u.href.replace(/\(/g, "%28").replace(/\)/g, "%29");
   } catch {
     // not an address
   }

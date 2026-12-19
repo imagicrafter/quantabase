@@ -1,4 +1,4 @@
-import { modifiedDay, safeUrl, type DriveCard } from "../sources/drive-card.js";
+import { holdsId, modifiedDay, safeUrl, type DriveCard } from "../sources/drive-card.js";
 
 /**
  * The one line a Drive file gets on a page, in a section called Files:
@@ -15,7 +15,6 @@ export const FILES = "Files";
 const BEFORE: readonly string[] = ["notes", "transcript"];
 
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
-const idChar = "[A-Za-z0-9_-]";
 
 /** Text safe inside a link label: one line, no brackets, parentheses or markup: a name can neither break its link nor fake another file's. */
 const label = (s: string): string => s.replace(/\s+/g, " ").trim().replace(/[[\]()<>\\`]/g, "");
@@ -29,8 +28,7 @@ export function fileLine(card: DriveCard): string {
 
 /** Does this bullet link to the file id (the id is a whole id inside the link target)? */
 export function linksTo(line: string, fileId: string): boolean {
-  const re = new RegExp(`(?<!${idChar})${fileId.replace(/[-_]/g, (c) => `\\${c}`)}(?!${idChar})`);
-  return [...line.matchAll(/\]\(([^)\s]+)\)/g)].some((m) => re.test(m[1] ?? ""));
+  return [...line.matchAll(/\]\(([^)\s]+)\)/g)].some((m) => holdsId(m[1] ?? "", fileId));
 }
 
 type Span = { readonly start: number; readonly end: number };
