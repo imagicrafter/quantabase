@@ -523,3 +523,25 @@ shelves, one shelf, Add a shelf, Preview, History) or through the four tools
 Apply carries exactly the previewed content and the version it was made
 against; a newer version is refused with a reload message. Administrators who
 are not the owner can look, not change.
+
+## House style
+
+On **Settings > Layouts**, the card **House style** holds one short note, up
+to 600 characters of plain words (no markup, no line breaks), about tone and
+form. The page writer reads it on every page it writes, in its system prompt,
+after the core rules, in a fenced block labelled as the owner's guidance and
+followed by one fixed line. Only the Engine owner changes it (preview first,
+then Apply; every change is a version in the history, with the layout); the
+owner's Claude can do the same with `admin_layout_preview` and
+`admin_layout_apply` (send only `house_style`). An empty note adds nothing.
+
+Two good notes:
+
+- `Short sentences. Plain words. Put the date first on every timeline line.`
+- `Write for a busy reader: one clear sentence at the top of each page, then details. Use "we" for our own team.`
+
+What it cannot do: it is guidance on wording, tone and layout only. It cannot
+change who may see a page, what counts as a source, or how facts are checked
+(those are code, not prompt), and it never lets the writer add a fact the
+source does not support. The triage step, the fact check, the rule check, the
+topic filer and the summaries never receive it.

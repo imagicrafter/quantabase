@@ -75,7 +75,7 @@ function parseUsage(data: unknown): Usage {
 export type LayoutService = {
   readonly current: () => Promise<Current>;
   readonly preview: (next: unknown, houseStyle?: string) => Promise<Preview>;
-  readonly apply: (next: unknown, expected: number, note?: string) => Promise<Applied>;
+  readonly apply: (next: unknown, expected: number, note?: string, houseStyle?: string) => Promise<Applied>;
   readonly previewVersion: (version: number) => Promise<Preview & { readonly styleChanges: boolean }>;
   readonly restore: (version: number, expected: number) => Promise<Applied>;
 };
@@ -99,13 +99,23 @@ export function layoutService(rpc: LayoutRpc): LayoutService {
     return { version: cur.version, isOwner: cur.isOwner, next: overlay, problems, changes };
   }
 
-  const preview: LayoutService["preview"] = async (next, houseStyle) => check(await current(), next, houseStyle);
+  /** The house style line of a preview, in people's words; none when the note is the same. */
+  const styleLine = (before: string, after: string | undefined): string[] =>
+    after === undefined || after === before ? [] : [after === "" ? "House style note removed" : before === "" ? "New house style note" : "House style note changed"];
 
-  const apply: LayoutService["apply"] = async (next, expected, note) => {
+  const preview: LayoutService["preview"] = async (next, houseStyle) => {
     const cur = await current();
-    const seen = await check(cur, next);
+    const seen = await check(cur, next, houseStyle);
+    return seen.problems.length > 0 ? seen : { ...seen, changes: [...seen.changes, ...styleLine(cur.houseStyle, houseStyle)] };
+  };
+
+  const apply: LayoutService["apply"] = async (next, expected, note, houseStyle) => {
+    const cur = await current();
+    const seen = await check(cur, next, houseStyle);
     if (seen.problems.length > 0) return { ok: false, problems: seen.problems };
-    const row = obj(await rpc("apply", { layout: seen.next, house_style: null, expected_version: expected, note: note ?? null }));
+    // Only the note changed and no words were given: say so in the history.
+    const why = note || (houseStyle !== undefined && houseStyle !== cur.houseStyle && seen.changes.length === 0 ? "house style note" : null);
+    const row = obj(await rpc("apply", { layout: seen.next, house_style: houseStyle ?? null, expected_version: expected, note: why }));
     dropLayoutCache();
     return { ok: true, version: Number(row["version"]) || 0, changed: row["changed"] === true };
   };

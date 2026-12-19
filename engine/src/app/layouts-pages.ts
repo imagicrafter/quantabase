@@ -6,6 +6,7 @@ import type { EntitySchema } from "../entities/templates.js";
 import { errorsCard, type Failed } from "./layouts-shelf.js";
 import { ICON_NAMES } from "./icons.js";
 import { card, esc, hidden, postForm, when } from "./html.js";
+import { MAX_HOUSE_STYLE } from "../entities/layout-schema.js";
 
 /** The other pages of the Layouts screen: the shelves, Add a shelf, Preview and History. */
 
@@ -14,7 +15,15 @@ const ownerNote = (cur: Current): string =>
 
 const count = (n: number, one: string): string => (n === 0 ? `no ${one}s` : n === 1 ? `1 ${one}` : `${n} ${one}s`);
 
-export function listBody(cur: Current, shipped: EntitySchema, csrf: string, errors: readonly string[] = []): string {
+/** The house style card: one text box for the owner, the note as it stands for everyone else. */
+function styleCard(cur: Current, csrf: string, typed?: string): string {
+  const intro = `<p class="hint">A few plain words about tone and form that the writer follows on every page, such as "Short sentences. Plain words. Dates first." Up to ${MAX_HOUSE_STYLE} characters. It only changes how pages are worded: it can never change who sees what, where facts come from, or how they are checked.</p>`;
+  if (!cur.isOwner) return card(`<h2>House style</h2>${cur.houseStyle ? `<p>${esc(cur.houseStyle)}</p>` : "<p>No note set.</p>"}`);
+  const box = `${hidden("op", "house-style")}<label for="house_style">House style note</label><textarea id="house_style" name="house_style" rows="4" maxlength="${MAX_HOUSE_STYLE * 2}">${esc(typed ?? cur.houseStyle)}</textarea>`;
+  return card(`<h2>House style</h2>${intro}${postForm("/setup/layouts/change", csrf, box, "Preview the note")}`);
+}
+
+export function listBody(cur: Current, shipped: EntitySchema, csrf: string, errors: readonly string[] = [], typedStyle?: string): string {
   const own = ownShelfIds(cur.overlay);
   const rows = effectiveLayout(shipped, cur.overlay).drawers.map((d) =>
     `<tr><td><a href="/setup/layouts/shelf?id=${esc(d.id)}">${esc(d.label)}</a>${own.has(d.id) ? ' <span class="hint">yours</span>' : ""}</td><td>${esc(count(d.fields.length, "field"))}, ${esc(count(d.sections.length, "section"))}</td></tr>`).join("");
@@ -23,7 +32,7 @@ export function listBody(cur: Current, shipped: EntitySchema, csrf: string, erro
   const again = cur.isOwner && edited
     ? card(`<h2>Start again</h2><p class="hint">Back to the layout that came with this release. Your pages stay; a shelf that holds pages stops this.</p>${postForm("/setup/layouts/change", csrf, hidden("op", "reset"), "Preview going back to the shipped layout").replace('<button type="submit">', '<button type="submit" class="quiet warn">')}`)
     : "";
-  return `${errorsCard(errors)}${ownerNote(cur)}${top}${card(`<table><thead><tr><th>Shelf</th><th>What it holds</th></tr></thead><tbody>${rows}</tbody></table>`)}${again}`;
+  return `${errorsCard(errors)}${ownerNote(cur)}${top}${card(`<table><thead><tr><th>Shelf</th><th>What it holds</th></tr></thead><tbody>${rows}</tbody></table>`)}${styleCard(cur, csrf, typedStyle)}${again}`;
 }
 
 export function newShelfBody(csrf: string, failed?: Failed): string {
@@ -40,12 +49,13 @@ ${text("when", "When should a page be made here? (optional)", 200)}<p class="hin
 }
 
 /** What would change, in people's words, and the one Apply button for exactly this content. */
-export function previewBody(p: Preview, csrf: string, back: string, extra = ""): string {
+export function previewBody(p: Preview, csrf: string, back: string, extra = "", style?: string): string {
   const list = p.changes.length === 0 ? "<p>Nothing changes.</p>" : `<ul>${p.changes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
   const apply = p.isOwner && p.changes.length > 0
-    ? postForm("/setup/layouts/apply", csrf, `${hidden("layout", JSON.stringify(p.next))}${hidden("expected", String(p.version))}<label for="note">A short note for the history (optional)</label><input id="note" name="note" maxlength="200" autocomplete="off">`, "Apply these changes")
+    ? postForm("/setup/layouts/apply", csrf, `${hidden("layout", JSON.stringify(p.next))}${hidden("expected", String(p.version))}${style === undefined ? "" : hidden("house_style", style)}<label for="note">A short note for the history (optional)</label><input id="note" name="note" maxlength="200" autocomplete="off">`, "Apply these changes")
     : "";
-  return `${card(`<h2>Check this change</h2>${list}${extra}${apply}<p><a href="${esc(back)}">No, go back</a></p>`)}`;
+  const note = style === undefined || style === "" ? "" : `<p class="hint">The note would read:</p><p>${esc(style)}</p>`;
+  return `${card(`<h2>Check this change</h2>${list}${note}${extra}${apply}<p><a href="${esc(back)}">No, go back</a></p>`)}`;
 }
 
 function historyRow(r: HistoryRow, current: number, owner: boolean): string {

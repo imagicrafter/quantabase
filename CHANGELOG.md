@@ -15,6 +15,12 @@ entry says so when updating needs more than the steps in
 the six new updates (migrations 0102 to 0107) are applied by the deploy;
 otherwise apply them on the Database screen.
 
+- **House style note.** On Settings > Layouts, one short note about tone and
+  form (600 characters, plain words) that the page writer follows on every
+  page. It is kept with the layout history, previewed before it is applied, and
+  can be set by the owner's Claude (`admin_layout_apply` with `house_style`). It
+  changes only how pages are worded: never who sees what, where facts come from,
+  or how they are checked. No database update is needed beyond 0106/0107.
 - **Layouts: your own shelves, fields and sections, with no code.** On
   Settings > Layouts the Engine owner can add a shelf, add sections and fields
   to any shelf, change the names people see, hide a field or section from new

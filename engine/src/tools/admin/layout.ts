@@ -52,6 +52,7 @@ const service = (sub: string) => layoutService(mcpLayoutRpc(sub));
 const layoutField = overlaySchema.describe("The owner's changes on top of the shipped templates: {shelves:[...], edits:{<shelf id>:{...}}}. Send the WHOLE layout you want, not only the change; start from admin_layout_get's layout.");
 const versionField = z.number().int().min(0).describe("The version the preview returned.");
 const noteField = z.string().trim().max(200).optional();
+const styleField = z.string().max(600).optional().describe("The house style note: a few plain words about tone and form the page writer follows (up to 600 characters). Omit to leave it as it is; an empty string removes it. It never changes the rules on privacy, sources or fact checking.");
 
 // ── get ─────────────────────────────────────────────────────────────────────
 
@@ -67,23 +68,24 @@ export const getLayoutTool: ToolSpec = {
       id: d.id, label: d.label, own: own.has(d.id), fixed: d.key_rule.kind === "source_id",
       fields: d.fields.map((f) => ({ name: f.name, kind: f.kind, ...(f.label ? { label: f.label } : {}) })), sections: d.sections,
     }));
-    return { version: cur.version, is_owner: cur.isOwner, layout: cur.overlay, shelves, history: cur.history };
+    return { version: cur.version, is_owner: cur.isOwner, layout: cur.overlay, house_style: cur.houseStyle, shelves, history: cur.history };
   },
 };
 
 // ── preview ─────────────────────────────────────────────────────────────────
 
-const previewSchema = z.object({ layout: layoutField.optional(), restore_version: z.number().int().min(1).optional() }).strict()
-  .refine((v) => (v.layout === undefined) !== (v.restore_version === undefined), { message: "send either layout or restore_version" });
+const previewShape = { layout: layoutField.optional(), house_style: styleField, restore_version: z.number().int().min(1).optional() };
+const previewSchema = z.object(previewShape).strict()
+  .refine((v) => (v.restore_version === undefined ? v.layout !== undefined || v.house_style !== undefined : v.layout === undefined && v.house_style === undefined), { message: "send layout and/or house_style, or restore_version alone" });
 
 export const previewLayoutTool: ToolSpec = {
   name: "admin_layout_preview",
-  description: "Administrators only. Changes nothing. Checks a whole layout (or an earlier version to restore) and says what would change, in plain words, and why it would be refused. Show the changes to the person, then call admin_layout_apply with the version returned. Only the Engine owner can apply.",
-  shape: z.object({ layout: layoutField.optional(), restore_version: z.number().int().min(1).optional() }).strict().shape,
+  description: "Administrators only. Changes nothing. Checks a whole layout and/or the house style note (or an earlier version to restore) and says what would change, in plain words, and why it would be refused. Show the changes to the person, then call admin_layout_apply with the version returned. Only the Engine owner can apply.",
+  shape: z.object(previewShape).strict().shape,
   run: async (params, ctx) => {
     const input = previewSchema.parse(params);
     const svc = service(ctx.sub);
-    const seen = input.restore_version !== undefined ? await svc.previewVersion(input.restore_version) : await svc.preview(input.layout);
+    const seen = input.restore_version !== undefined ? await svc.previewVersion(input.restore_version) : await svc.preview(input.layout ?? (await svc.current()).overlay, input.house_style);
     return {
       version: seen.version, can_apply: seen.isOwner && seen.problems.length === 0 && seen.changes.length > 0,
       is_owner: seen.isOwner, problems: seen.problems, changes: seen.changes,
@@ -96,15 +98,17 @@ export const previewLayoutTool: ToolSpec = {
 
 // ── apply and restore ───────────────────────────────────────────────────────
 
-const applySchema = z.object({ layout: layoutField, expected_version: versionField, note: noteField }).strict();
+const applySchema = z.object({ layout: layoutField.optional(), house_style: styleField, expected_version: versionField, note: noteField }).strict()
+  .refine((v) => v.layout !== undefined || v.house_style !== undefined, { message: "send layout and/or house_style" });
 
 export const applyLayoutTool: ToolSpec = {
   name: "admin_layout_apply",
-  description: "Administrators only; changes are the Engine owner's. Saves a whole layout as a new version. Preview it first with admin_layout_preview and send the version it returned; a newer version is refused.",
-  shape: applySchema.shape,
+  description: "Administrators only; changes are the Engine owner's. Saves a whole layout and/or the house style note as a new version. Preview it first with admin_layout_preview and send the version it returned; a newer version is refused.",
+  shape: z.object({ layout: layoutField.optional(), house_style: styleField, expected_version: versionField, note: noteField }).strict().shape,
   run: async (params, ctx) => {
     const input = applySchema.parse(params);
-    const done = await service(ctx.sub).apply(input.layout, input.expected_version, input.note);
+    const svc = service(ctx.sub);
+    const done = await svc.apply(input.layout ?? (await svc.current()).overlay, input.expected_version, input.note, input.house_style);
     if (!done.ok) throw new McpAppError("invalid_argument", `Nothing was saved.\n${done.problems.join("\n")}`);
     return { status: "applied", version: done.version, changed: done.changed };
   },

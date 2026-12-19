@@ -3,7 +3,7 @@ import { logger } from "../log/logger.js";
 import { applyOp, OPS, type Form } from "../entities/layout-ops.js";
 import { layoutService, type LayoutFactory, type LayoutService } from "../entities/layout-service.js";
 import { getLayout } from "../entities/layout-store.js";
-import { overlaySchema } from "../entities/layout-schema.js";
+import { overlaySchema, type Overlay } from "../entities/layout-schema.js";
 import { readForm, type Allowed, type ScreenDeps } from "./guard.js";
 import { appLayout, card, esc, sendMessage, sendPage } from "./html.js";
 import { historyBody, listBody, newShelfBody, previewBody, restoreBody, typedForm } from "./layouts-pages.js";
@@ -50,9 +50,18 @@ async function refused(c: Context, me: Allowed, deps: ScreenDeps, svc: LayoutSer
   const cur = await svc.current();
   const csrf = csrfFor(deps, me);
   if (failed.op === "add-shelf") return page(c, "Add a shelf", newShelfBody(csrf, failed), 400);
+  if (failed.op === "house-style") return page(c, "Not saved", listBody(cur, await shipped(), csrf, failed.errors, failed.form["house_style"]), 400);
   if (failed.op === "reset") return page(c, "Not saved", listBody(cur, await shipped(), csrf, failed.errors), 400);
   const made = shelfBody(cur, await shipped(), id, csrf, failed);
   return page(c, made?.title ?? "Not saved", made?.html ?? "", 400);
+}
+
+/** The house style note: the same preview, then Apply (the layout itself stays as it is). */
+async function styleChange(c: Context, me: Allowed, deps: ScreenDeps, svc: LayoutService, overlay: Overlay, form: Form): Promise<Response> {
+  const style = (form["house_style"] ?? "").replace(/\s+/g, " ").trim();
+  const seen = await svc.preview(overlay, style);
+  if (seen.problems.length > 0) return refused(c, me, deps, svc, { op: "house-style", form: { house_style: style }, errors: seen.problems }, "");
+  return page(c, "Check this change", previewBody(seen, csrfFor(deps, me), "/setup/layouts", "", style));
 }
 
 const change: Handler = async (c, me, deps, svc) => {
@@ -60,10 +69,11 @@ const change: Handler = async (c, me, deps, svc) => {
   if (!sent.ok) return sent.response;
   const op = OPS.find((o) => o === sent.form["op"]);
   const id = sent.form["shelf"] ?? "";
-  if (!op || (op !== "add-shelf" && op !== "reset" && !ID.test(id))) return sendMessage(c, "setup", 400, "Not accepted", "Open the Layouts screen again.");
+  if (!op || (op !== "add-shelf" && op !== "reset" && op !== "house-style" && !ID.test(id))) return sendMessage(c, "setup", 400, "Not accepted", "Open the Layouts screen again.");
   const form: Form = typedForm(sent.form);
   const cur = await svc.current();
   if (!cur.isOwner) return sendMessage(c, "setup", 403, "No access", "Only the Engine owner can change the layout.");
+  if (op === "house-style") return styleChange(c, me, deps, svc, cur.overlay, form);
   const made = applyOp(await shipped(), cur.overlay, op, id, form);
   if (!made.ok) return refused(c, me, deps, svc, { op, form, errors: made.errors }, id);
   const seen = await svc.preview(made.overlay);
@@ -87,7 +97,8 @@ const apply: Handler = async (c, me, deps, svc) => {
     return sendMessage(c, "setup", 400, "Not accepted", "Open the Layouts screen again.");
   }
   if (!Number.isInteger(expected) || !overlaySchema.safeParse(layout).success) return sendMessage(c, "setup", 400, "Not accepted", "Open the Layouts screen again.");
-  const done = await svc.apply(layout, expected, (sent.form["note"] ?? "").trim().slice(0, 200));
+  const style = "house_style" in sent.form ? sent.form["house_style"] : undefined;
+  const done = await svc.apply(layout, expected, (sent.form["note"] ?? "").trim().slice(0, 200), style);
   if (!done.ok) return page(c, "Not saved", card(`<h2>Not saved. Nothing was changed.</h2>${lines(done.problems)}<p><a href="/setup/layouts">Open Layouts again</a></p>`), 400);
   logger.info({ version: done.version, changed: done.changed }, "app: layout applied");
   return sendMessage(c, "setup", 200, done.changed ? "Saved" : "Nothing changed", done.changed ? "The layout is saved. The reading room shows it from the next page. Open Layouts to keep going." : "That was already the layout.");

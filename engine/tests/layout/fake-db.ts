@@ -12,7 +12,7 @@ export function fakeLayoutDb(opts: { owner?: boolean; usage?: { drawers?: Record
   const latest = () => versions[versions.length - 1];
   const store = (layout: unknown, style: string | null, expected: unknown, note: string): { version: number; changed: boolean } => {
     if ((latest()?.version ?? 0) !== expected) throw new AppInputError("The layout changed since you opened it. Reload and try again.");
-    const same = latest() && JSON.stringify(latest()?.layout) === JSON.stringify(layout);
+    const same = latest() && JSON.stringify(latest()?.layout) === JSON.stringify(layout) && latest()?.house_style === (style ?? latest()?.house_style ?? "");
     if (same) return { version: latest()?.version ?? 0, changed: false };
     const version = (latest()?.version ?? 0) + 1;
     versions.push({ version, layout, house_style: style ?? latest()?.house_style ?? "", note, by: "ona@quillhaven.example", at: `2026-12-18T10:0${version}:00Z` });
