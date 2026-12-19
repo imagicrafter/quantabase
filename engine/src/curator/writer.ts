@@ -153,7 +153,7 @@ export async function writeItem(
   const user = promptFor(pages);
   let usage = tri.usage;
   try {
-    const done = await complete(deps.model, deps.modelName, writerSystem(deps.schema), user, item);
+    const done = await complete(deps.model, deps.modelName, writerSystem(deps.schema, deps.houseStyle), user, item);
     usage = mergeUsage(usage, done.usage);
     if (done.reply.finish === "length") {
       return { stop: false, pages, usage, note: "writer", checked: { ok: false, reason: "the model reply was cut off twice (finish_reason=length)" } };
@@ -171,7 +171,7 @@ export async function writeItem(
     // A missing deal or a near-duplicate decision: ask once more (retry.ts).
     const again = crmOnly ? null : await askOnceMore(item, deps, {
       checked, shown, rows: tri.rows, lookup, promptFor, ctx,
-      complete: (u) => complete(deps.model, deps.modelName, writerSystem(deps.schema), u, item),
+      complete: (u) => complete(deps.model, deps.modelName, writerSystem(deps.schema, deps.houseStyle), u, item),
       readNamed: (text, seen) => indexPagesNamed(text, seen, tri.rows, lookup),
     });
     if (again) {

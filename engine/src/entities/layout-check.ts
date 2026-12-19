@@ -1,6 +1,6 @@
 import { effectiveLayout } from "./layout.js";
 import {
-  MAX_HOUSE_STYLE, MAX_LAYOUT_CHARS, PROTECTED_FIELDS, PROTECTED_SECTIONS, RESERVED_IDS, overlaySchema,
+  MAX_HOUSE_STYLE, MAX_LAYOUT_CHARS, isPlain, PROTECTED_FIELDS, PROTECTED_SECTIONS, RESERVED_IDS, overlaySchema,
   type Overlay, type OverlayEdit, type OverlayShelf,
 } from "./layout-schema.js";
 import { fallbackPrefix, keyPrefix, loadTemplates, templateSchema, type DrawerDef, type EntitySchema } from "./templates.js";
@@ -156,6 +156,7 @@ export function layoutProblems(input: CheckInput): string[] {
   const out: string[] = [];
   if (JSON.stringify(next).length > MAX_LAYOUT_CHARS) out.push("The layout is too large.");
   if ((input.houseStyle ?? "").length > MAX_HOUSE_STYLE) out.push(`The house style is over ${MAX_HOUSE_STYLE} characters.`);
+  if (!isPlain(input.houseStyle ?? "")) out.push("The house style is plain words: no < > { } backticks, backslashes or line breaks.");
   const taken = shippedNames();
   const ids = (next.shelves ?? []).map((s) => s.id);
   out.push(...dup(ids).map((n) => `The shelf id "${n}" is used twice.`));

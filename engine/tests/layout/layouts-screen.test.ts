@@ -323,3 +323,58 @@ describe("Add a shelf", () => {
     expect(html).toMatch(/<input type="text" id="label"/);
   });
 });
+
+describe("the house style note", () => {
+  it("is its own card on the list page: a plain box for the owner, the note alone for others", async () => {
+    const w = world();
+    const html = await (await w.http.get("/setup/layouts", OWNER)).text();
+    expect(html).toContain("<h2>House style</h2>");
+    expect(html).toContain("Up to 600 characters");
+    expect(html).toContain("never change who sees what");
+    expect(html).toMatch(/<textarea id="house_style" name="house_style"/);
+    const ro = world({ owner: false });
+    ro.db.versions.push({ version: 1, layout: {}, house_style: "Short sentences.", note: "", by: "x", at: "2026-12-18T10:00:00Z" });
+    const seen = await (await ro.http.get("/setup/layouts", OWNER)).text();
+    expect(seen).toContain("Short sentences.");
+    expect(seen).not.toContain("<textarea");
+  });
+
+  it("previews, then applies; the layout stays as it was and history says what it was", async () => {
+    const w = world();
+    const csrf = await token(w);
+    const preview = await (await w.http.post("/setup/layouts/change", { csrf, op: "house-style", house_style: "Short sentences.\n  Plain words." }, OWNER)).text();
+    expect(preview).toContain("New house style note");
+    expect(preview).toContain("Short sentences. Plain words.");
+    expect(w.db.versions).toEqual([]);
+    const style = /name="house_style" value="([^"]*)"/.exec(preview)?.[1] ?? "";
+    const done = await w.http.post("/setup/layouts/apply", { csrf: csrfIn(preview), layout: "{}", expected: "0", house_style: style }, OWNER);
+    expect(done.status).toBe(200);
+    expect(w.db.versions[0]).toMatchObject({ house_style: "Short sentences. Plain words.", note: "house style note" });
+  });
+
+  it("a note that is too long or has markup is refused with the reason, and what was typed stays", async () => {
+    const w = world();
+    const csrf = await token(w);
+    const res = await w.http.post("/setup/layouts/change", { csrf, op: "house-style", house_style: `<b>${"x".repeat(700)}` }, OWNER);
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain("The house style is over 600 characters.");
+    expect(html).toContain("The house style is plain words");
+    expect(html).toContain("&lt;b&gt;xxx");
+    expect(w.db.versions).toEqual([]);
+  });
+
+  it("an unchanged note says nothing changes; an empty one removes the note", async () => {
+    const w = world();
+    const csrf = await token(w);
+    expect(await (await w.http.post("/setup/layouts/change", { csrf, op: "house-style", house_style: "" }, OWNER)).text()).toContain("Nothing changes.");
+    w.db.versions.push({ version: 1, layout: {}, house_style: "Old note.", note: "", by: "x", at: "2026-12-18T10:00:00Z" });
+    expect(await (await w.http.post("/setup/layouts/change", { csrf, op: "house-style", house_style: "" }, OWNER)).text()).toContain("House style note removed");
+  });
+
+  it("a non-owner cannot post a note", async () => {
+    const w = world({ owner: false });
+    expect((await w.http.post("/setup/layouts/change", { csrf: "x", op: "house-style", house_style: "Hi" }, OWNER)).status).toBe(403);
+    expect(w.db.versions).toEqual([]);
+  });
+});

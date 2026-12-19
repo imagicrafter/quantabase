@@ -86,6 +86,30 @@ describe("the layout tools", () => {
     expect(await tool("admin_layout_restore").run({ version: 1, expected_version: 2 }, CTX)).toMatchObject({ status: "applied", version: 3 });
   });
 
+  it("a call that changes only the house style note works, and get returns the note", async () => {
+    const seen = (await tool("admin_layout_preview").run({ house_style: "Short sentences. Plain words." }, CTX)) as { version: number; can_apply: boolean; changes: string[] };
+    expect(seen).toMatchObject({ version: 0, can_apply: true, changes: ["New house style note"] });
+    expect(db.versions).toEqual([]);
+    expect(await tool("admin_layout_apply").run({ house_style: "Short sentences. Plain words.", expected_version: 0 }, CTX)).toEqual({ status: "applied", version: 1, changed: true });
+    expect(db.versions[0]).toMatchObject({ layout: {}, house_style: "Short sentences. Plain words.", note: "house style note" });
+    const got = (await tool("admin_layout_get").run({}, CTX)) as { house_style: string };
+    expect(got.house_style).toBe("Short sentences. Plain words.");
+    // A later layout change keeps the note; an empty string removes it.
+    await tool("admin_layout_apply").run({ layout: RISKS, expected_version: 1 }, CTX);
+    expect(db.versions[1]?.house_style).toBe("Short sentences. Plain words.");
+    await tool("admin_layout_apply").run({ house_style: "", expected_version: 2 }, CTX);
+    expect(db.versions[2]?.house_style).toBe("");
+  });
+
+  it("refuses a note that is too long or has markup, and one call with nothing to change", async () => {
+    const bad = (await tool("admin_layout_preview").run({ house_style: "x".repeat(601) }, CTX).catch((e: Error) => e)) as Error | { problems: string[] };
+    expect(bad).toBeInstanceOf(Error);
+    const markup = (await tool("admin_layout_preview").run({ house_style: "<b>hi" }, CTX)) as { problems: string[]; can_apply: boolean };
+    expect(markup.can_apply).toBe(false);
+    expect(markup.problems[0]).toContain("plain words");
+    await expect(tool("admin_layout_apply").run({ expected_version: 0 }, CTX)).rejects.toThrow();
+  });
+
   it("before 0106/0107 it says a database update is needed", async () => {
     rpcMock.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "not found" } });
     await expect(tool("admin_layout_get").run({}, CTX)).rejects.toMatchObject({ message: "A database update is needed before layouts work." });

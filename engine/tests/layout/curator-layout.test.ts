@@ -30,6 +30,13 @@ describe("runTick and the owner's layout", () => {
     expect((f.store as unknown as { layout: ReturnType<typeof vi.fn> }).layout).toHaveBeenCalledTimes(1);
   });
 
+  it("a tick carries the owner's house style note to the page writer, and before 0106 there is none", async () => {
+    const { model } = await run({ overlay: {}, houseStyle: "Short sentences." });
+    expect(String(model.complete.mock.calls[0]![0])).toContain("<<<HOUSE_STYLE\nShort sentences.\nHOUSE_STYLE>>>");
+    const old = await run(null);
+    expect(String(old.model.complete.mock.calls[0]![0])).not.toContain("HOUSE_STYLE");
+  });
+
   it("before 0106 (no layout) it is the shipped templates", async () => {
     const { model } = await run(null);
     expect(model.complete.mock.calls[0]!.join("\n")).not.toContain("- risk: key");

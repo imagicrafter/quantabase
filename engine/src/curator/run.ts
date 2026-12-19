@@ -301,7 +301,7 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
     logger.warn({ error: err instanceof Error ? err.message : "error" }, "curator: account people not read");
     return [];
   });
-  const curate = { ...curateDeps(deps, settings.model, model, schema, consensus, make, stats), people, tuning };
+  const curate = { ...curateDeps(deps, settings.model, model, schema, consensus, make, stats), people, tuning, houseStyle: layout?.houseStyle ?? "" };
   const topics = topicFiling(deps.store, consensus, make);
   await curateItems(curate, mode, settings.batchSize, clock, add, note, (k, v) => void (stats[k] = v), topics?.filer);
   if (topics) await topics.pages(clock, add, note);

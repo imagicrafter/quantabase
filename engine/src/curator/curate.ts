@@ -17,7 +17,7 @@ import { twinUpdate } from "./topic-twin.js";
 import { consult, type ConsultLabel } from "./consult.js";
 import { preferOpen } from "./consensus.js";
 import { logger } from "../log/logger.js";
-import { SYSTEM_PROMPT, buildPrompt, itemDate, requiredHint } from "./prompt.js";
+import { SYSTEM_PROMPT, buildPrompt, houseStyleBlock, itemDate, requiredHint } from "./prompt.js";
 import { StoreError, type ClaimedItem, type PageRow, type Store } from "./store.js";
 import { INDEX_ROWS, type IndexRow } from "./page-index.js";
 import { rulesOf, strongRouting } from "./quality.js";
@@ -72,6 +72,8 @@ export type CurateDeps = {
   readonly people?: readonly AccountPerson[];
   /** The owner's safe choices from the Pipeline screen (tuning.ts, 0071). Absent: the defaults. */
   readonly tuning?: Tuning;
+  /** The owner's house style note (Layouts, 0106): only the page writer's system prompt carries it. Absent or empty: nothing. */
+  readonly houseStyle?: string;
 };
 
 export type ItemOutcome = "flagged" | "applied" | "queued" | "mixed" | "no_change" | "failed";
@@ -330,7 +332,10 @@ async function handleNewPage(item: ClaimedItem, n: PlannedNewPage, deps: CurateD
 async function ask(item: ClaimedItem, shortlist: readonly PageRow[], index: readonly IndexRow[], deps: CurateDeps, note = "") {
   const prompt = buildPrompt(item, shortlist, deps.schema, undefined, index, accountPeople(deps.people ?? [], item.owner_email));
   const user = note ? `${prompt}\n\n${note}` : prompt;
-  let reply = await deps.model.complete(SYSTEM_PROMPT, user);
+  // The consensus runs write pages too: they get the owner's house style note the same way (system prompt only).
+  const style = houseStyleBlock(deps.houseStyle);
+  const system = style ? `${SYSTEM_PROMPT}\n\n${style}` : SYSTEM_PROMPT;
+  let reply = await deps.model.complete(system, user);
   let usage = addUsage(emptyUsage(), deps.modelName, reply);
   // A reply cut off at the output limit (finish_reason=length) is never
   // parsed: its JSON is incomplete. Ask once more with twice the room.
@@ -338,7 +343,7 @@ async function ask(item: ClaimedItem, shortlist: readonly PageRow[], index: read
     const first = deps.model.maxOutputTokens ?? MAX_OUTPUT_TOKENS;
     const more = Math.min(first * 2, OUTPUT_TOKENS_CEILING);
     logger.warn({ item: item.id, model: deps.modelName, max_tokens: first, retry_with: more }, "curator: model reply cut off; asking once more");
-    reply = await deps.model.complete(SYSTEM_PROMPT, user, more);
+    reply = await deps.model.complete(system, user, more);
     usage = addUsage(usage, deps.modelName, reply);
     if (reply.finish === "length") {
       return { ok: false as const, reason: `the model reply was cut off at ${more} output tokens (finish_reason=length)`, tokens: totalTokens(usage), usage };

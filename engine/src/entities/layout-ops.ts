@@ -15,7 +15,7 @@ export type OpResult = { readonly ok: true; readonly overlay: Overlay } | { read
 
 export const OPS = [
   "add-shelf", "remove-shelf", "names", "labels", "add-field", "hide-field", "show-field",
-  "add-section", "hide-section", "show-section", "section-up", "section-down", "add-view", "reset",
+  "add-section", "hide-section", "show-section", "section-up", "section-down", "add-view", "reset", "house-style",
 ] as const;
 export type Op = (typeof OPS)[number];
 
@@ -232,6 +232,7 @@ export function applyOp(shipped: EntitySchema, overlay: Overlay, op: Op, id: str
     case "add-shelf": return addShelf(overlay, f);
     case "remove-shelf": return removeShelf(overlay, id);
     case "reset": return good({});
+    case "house-style": return good(overlay);
     case "names": return names(overlay, id, f);
     case "labels": return labels(shipped, overlay, id, f);
     case "add-field": return addField(overlay, id, f);
