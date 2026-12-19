@@ -80,7 +80,7 @@ const CASES: Case[] = [
 ];
 
 describe("admin tools: the set", () => {
-  it("is the ten tools plus the five repair tools, the three rule tools and the agent tool, each marked administrators only", () => {
+  it("is the ten tools plus the five repair tools, the three rule tools, the agent tool and the four layout tools, each marked administrators only", () => {
     expect(adminTools.map((t) => t.name)).toEqual([
       "admin_list_people",
       "admin_add_person",
@@ -101,6 +101,10 @@ describe("admin tools: the set", () => {
       "admin_add_page_rule",
       "admin_delete_page_rule",
       "admin_add_agent",
+      "admin_layout_get",
+      "admin_layout_preview",
+      "admin_layout_apply",
+      "admin_layout_restore",
     ]);
     for (const t of adminTools) {
       expect(t.description).toContain("Administrators only");

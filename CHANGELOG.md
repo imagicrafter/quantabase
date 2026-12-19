@@ -12,17 +12,18 @@ entry says so when updating needs more than the steps in
 ## Unreleased
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,
-the five new updates (migrations 0102 to 0106) are applied by the deploy;
+the six new updates (migrations 0102 to 0107) are applied by the deploy;
 otherwise apply them on the Database screen.
 
-- **Your own layout, underneath (no screen yet).** Migration 0106 and the
-  Engine now know an owner's layout: their own shelves, extra sections and
-  fields, new names on screen, and fields or sections hidden from new writing,
-  kept as a short list of changes on top of the shipped templates (with a
-  history, owner only). Every screen, tool, the writer and the backup read the
-  shipped templates plus those changes in one place, with one cached read
-  (30 seconds). Nothing changes until a layout is saved; the Layouts screen
-  and the owner's tools come next.
+- **Layouts: your own shelves, fields and sections, with no code.** On
+  Settings > Layouts the Engine owner can add a shelf, add sections and fields
+  to any shelf, change the names people see, hide a field or section from new
+  writing, and go back to the shipped layout. Every change shows a preview in
+  plain words first; every version is kept and can be restored. Administrators
+  who are not the owner can look. The owner's Claude has the same four steps
+  (admin_layout_get, _preview, _apply, _restore). The nightly backup keeps your
+  layout in one file, engine-layout.json, and a restore brings pages on your own
+  shelves back. Migrations 0106 and 0107.
 - **Drive files are linked, not copied (plugin 0.7.0).** The ingest plan for
   Drive now asks for a card and no file text, and the `ingest` skill never
   opens a Drive file, so a Drive run is quick and cheap and no file text

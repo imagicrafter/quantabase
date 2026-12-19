@@ -25,6 +25,14 @@ the header the backup wrote as the page itself, so a page comes back as it was:
               with no sources shares only these (within its topics), so a
               page the curator filed comes back unshared
 
+Shelves the owner made (migration 0106) are named in the backup's
+`engine-layout.json`; a page on one of them is restored like any other (its
+key is `<shelf id>:<name>`). A shelf the shipped templates have always wins over
+a shelf of the same id in that file. The file is read, never trusted: only
+shelf ids of letters and hyphens are taken, and a file that cannot be read
+is listed and ignored. Putting the layout itself back (the shelves on the
+Layouts screen) is a separate step the owner takes: see docs/restore.md.
+
 Not in the backup, so never restored: page history (log.md is a list of
 titles), the reviewed date, other people's pages (restore each person in a
 separate run), and everything that is not a page.
@@ -36,6 +44,7 @@ address: two pages with one title (two "Weekly sync" meetings) both come back.
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import date, datetime
 from pathlib import Path
@@ -74,6 +83,34 @@ def _loader() -> type:
     }
     Loader.add_implicit_resolver("tag:yaml.org,2002:bool", _BOOL_12, list("tTfF"))
     return Loader
+
+
+LAYOUT_FILE = "engine-layout.json"
+_SHELF_ID = re.compile(r"^[a-z][a-z-]{0,38}[a-z]$")
+
+
+def layout_drawers(folder: Path, result: Plan) -> dict[str, Drawer]:
+    """The owner's own shelves, from the backup's layout file (written by
+    engine/src/backup/render.ts). Slug keys, the shelf id as the key prefix."""
+    path = folder / LAYOUT_FILE
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        shelves = doc["layout"].get("shelves") or []
+        edits = doc["layout"].get("edits") or {}
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, AttributeError, TypeError):
+        result.skipped.append((LAYOUT_FILE, "not a layout file: its shelves were not read"))
+        return {}
+    out: dict[str, Drawer] = {}
+    for shelf in shelves:
+        sid = shelf.get("id") if isinstance(shelf, dict) else None
+        if not isinstance(sid, str) or not _SHELF_ID.match(sid):
+            continue
+        added = (edits.get(sid) or {}).get("add_fields") or []
+        names = [f.get("name") for f in (shelf.get("fields") or []) + added if isinstance(f, dict)]
+        out[sid] = Drawer(id=sid, key_kind="slug", prefix=sid, fields=tuple(n for n in names if isinstance(n, str)))
+    return out
 
 
 def read_backup_file(text: str) -> tuple[dict[str, Any], str] | None:
@@ -219,11 +256,11 @@ def plan_backup(folder: Path, *, owner: str, topics: Iterable[str] = (), keep_to
     """What a restore of `folder` for `owner` would do. Reads files only."""
     if not folder.is_dir():
         raise KbeError(f"{folder} is not a folder.")
-    known = dict(drawers or load_drawers())
+    result = Plan()
+    known = {**layout_drawers(folder, result), **dict(drawers or load_drawers())}
     me = owner.strip().lower()
     chosen = sorted({t.strip().lower() for t in topics if t.strip()})
     page_topics = None if keep_topics and not chosen else chosen
-    result = Plan()
     files = _read(folder, skip, result)
     names = _names(files)
     by_key: dict[str, Planned] = {}
