@@ -660,7 +660,7 @@ What holds what, and how it is protected:
 | Wiki pages and the config (repo mode) | The knowledge repo on GitHub | Git history; every clone is a copy |
 | Drive files, meeting recordings | Google Drive, Fireflies | Those services |
 | The index (raw captures, documents, summaries, vectors) | The database | Can be rebuilt by running the jobs again |
-| People, topic grants | The database only | Supabase backups |
+| People, topic grants, who owns a topic, the share log | The database only | Supabase backups (a database restore brings the owner column and the log back; the log holds no foreign keys and keeps the names it was written with, so a restore into an Engine with different people does not fail) |
 | Review decisions (what is approved) | The database only | Supabase backups |
 | The issue log, run events | The database only | Supabase backups |
 | Sign-in settings | The database; the originals are in Cloudflare | Can be stored again with `qbe access adopt` |
@@ -800,7 +800,7 @@ To bring the pages into a fresh Engine:
 1. Set the new Engine up, and sign in as its owner. On **Settings > Database**
    apply every update (a restore needs migration 0078).
 2. Add each person and their topics again, by hand: `python -m qbe people add`
-   and `python -m qbe people grant`. A backup does not carry people or grants.
+   and `python -m qbe people grant`. A backup does not carry people, grants, topic owners or the share log.
 3. If the backup has `engine-layout.json`, put the layout back first, so the
    shelves exist when the pages arrive. As the Engine owner, ask Claude to
    "preview the layout in engine-layout.json" (the `admin_layout_preview` tool

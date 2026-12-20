@@ -204,6 +204,22 @@ older way, deactivating `<handle>@agent.invalid`, still works.) Before the
 database update that brings the Agents screen (migration 0109) the screen says
 an update is needed and agents work as before.
 
+## Topic owners and the share log
+
+A topic can have an owner: a person whose topic it is (never an agent, never a
+Viewer). A topic with no owner is a team topic, managed by the administrators.
+The topics the curator made and the Personal topics belong to the Engine owner.
+If an owner is switched off or becomes a Viewer, the topic keeps its owner; nothing
+changes hands by itself. This changes nothing about who can read what.
+
+Every time a person is given a topic or one is taken away, and every time Share via
+tag puts a page into a shared topic or a page leaves one, a row is added to the share
+log: when, who did it (empty when the Engine did it or a database change did), the
+topic, the person or page. Rows are never changed or deleted. The log does not record
+single pages put into a topic by a source rule or by hand (too many rows; those are
+read live from the data). Only an administrator can read it, through the Sharing
+screens. Rows made before the log existed are marked "before the log began".
+
 ## Shared with me (in the app)
 
 A person's own pages are in the Reading room. The pages other people shared
