@@ -152,6 +152,8 @@ export const StatusDataSchema = z.object({
       }),
     )
     .default([]),
+  /** 0115: true when administrators read by grant like everyone else; an older database leaves it false. */
+  admins_by_grant: z.boolean().default(false),
   people: z
     .array(
       z.object({

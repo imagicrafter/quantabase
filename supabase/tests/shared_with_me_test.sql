@@ -46,6 +46,9 @@ join (values ('sw-bea', 'sw-clients'), ('sw-vic', 'sw-clients'), ('sw-rev', 'sw-
              ('sw-ona', 'sw-clients'), ('sw-dan', 'sw-clients')) g(h, d) on g.h = p.handle;
 delete from workspace.engine_settings where id;
 insert into workspace.engine_settings (id, config) values (true, '{"engine":{"owner":{"email":"eng@sw.example"}}}');
+-- 0115: administrators read by grant. The state right after the migration (the Engine owner is configured): each administrator holds a grant for every plain
+-- topic they read before (the migration's own backfill, run here over the planted data).
+select workspace._admins_keep_reads();
 
 create or replace function pg_temp.who(h text) returns workspace.principals language sql as $$
     select * from workspace.principals where handle = h; $$;
@@ -126,9 +129,9 @@ begin
     assert pg_temp.app_ids('nog@sw.example') = array[]::uuid[], 'a reader with no grants sees nothing';
     assert pg_temp.app_ids('dan@sw.example') <> array[]::uuid[], 'a sharer sees the others (Ona) in a topic they hold';
     assert not 'sw-hr:sw-ona' = any (pg_temp.keys_of(pg_temp.app_ids('boss@sw.example'))),
-        'an administrator does not see a sensitive topic without a grant';
+        'an administrator does not see a restricted topic without a grant';
     assert 'sw-ok:sw-ona' = any (pg_temp.keys_of(pg_temp.app_ids('boss@sw.example'))),
-        'an administrator reaches a non-sensitive topic without a grant, as the tools allow';
+        'an administrator reaches a plain topic through the grant the migration kept for them (0115: administrators read by grant)';
     assert not 'sw-priv:sw-ona' = any (v_bea) and not 'sw-untag:sw-ona' = any (v_bea) and not 'sw-del:sw-ona' = any (v_bea)
            and not 'sw-cur:sw-ona' = any (v_bea) and not 'sw-hr:sw-ona' = any (v_bea),
         'private, untagged, deleted, curator-topic and not-held pages are not listed';
@@ -148,7 +151,7 @@ begin
     assert not 'sw-cur:sw-ona' = any (pg_temp.keys_of(pg_temp.app_ids('eng@sw.example'))),
         'the Engine owner does not see a curator-topic page without a grant row';
     assert 'sw-cur:sw-ona' = any (pg_temp.keys_of(pg_temp.app_ids('boss@sw.example'))),
-        'another administrator does (the clause is the Engine owner''s only)';
+        'another administrator does, through the grant the migration kept for them (the clause is the Engine owner''s only)';
     insert into workspace.access_grants (principal_id, domain) values (pg_temp.pid('sw-eng'), 'sw-cur');
     assert 'sw-cur:sw-ona' = any (pg_temp.keys_of(pg_temp.app_ids('eng@sw.example'))),
         'with a real grant row the Engine owner sees it';

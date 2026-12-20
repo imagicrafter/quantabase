@@ -37,7 +37,7 @@ export async function listPeople(email: string): Promise<{ people: Person[] }> {
 export const listPeopleTool: ToolSpec = {
   name: "admin_list_people",
   description:
-    "Administrators only. List everyone on this Engine: name, email, role, whether they are active, and the topics granted to them. Read-only. Note: an administrator also sees every topic that is not marked sensitive, whether or not it is listed for them.",
+    "Administrators only. List everyone on this Engine: name, email, role, whether they are active, and the topics granted to them. Read-only. Note: an administrator reads only the topics listed for them (an Engine not yet updated to 0115 also shows an administrator every topic not marked sensitive).",
   shape: listPeopleSchema.shape,
   run: async (params, ctx) => {
     listPeopleSchema.parse(params);

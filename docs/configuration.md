@@ -172,7 +172,7 @@ One entry per topic. The code name for a topic is "domain".
 | `sources.gmail.mailboxes[].email` | string | required | The address of the mailbox. The stored Gmail sign-in must be for this address; `qbe sources gmail check` confirms it. Stored in lower case. |
 | `sources.gmail.mailboxes[].owner_email` | string or null | `null` | The person who owns the threads read from this mailbox. `null` means the Engine owner. Stored in lower case. |
 
-Who can see a mail thread is stricter than for other sources. The owner of the mailbox sees their own threads. Anyone else sees a thread only when it has been approved in review, they hold one of its topics, and its owner is still an active person. An administrator gets no way round this: an administrator sees approved mail in the topics an administrator holds (every topic that is not sensitive), and nothing else. See [security.md](security.md).
+Who can see a mail thread is stricter than for other sources. The owner of the mailbox sees their own threads. Anyone else sees a thread only when it has been approved in review, they hold one of its topics, and its owner is still an active person. An administrator gets no way round this: an administrator sees approved mail in the topics they hold by a grant, and nothing else. See [security.md](security.md).
 
 ### `models`
 

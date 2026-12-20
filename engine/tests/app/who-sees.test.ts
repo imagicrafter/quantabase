@@ -52,7 +52,7 @@ const OVERVIEW: Row = {
   ],
 };
 
-type Over = { readonly old?: boolean; readonly level?: string; readonly team?: Row };
+type Over = { readonly old?: boolean; readonly level?: string; readonly team?: Row; readonly byGrant?: boolean };
 
 function world(over: Over = {}) {
   const base = createScreens();
@@ -81,6 +81,7 @@ function world(over: Over = {}) {
           return { total: 1, rows: [{ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", title: "Plan <one>", drawer: "notes" }] };
         },
         sharingChanges: async () => CHANGES,
+        ...(over.byGrant ? { adminReadsByGrant: async () => true } : {}),
         peopleOverview: async (email: string, limit: number, offset: number) => { rec("overview", email, limit, offset); return OVERVIEW; },
       };
   const store = { ...base.deps.store, ...fresh } as typeof base.deps.store;
@@ -155,6 +156,23 @@ describe("Who sees what", () => {
     expect(html).toContain("+6 more");
     expect(html).toContain('href="/setup/sharing?topic=clients"');
     expect(html).toContain("more than 12 people");
+  });
+
+  it("0115: on a database where administrators read by grant, Restricted only means a second yes", async () => {
+    const html = await text(await world({ byGrant: true }).http.get("/setup/sharing", ASSERT.owner));
+    expect(html).toContain("Restricted: needs a second yes to share");
+    expect(html).not.toContain("administrators do not read this one by default");
+    expect(html).toContain("Yes, give this restricted topic");
+    expect(html).not.toMatch(/sensitive:|>sensitive</i);
+    // and the old words stay on a database from before 0115 (the other tests run there)
+    const old = await text(await world().http.get("/setup/sharing", ASSERT.owner));
+    expect(old).toContain("Restricted: administrators do not read this one by default");
+    expect(old).not.toContain("needs a second yes to share");
+  });
+
+  it("0115: the grant kept for an administrator reads as a plain sentence", () => {
+    const row = { kind: "share", reason: "kept when administrators began to read by grant", person_name: "Ann Admin", topic_kind: "team", topic: "clients", topic_label: "Clients", at: "2026-12-21T09:00:00Z", backfilled: false };
+    expect(changeSentence(row)).toBe("Ann Admin kept reading Clients, as administrators began to read by grant, 21 Dec 2026, 09:00.");
   });
 
   it("shows a slug only in a title, and only when two team topics share a label", async () => {

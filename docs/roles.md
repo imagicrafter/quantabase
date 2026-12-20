@@ -26,7 +26,7 @@ separate values of the role column.
 |---|---|
 | **Member** (role `reader`) | Uses the connector tools, writes pages and adds sources. Sees documents in the topics granted to them. |
 | **Viewer** (role `viewer`) | A person who signs in with their email and can only read what their topics allow, through Claude or the app. They change nothing: the database refuses every write, they can never own a page, a source or an account, and they are never an administrator. The app shows them Home, the Reading room and the Guide. They keep `report_issue`, which stores only the report. An administrator changes a person between Member and Viewer (with a preview that counts their pages and sources; nothing is deleted, and their pages stay shared as before). |
-| **Administrator** | Everything a reader can do. Also sees every topic that is not marked sensitive, without a grant. Manages people and grants. May open the status page. |
+| **Administrator** | Everything a reader can do. Manages people and grants, and can see and stop every share. Reads a topic only when it is shared with them, like anyone else. May open the status page. |
 | **Owner** | The administrator named in `engine.owner.email` in the config. The only person who holds the `unclassified` topic. |
 | **Account holder** | Whoever holds the accounts the Engine runs on: the database project, the hosting app, the Cloudflare account, the knowledge repo and the local env file. Often the same person as the owner. |
 
@@ -42,8 +42,7 @@ viewer's waiting items show in the pipeline numbers until they are a Member agai
 | `report_issue` | yes | yes | yes | yes |
 | Page tools: read pages in granted topics | yes | yes | yes | yes |
 | Write own pages and raw items (`save_page`, `update_page`, `record_source_item`); Sources and every write screen in the app | yes | no | yes | yes |
-| See non-sensitive topics without a grant | no | no | yes | yes |
-| See a sensitive topic | with a grant | with a grant | with a grant | with a grant |
+| See a topic | with a grant | with a grant | with a grant | with a grant |
 | See `unclassified` | no | no | no | yes |
 | Admin tools on the connector, `qbe people` | no | no | yes | yes |
 | Open `/status` | no | no | see note | yes |
@@ -115,8 +114,8 @@ python -m qbe people revoke reader@example.com consulting
 python -m qbe people deactivate reader@example.com
 ```
 
-- `revoke` removes one topic. If the person is an administrator and the topic
-  is not sensitive, they still see it. The preview says so.
+- `revoke` removes one topic. It works the same for an administrator: they
+  stop reading it.
 - `deactivate` removes all access at once. The grants are kept and have no
   effect. You cannot deactivate yourself or the last active administrator.
 - Deactivating a person does not remove them from the Cloudflare rule. Remove
@@ -272,6 +271,27 @@ anything. Up to 50 topics each.
 An older database that has not applied migration 0113 has no Sharing item and
 shows topic ids as before.
 
+## Administrators read by grant (migration 0115)
+
+An administrator manages people and topics and can see and stop every share.
+They read a topic only when it is shared with them.
+
+- **On update nothing changes.** In the same migration every administrator
+  (switched off ones too) gets an explicit grant for each topic they read before.
+  The moment after, every person reads exactly what they read the moment before.
+  Those grants are ordinary: they show on **Who sees what** as a share, and
+  **Stop** works on them. The log says "kept when administrators began to read by grant".
+- **A new administrator reads nothing.** Making a Member an administrator adds
+  no topic. Making an administrator a Member or Viewer takes none away.
+- **A topic an administrator makes** is held by its maker only. A topic from the
+  config is held by the Engine owner (when the owner would not already hold it);
+  a topic the curator makes is read by the Engine owner through the owner's own
+  clause. So no plain topic is born that nobody can read.
+- **The Engine owner's own clauses are not touched:** `unclassified` and the
+  curator-made and Personal topics.
+- An administrator can give a topic to themselves on **Who sees what**, through
+  the same two steps; the log names them as the actor.
+
 ## Who sees what (Settings, administrators)
 
 **Settings > Who sees what** answers "who can read which topic" in one place,
@@ -321,16 +341,18 @@ A **topic** is an access label. The config and the database call it a
 
 ## Sensitive topics
 
-A topic with `sensitive: true` needs a deliberate grant from everyone,
-administrators included.
+A topic with `sensitive: true` is shown as **Restricted: needs a second yes to
+share**. Sharing it takes an extra acknowledgement. Nobody reads any topic by
+default any more (an administrator reads a topic only when it is shared with
+them), so "restricted" no longer means "administrators skip it".
 
-- Administrators do not see it unless it is granted to them.
+- Nobody reads it unless it is shared with them.
 - Granting it needs an explicit acknowledgement on both steps:
   `--sensitive-ack` in `qbe people grant`, `sensitive_ack` on the connector
   tool.
 - A config can mark an existing topic sensitive. A config cannot remove the
-  mark: that would show the topic to every administrator at once, so the
-  database refuses it.
+  mark: the database refuses it, so a topic cannot be made easier to share by
+  accident.
 - The connector's text for Claude names the non-sensitive topics and only
   counts the sensitive ones.
 - `qbe tags suggest` never proposes a sensitive topic.

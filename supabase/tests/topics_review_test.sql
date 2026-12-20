@@ -31,6 +31,9 @@ select id, 'rv-crm' from workspace.principals where handle = 'rv-rita';
 
 delete from workspace.engine_settings where id;
 insert into workspace.engine_settings (id, config) values (true, '{"engine":{"owner":{"email":"pat@acme-plumbing.example"}}}');
+-- 0115: administrators read by grant. The state right after the migration (the Engine owner is configured): each administrator holds a grant for every plain
+-- topic they read before (the migration's own backfill, run here over the planted data).
+select workspace._admins_keep_reads();
 
 create or replace function pg_temp.who(p_handle text) returns workspace.principals language sql as $$
     select * from workspace.principals where handle = p_handle;

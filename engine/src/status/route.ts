@@ -53,7 +53,12 @@ async function readStatusFromDb(email: string): Promise<unknown> {
       throw new ForbiddenError("not an administrator");
     throw new Error(`engine_status failed: ${error.message}`);
   }
-  return data;
+  // 0115: does this database make administrators read by grant? An older database has no such function: false.
+  const flag = await db().rpc("engine_admins_read_by_grant");
+  const byGrant = !flag.error && flag.data === true;
+  return data !== null && typeof data === "object"
+    ? { ...(data as Record<string, unknown>), admins_by_grant: byGrant }
+    : data;
 }
 
 /** Read through the settings cache (about a minute), never from disk. */

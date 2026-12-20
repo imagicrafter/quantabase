@@ -461,8 +461,9 @@ A person sees a document when the two overlap.
 - The person's topics are worked out inside the database from their verified
   sign-in. No tool takes a list of topics as an argument.
 - A reader's set is exactly their grants.
-- An administrator's set is every topic that is not sensitive, plus any
-  sensitive topic granted to them.
+- An administrator's set is their grants, like anyone's (since 0115; before it,
+  every topic that was not sensitive as well). The update gave each administrator a
+  grant for what they read, so nothing changed on that day.
 - A person who is unknown or deactivated has an empty set. An empty set
   returns no rows.
 - `search`, `get_document`, `get_wiki_page` and `who_knows` all use the same
@@ -606,8 +607,7 @@ private, who sees the target, the latest titles) and needs the
 confirmation. A personal topic never merges into a business one. Only a
 topic the curator made that nobody else can see (sensitive, granted to
 nobody) can be marked personal; a config topic never can. Deleting a shared topic is refused: take it away from people
-first. A topic that is not sensitive counts as shared: every administrator
-sees it.
+first. A topic that anyone holds counts as shared.
 
 **Pages from before.** Pages written before 0089 have no topic, and 0089
 marked many pages filed with no topic; migration 0090 gave those one more
@@ -652,8 +652,8 @@ at most once a day.
 
 - **Reader**: searches and reads within granted topics.
 - **Reviewer**: same permissions as a reader in this version.
-- **Administrator**: also sees all non-sensitive topics; manages people and
-  grants.
+- **Administrator**: manages people and grants; reads a topic only when it is
+  shared with them.
 - **Owner**: the administrator named in the config; the only holder of
   `unclassified`.
 - **Account holder**: holds the database, hosting, Cloudflare and repository
@@ -901,8 +901,8 @@ Each of these is enforced by code or by the database. Most have a test in
    reaches data only through functions that apply the filter.
 2. **Unknown means nothing.** An unknown or deactivated person, or a person
    with no topics, gets zero rows from every tool.
-3. **Sensitive topics are never implicit.** An administrator sees a sensitive
-   topic only with a grant for it.
+3. **Nothing is implicit for an administrator.** An administrator reads a topic
+   only with a grant for it (the Engine owner's own topics aside).
 4. **`unclassified` is owner-only.** Applying a config removes any other grant
    on it. The admin tools refuse to grant it.
 5. **A document always has a topic.** The database rejects a document with an
@@ -1017,7 +1017,7 @@ your own database.
 | **Knowledge repo** | The owner's private git repository of markdown pages. Also holds the config. |
 | **Owner** | The administrator named in `engine.owner.email` |
 | **Puller** | The scheduled job that reads one source |
-| **Sensitive** | A topic that needs a deliberate grant, even for administrators |
+| **Sensitive** | A topic that needs a second yes to share (shown as Restricted) |
 | **Silver** | Documents that are indexed and not yet approved |
 | **Tag** | `<prefix><topic id>` at the source, for example `kx/consulting` |
 | **Tier** | A rank from 1 to 4, set by the source, used in ranking |

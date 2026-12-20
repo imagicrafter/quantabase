@@ -175,10 +175,12 @@ function partState(
 function canSee(
   person: StatusData["people"][number],
   area: StatusData["areas"][number],
+  adminsByGrant: boolean,
 ): boolean {
   if (!person.active) return false;
   if (person.domains.includes(area.domain)) return true;
-  return person.role === "administrator" && !area.sensitive;
+  // Before 0115 an administrator also read every topic not marked sensitive; from 0115 only what is shared with them.
+  return !adminsByGrant && person.role === "administrator" && !area.sensitive;
 }
 
 function reviewFrom(data: StatusData, idToLabel: Map<string, string>) {
@@ -271,7 +273,7 @@ export function buildKnowledge(
       return s ? [{ label: s.label, color: s.color }] : [];
     }),
     who: people
-      .filter((p) => canSee(p, a))
+      .filter((p) => canSee(p, a, data.admins_by_grant))
       .map((p) => p.display_name || p.handle),
   }));
   const unclassified = data.areas.find((a) => a.domain === "unclassified");

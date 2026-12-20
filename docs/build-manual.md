@@ -189,8 +189,8 @@ filter by who is asking.
 **Checks:**
 
 - The `kb_engine` role holds zero table grants.
-- A sensitive topic is never part of what an administrator sees
-  automatically. It has to be granted by name.
+- No topic is part of what an administrator sees automatically (since 0115).
+  It has to be granted by name; the grants are ordinary shares.
 
 See [architecture.md](architecture.md#the-two-database-roles) and
 [roles.md](roles.md).

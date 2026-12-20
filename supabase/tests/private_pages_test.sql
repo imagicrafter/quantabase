@@ -25,6 +25,9 @@ select p.id, g.d from workspace.principals p
 join (values ('pp-ann', 'pp-team'), ('pp-rita', 'pp-team'), ('pp-bob', 'pp-money')) g(h, d) on g.h = p.handle;
 delete from workspace.engine_settings where id;
 insert into workspace.engine_settings (id, config) values (true, '{"engine":{"owner":{"email":"ann@pp.example"}}}');
+-- 0115: administrators read by grant. The state right after the migration (the Engine owner is configured): each administrator holds a grant for every plain
+-- topic they read before (the migration's own backfill, run here over the planted data).
+select workspace._admins_keep_reads();
 
 create or replace function pg_temp.who(h text) returns workspace.principals language sql as $$
     select * from workspace.principals where handle = h; $$;
@@ -201,7 +204,7 @@ begin
     update workspace.pages set topics = array['pp-new'] where key = 'pp-x';
     v_r := workspace.app_topic_merge_preview('ann@pp.example', 'pp-new', 'pp-biz');
     v_text := v_r->>'preview';
-    assert v_text like '%2 pages move; 1 of them are private%' and v_text like '%every administrator%'
+    assert v_text like '%2 pages move; 1 of them are private%' and v_text like '%is seen by: Bob Marrow%'
        and v_text like '%Xylo Ltd%' and v_text not like '%Old private page%', format('merge preview: %s', v_text);
     assert (select topics from workspace.pages where key = 'pp-x') = array['pp-new'], 'nothing moved by the preview';
     v_ok := false;

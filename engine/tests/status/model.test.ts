@@ -112,6 +112,15 @@ describe("Knowledge", () => {
     expect(who("unclassified")).toEqual([]);
     expect(k.lockedNote).toMatch(/270 unclassified pages are locked/);
   });
+
+  it("0115: when administrators read by grant, the Owner sees only what is shared with them", () => {
+    const m = model({ admins_by_grant: true });
+    const who = (d: string) => m.knowledge.areas.find((a) => a.domain === d)?.who;
+    expect(who("consulting")).toEqual([]); // no grant row for Pat: not read by rule any more
+    expect(who("private")).toEqual(["Pat Owner"]); // explicit grant
+    const owner = m.security.people.find((p) => p.name === "Pat Owner");
+    expect(owner?.areas.some((a) => a.kind === "auto")).toBe(false);
+  });
 });
 
 describe("Workers", () => {
