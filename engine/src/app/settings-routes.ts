@@ -21,6 +21,7 @@ import { lastRunText, runStop, runStopBanner, shortReason } from "./run-error-vi
 import { addRepairRoutes } from "./repair-routes.js";
 import { addTopicRoutes } from "./topics-routes.js";
 import { addLayoutRoutes } from "./layouts-routes.js";
+import { addAgentRoutes } from "./agents-routes.js";
 import { cleanDisplayName, cleanPageName, defaultPageName, DISPLAY_NAME_MAX, PAGE_NAME_MAX } from "./page-name.js";
 
 /**
@@ -458,5 +459,6 @@ export function makeSettingsRoutes(use: () => SettingsDeps): Hono {
   addTopicRoutes(app, (h) => admin(use, h));
   addRepairRoutes(app, (h) => admin(use, h));
   addLayoutRoutes(app, (h) => admin(use, h));
+  addAgentRoutes(app, (h) => admin(use, h));
   return app;
 }

@@ -12,9 +12,16 @@ entry says so when updating needs more than the steps in
 ## Unreleased
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,
-the seven new updates (migrations 0102 to 0108) are applied by the deploy;
+the eight new updates (migrations 0102 to 0109) are applied by the deploy;
 otherwise apply them on the Database screen.
 
+- **An Agents screen (migration 0109).** Settings > Agents lists every
+  software agent that can reach this Engine: what it may read, when it last
+  called and who answers for it, with a one-click **Switch off** (its next call
+  is refused at once; **Switch on** gives back the same topics) and an
+  **Add an agent** form. No delete, so history stays. Also: the status page's
+  "care plan on" no longer reads true on PostgreSQL 16 and later just because
+  the database owner is a member of the support role.
 - **A support login that reads no content (migration 0108).** The support
   login can now see four more read-only views (tickets, health, version and
   cost) and add a note to a ticket, and still read nothing a person wrote. A
