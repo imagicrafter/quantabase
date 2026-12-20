@@ -648,6 +648,44 @@ export const store = {
     return Number(await call("curator_page_retry_later", { p_page_ids: pageIds })) || 0;
   },
 
+  // ── members' own topics (0116) ───────────────────────────────────────────
+
+  /**
+   * One person's waiting new pages and that person's own topics (0116), or null: nothing waits, or the
+   * database has no member filing yet (before 0116 the step is simply skipped).
+   */
+  async memberNext(limit: number): Promise<MemberBundle | null> {
+    try {
+      const r = await call("curator_member_next", { p_limit: limit });
+      if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+      const o = obj(r);
+      if (!str(o["person"])) return null;
+      return {
+        person: str(o["person"]),
+        topics: rows(o["topics"]).filter((t) => str(t["slug"]) !== "").map((t) => ({
+          slug: str(t["slug"]), name: str(t["name"]) || str(t["slug"]), description: str(t["description"]), pages: Number(t["pages"] ?? 0) || 0,
+        })),
+        pages: rows(o["pages"]).map((p) => ({
+          id: str(p["id"]), drawer: str(p["drawer"]), title: str(p["title"]), description: str(p["description"]), text: str(p["text"]),
+        })),
+      };
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return null;
+      throw err;
+    }
+  },
+
+  /** A member's page answered: the database keeps only that page owner's own topics (at most two). */
+  async memberFilePage(pageId: string, topics: readonly string[]): Promise<number> {
+    const r = obj(await call("curator_member_file_page", { p_page_id: pageId, p_topics: topics }));
+    return Number(r["filed"] ?? 0) || 0;
+  },
+
+  /** Member pages the model gave no usable answer for: tried again later; the third time they are done. */
+  async memberRetryLater(pageIds: readonly string[]): Promise<number> {
+    return Number(await call("curator_member_retry_later", { p_page_ids: pageIds })) || 0;
+  },
+
   /** `read`: pages the run looked at (the owner's limit counts these). `plan`: a dry run's report, or the themes a resumed run reuses. */
   async backfillFinish(id: string, filed: number, read: number, done: boolean, error?: string, plan?: Record<string, unknown>): Promise<void> {
     await call("curator_backfill_finish", {
@@ -687,6 +725,13 @@ export type TopicPage = {
   readonly private: boolean;
   /** Its content hash: a dry run's decision is followed only while it is unchanged (R3). */
   readonly hash: string;
+};
+
+/** One person's bundle for the member filer (curator_member_next, 0116): their own topics and their new pages. */
+export type MemberBundle = {
+  readonly person: string;
+  readonly topics: readonly { readonly slug: string; readonly name: string; readonly description: string; readonly pages: number }[];
+  readonly pages: readonly { readonly id: string; readonly drawer: string; readonly title: string; readonly description: string; readonly text: string }[];
 };
 
 export type CorpusPage = { readonly title: string; readonly drawer: string; readonly text: string };
