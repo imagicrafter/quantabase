@@ -180,7 +180,7 @@ administrators only) is where you see and do that:
   history stays readable;
 - an agent not used for 90 days shows a quiet "not used for 90 days";
 - **Add an agent** is on the same screen (a preview first, then a yes), with
-  the steps below. Topics are given on **People and topics**.
+  the steps below. Topics are given on **Who sees what**.
 
 To add one:
 
@@ -189,7 +189,7 @@ To add one:
 2. On **Settings > Agents**, add it: a name, a handle and the token's client
    id (ends in `.access`). Never the secret. (Claude can do the same:
    `admin_add_agent`, two steps.)
-3. Give it topics on **People and topics**, using `craft@agent.invalid` for an
+3. Give it topics on **Who sees what**, using `craft@agent.invalid` for an
    agent whose handle is `craft` (or `admin_grant_topic`).
 4. The agent calls `https://<your host>/mcp` with the headers
    `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
@@ -262,7 +262,7 @@ anything. Up to 50 topics each.
   text, source rules naming it show as needing a fix.
 - **Who can see it exists:** nobody reads the name or the pages of your topic
   but you and the people you shared it with. An Administrator sees only its
-  random id on the People and topics screens (as "A member topic"). The
+  random id on the People and Who sees what screens (as "A member topic"). The
   Engine owner's topic tools do not list it, and the grant tool refuses it as
   "unknown topic". An Administrator can still stop any share, but cannot
   remove your own access to your topic.
@@ -271,6 +271,34 @@ anything. Up to 50 topics each.
 
 An older database that has not applied migration 0113 has no Sharing item and
 shows topic ids as before.
+
+## Who sees what (Settings, administrators)
+
+**Settings > Who sees what** answers "who can read which topic" in one place,
+and is where an administrator stops or gives a topic. It shows what administrators
+could already find on People and Topics; it opens nothing new to read.
+
+- **Team topics:** for a team of up to 12 people, a table (topics down, people
+  across). A cell says **reads**, or **reads (administrator)** or **reads (Engine
+  owner)** when no grant gives it (today's rule, shown honestly). **Stop** takes a
+  grant away and **Share** gives the topic, each with the same preview and
+  confirmation as before. For a bigger team each topic is one line ("Clients: Bea,
+  Dan, Eve +3 more"); open it to see everyone, with Stop on each and a Share by email.
+- **Topics that belong to a person:** one line each: whose it is, who holds it,
+  since when, and Stop per person. An administrator never sees its name, a page
+  title or a page count. The owner's own line has no Stop.
+- **By person:** open a person to see everything they read and how, with Stop on
+  each grant. **See as this person** searches as them but lists only pages the
+  administrator can open too: a page you cannot read is never shown or counted.
+- **Recent changes:** the last 50 shares and stops in plain sentences. A member's
+  topic shows as "a topic of Ona Owner", never its name.
+
+**Settings > People** now lists only people: kind, whether they are switched off,
+whether they have **connected Claude** (their first Claude sign-in; opening the web
+app does not count), how many topics they read, and their source rules. For a
+person who has not connected Claude yet it adds one line: at the "people"
+sign-in level, add them to the Cloudflare rule; at the "domain" level, they can
+sign in now. No "last signed in" date is kept. Agents stay on **Agents**.
 
 ## Topics and grants
 

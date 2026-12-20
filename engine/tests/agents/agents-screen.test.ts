@@ -128,10 +128,10 @@ describe("the list", () => {
     expect(html).not.toContain("<table");
   });
 
-  it("explains the setup steps in plain words and links to People and topics", async () => {
+  it("explains the setup steps in plain words and links to Who sees what", async () => {
     const html = await (await world([]).http.get("/setup/agents", OWNER)).text();
     expect(html).toContain("service token");
-    expect(html).toContain('href="/setup/people"');
+    expect(html).toContain('href="/setup/sharing"');
     expect(html).toContain("agent.invalid");
   });
 });

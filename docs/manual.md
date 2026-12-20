@@ -377,7 +377,7 @@ only a lasting decision it led to is.
 what. The curator calls the owner by their **name used on pages** ("Ann
 decided to ...", "Ann sent Pat the SOW"), never "the owner", and calls other
 people with an account by theirs. First-run setup asks for it ("What should
-your pages call you?"); change it under **Settings > People and topics**, card
+your pages call you?"); change it under **Settings > People**, card
 **Your name** (`/setup/people`). Empty means your display name, unless that is
 an email; with no name at all the curator falls back to writing from the
 owner's side without naming them. A session note keeps "Owner:" on its
@@ -588,7 +588,7 @@ never proposes a theme that overlaps a topic already there.
   or from the owner.
 - A page with a personal topic never also gets a business topic from the
   curator. The owner may still set any topics by hand.
-- Granting a topic (the People and topics screen, or `admin_grant_topic`)
+- Granting a topic (the Who sees what screen, or `admin_grant_topic`)
   previews how many pages the topic holds that the person will see, how
   many private pages stay with their owner, and the latest ten titles (with
   shelf) that the administrator asking can see themselves. Granting a

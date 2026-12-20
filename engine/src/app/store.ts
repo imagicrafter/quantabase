@@ -111,6 +111,17 @@ export type AppStore = {
   readonly shareTopicSearch?: (email: string, topic: string, person: string, query: string) => Promise<Row>;
   readonly stopTopicShare?: (email: string, topic: string, person: string) => Promise<Row>;
   readonly leaveSharedTopic?: (email: string, topic: string) => Promise<Row>;
+  // "Who sees what" (0114), administrators only. Optional: a database without 0114 has none of them.
+  /** Topics down, who reads each (kind "team" or "person"); one topic with its holders paged when a topic is given. */
+  readonly sharingMatrix?: (email: string, kind: "team" | "person", topic: string | null, limit: number, offset: number) => Promise<Row>;
+  /** Everything one person can read, and how. */
+  readonly sharingPerson?: (email: string, person: string) => Promise<Row>;
+  /** What that person's search finds through team topics, limited to pages the administrator can also read. */
+  readonly sharingSeeAs?: (email: string, person: string, query: string) => Promise<Row>;
+  /** The share log in display form. */
+  readonly sharingChanges?: (email: string, limit: number, offset: number) => Promise<Row>;
+  /** People only (not agents): kind, state, connected, how many topics each reads. */
+  readonly peopleOverview?: (email: string, limit: number, offset: number) => Promise<Row>;
   readonly pageView: (email: string, id: string) => Promise<Row | null>;
   readonly pageLinks: (email: string, id: string) => Promise<Row | null>;
   readonly pin: (email: string, id: string, pin: boolean) => Promise<boolean>;
@@ -308,6 +319,15 @@ export const liveStore: AppStore = {
   stopTopicShare: async (email, topic, person) =>
     obj(await rpc("app_my_topic_stop", { p_email: email, p_topic: topic, p_person: person })) ?? {},
   leaveSharedTopic: async (email, topic) => obj(await rpc("app_shared_leave", { p_email: email, p_topic: topic })) ?? {},
+  sharingMatrix: async (email, kind, topic, limit, offset) =>
+    obj(await rpc("app_sharing_matrix", { p_email: email, p_kind: kind, p_topic: topic, p_limit: limit, p_offset: offset })) ?? { total: 0, topics: [], people: [] },
+  sharingPerson: async (email, person) => obj(await rpc("app_sharing_person", { p_email: email, p_person: person })) ?? {},
+  sharingSeeAs: async (email, person, query) =>
+    obj(await rpc("app_sharing_see_as", { p_email: email, p_person: person, p_query: query, p_limit: 50 })) ?? { total: 0, rows: [] },
+  sharingChanges: async (email, limit, offset) =>
+    obj(await rpc("app_sharing_changes", { p_email: email, p_limit: limit, p_offset: offset })) ?? { total: 0, rows: [] },
+  peopleOverview: async (email, limit, offset) =>
+    obj(await rpc("app_people_overview", { p_email: email, p_limit: limit, p_offset: offset })) ?? { total: 0, agents: 0, rows: [] },
   pageLinks: async (email, id) => obj(await rpc("app_page_links", { p_email: email, p_id: id })),
   pin: async (email, id, pin) => (await rpc("app_page_pin", { p_email: email, p_id: id, p_pin: pin })) === true,
   markReviewed: async (email, id) => (await rpc("app_page_mark_reviewed", { p_email: email, p_id: id })) === true,

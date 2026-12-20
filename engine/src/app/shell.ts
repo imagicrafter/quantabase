@@ -27,7 +27,8 @@ export type NavItem = {
 
 /** The setup screens: the sub-items of "Settings". */
 export const SETUP_NAV: readonly NavItem[] = [
-  { href: "/setup/people", label: "People and topics", icon: "users", group: "Settings" },
+  { href: "/setup/people", label: "People", icon: "users", group: "Settings" },
+  { href: "/setup/sharing", label: "Who sees what", icon: "lock", group: "Settings" },
   { href: "/setup/topics", label: "Topics", icon: "tag", group: "Settings" },
   { href: "/setup/repair", label: "Repair", icon: "template", group: "Settings" },
   { href: "/setup", label: "Sign-in", icon: "lock", group: "Settings" },
@@ -80,7 +81,8 @@ const HELPERS: Readonly<Record<string, string>> = {
   "/app/sharing": "Make topics of your own and share them with people you choose. Until you do, only you see them.",
   "/app/sources": "Sources: your rules for which mail, meetings and Claude Code sessions the library keeps.",
   "/setup": "Settings: who can sign in and how the Engine is set up.",
-  "/setup/people": "Who can read the library, and which topics each person sees.",
+  "/setup/people": "The people on this Engine: their kind, whether they have connected Claude, and how many topics each reads.",
+  "/setup/sharing": "Who can read what: every topic and every share, and Stop on any of them. Nothing here shows a page you cannot open yourself.",
   "/setup/repair": "Fix what the curator got wrong: rebuild an item, fetch a meeting again, delete or restore a page, and the rules it follows.",
   "/setup/topics": "The topics the curator files pages under, by itself. Move pages, rename, merge or delete topics.",
   "/setup/model": "The key the curator uses to reach its AI models. It is stored, never shown.",

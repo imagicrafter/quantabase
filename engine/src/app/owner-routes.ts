@@ -13,6 +13,7 @@ import {
 import { sharedList, sharedPage } from "./shared-routes.js";
 import { addSharingRoutes } from "./sharing-routes.js";
 import { sharingAvailable } from "./sharing-support.js";
+import { adminSharingAvailable } from "./admin-sharing-support.js";
 import { editedProperties, MAX_BODY } from "./page-view.js";
 import { sharePage } from "./share-view.js";
 import { unlinkSource } from "./unlink-view.js";
@@ -72,7 +73,8 @@ function signedIn(deps: ScreenDeps, handler: Handler) {
 /** The menu's signed-in person and Knowledge tree for this request. Never fails a page. */
 async function recordChrome(c: Context, me: Allowed, deps: ScreenDeps): Promise<void> {
   const sharing = await sharingAvailable(deps.store, me.email);
-  const base = { email: me.email, role: roleLabel(me.who), isAdmin: me.who?.["role"] === "administrator", sharing };
+  const base = { email: me.email, role: roleLabel(me.who), isAdmin: me.who?.["role"] === "administrator", sharing,
+    ...(me.who?.["role"] === "administrator" ? { adminSharing: await adminSharingAvailable(deps.store, me.email) } : {}) };
   try {
     // The layout is read before the menu is drawn: owner shelves get their icons on the first request.
     const [drawers, row] = await Promise.all([appDrawers(deps.store), deps.store.knowledgeTree(me.email)]);
