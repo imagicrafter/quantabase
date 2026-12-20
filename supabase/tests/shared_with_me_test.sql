@@ -271,4 +271,45 @@ begin
         'the internal helper is not granted';
 end $$;
 
+-- 9. Fixes from review: the key cap, topic names, and the view reads one page --------------------
+do $$
+declare
+    r jsonb;
+    v_keys text[];
+begin
+    -- 60 readable pages on 60 keys; asking for all 60 looks up at most 50 (the first 50 given).
+    insert into sw_p select 'k' || lpad(i::text, 2, '0'),
+           pg_temp.addpage('sw-ona', 'sw-k' || lpad(i::text, 2, '0'), array['sw-clients'], array['sw-clients'])
+    from generate_series(1, 60) i;
+    select array_agg('sw-k' || lpad(i::text, 2, '0') order by i) into v_keys from generate_series(1, 60) i;
+    r := workspace.app_shared_link_check('bea@sw.example', v_keys);
+    assert jsonb_array_length(r) = 50, format('at most 50 keys are looked up, got %s', jsonb_array_length(r));
+    assert not exists (select 1 from jsonb_array_elements(r) e where e->>'key' > 'sw-k50'), 'the first 50 given, not the last';
+    assert jsonb_array_length(workspace.app_shared_link_check('bea@sw.example', v_keys || v_keys)) = 50, 'duplicates do not count twice';
+    assert jsonb_array_length(workspace.app_shared_link_check('bea@sw.example', array[v_keys[60], v_keys[1]])) = 2, 'a short list is fine';
+
+    -- A topic made by an administrator lives in domains only: the label, not the slug.
+    insert into workspace.domains (domain, label, sensitive) values ('sw-adm', 'Admin Made', false) on conflict (domain) do nothing;
+    insert into workspace.access_grants (principal_id, domain) values (pg_temp.pid('sw-bea'), 'sw-adm');
+    insert into sw_p select 'adm', pg_temp.addpage('sw-ona', 'sw-adm-page', array['sw-adm'], array['sw-adm']);
+    assert exists (select 1 from jsonb_array_elements(workspace.app_shared_tree('bea@sw.example')->'people') p,
+                                 jsonb_array_elements(p->'topics') t where t->>'topic' = 'sw-adm' and t->>'name' = 'Admin Made'),
+        'an administrator-made topic shows its label';
+    assert exists (select 1 from jsonb_array_elements(workspace.app_shared_tree('bea@sw.example')->'people') p,
+                                 jsonb_array_elements(p->'topics') t where t->>'topic' = 'sw-clients' and t->>'name' = 'Clients'),
+        'a catalogue topic still shows its name';
+    delete from workspace.access_grants where principal_id = pg_temp.pid('sw-bea') and domain = 'sw-adm';
+    assert not exists (select 1 from jsonb_array_elements(workspace.app_shared_tree('bea@sw.example')->'people') p,
+                                     jsonb_array_elements(p->'topics') t where t->>'topic' = 'sw-adm'),
+        'a topic the caller does not hold is not named';
+
+    -- The list carries no text, the view does, and the helper filtered by id returns only that page.
+    assert not (workspace.app_shared_pages('bea@sw.example', null, null, null, 'updated', 0, 5)->'rows'->0) ? 'body', 'the list has no text';
+    assert (workspace.app_shared_page_view('bea@sw.example', (select id from sw_p where k = 'sw-ok'))->>'body') like '%Quillbrook detail.%', 'the view has the text';
+    assert (select count(*) from workspace._shared_pages(pg_temp.who('sw-bea'), (select id from sw_p where k = 'sw-ok'), false, false)) = 1,
+        'filtered by id: one page';
+    assert (select count(*) from workspace._shared_pages(pg_temp.who('sw-bea'), (select id from sw_p where k = 'sw-hr'), true, false)) = 0,
+        'filtered by id: an unreadable page is not returned';
+end $$;
+
 rollback;

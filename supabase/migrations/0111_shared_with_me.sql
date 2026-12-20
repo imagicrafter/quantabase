@@ -19,7 +19,7 @@
 -- NOT returned: sources, history, the share list, the private flag, pins,
 -- created date, content hash, topics the caller does not hold.
 --
---   _shared_pages(person)                     internal; every other-person page
+--   _shared_pages(person, id, body, search)   internal; every other-person page
 --                                             this person may read, once each
 --   app_shared_tree(email)                    who shares with me: people, topics, counts
 --   app_shared_pages(email, owner, topic, query, sort, offset, limit)
@@ -29,7 +29,12 @@
 --   app_shared_link_check(email, keys)        of these page keys, the ones this
 --                                             person can read (their own page first)
 
-create or replace function workspace._shared_pages(p_who workspace.principals)
+create or replace function workspace._shared_pages(
+    p_who    workspace.principals,
+    p_id     uuid    default null,
+    p_body   boolean default false,
+    p_search boolean default false
+)
 returns table (
     id           uuid,
     key          text,
@@ -59,7 +64,11 @@ declare
     v_granted text[] := coalesce(workspace._resolve_domains_for_principal(p_who), array[]::text[]);
 begin
     return query
-    select p.id, p.key, p.drawer, p.template, p.title, p.description, p.aliases, p.tsv, p.body,
+    -- The text only when asked (the one-page view); the other-names and search vector only for
+    -- the list. The tree and the list never carry a page's text.
+    select p.id, p.key, p.drawer, p.template, p.title, p.description,
+           case when p_search then p.aliases end, case when p_search then p.tsv end,
+           case when p_body then p.body end,
            p.fields, p.related, p.status, p.reviewed, p.updated_at, o.handle, o.display_name,
            -- Only the topics that make THIS page readable to THIS person: each share topic is
            -- tested alone by the one rule (the Engine owner's clause included).
@@ -70,7 +79,8 @@ begin
                  order by t)
     from workspace.pages p
     join workspace.principals o on o.id = p.owner_principal_id
-    where p.deleted_at is null
+    where (p_id is null or p.id = p_id)
+      and p.deleted_at is null
       and p.owner_principal_id <> p_who.id
       and workspace._page_readable(p, v_granted, p_who.id);
 end;
@@ -86,20 +96,30 @@ as $$
 declare
     v_who workspace.principals%rowtype := workspace._app_person(p_email);
 begin
+    -- One pass over the shared pages (no text, no search vector), then people and topics from it.
     return jsonb_build_object('people', coalesce((
+        with s as materialized (
+            select x.owner_handle, x.owner_name, x.updated_at, x.topics
+            from workspace._shared_pages(v_who) x),
+        pt as (
+            select s.owner_handle, u.topic, count(*) as n
+            from s, unnest(s.topics) u(topic)
+            group by s.owner_handle, u.topic),
+        pp as (
+            select s.owner_handle, max(s.owner_name) as owner_name, count(*) as pages, max(s.updated_at) as newest
+            from s group by s.owner_handle)
         select jsonb_agg(jsonb_build_object(
-                   'handle', x.owner_handle, 'name', x.owner_name, 'pages', x.pages, 'newest', x.newest,
-                   'topics', x.topics) order by x.newest desc, x.owner_name)
-        from (select s.owner_handle, s.owner_name, count(*) as pages, max(s.updated_at) as newest,
-                     (select jsonb_agg(jsonb_build_object('topic', tt.topic, 'name', coalesce(c.name, tt.topic), 'pages', tt.n)
-                                       order by tt.topic)
-                      from (select u.topic, count(*) as n
-                            from workspace._shared_pages(v_who) s2, unnest(s2.topics) u(topic)
-                            where s2.owner_handle = s.owner_handle
-                            group by u.topic) tt
-                      left join workspace.topic_catalogue c on c.slug = tt.topic) as topics
-              from workspace._shared_pages(v_who) s
-              group by s.owner_handle, s.owner_name) x), '[]'::jsonb));
+                   'handle', pp.owner_handle, 'name', pp.owner_name, 'pages', pp.pages, 'newest', pp.newest,
+                   'topics', (select jsonb_agg(jsonb_build_object(
+                                          'topic', pt.topic,
+                                          'name', coalesce(c.name, d.label, pt.topic),
+                                          'pages', pt.n) order by pt.topic)
+                              from pt
+                              left join workspace.topic_catalogue c on c.slug = pt.topic
+                              left join workspace.domains d on d.domain = pt.topic
+                              where pt.owner_handle = pp.owner_handle))
+               order by pp.newest desc, pp.owner_name)
+        from pp), '[]'::jsonb));
 end;
 $$;
 
@@ -144,7 +164,7 @@ begin
                        when strpos(lower(coalesce(s.description, '')), v_q) > 0 then 2
                        else 3
                    end as grp
-            from workspace._shared_pages(v_who) s
+            from workspace._shared_pages(v_who, null, false, true) s
             where (v_owner is null or s.owner_handle = v_owner)
               and (v_topic is null or v_topic = any (s.topics))
               and (v_q is null
@@ -188,7 +208,7 @@ begin
                    'status', s.status, 'reviewed', s.reviewed, 'updated_at', s.updated_at,
                    'owner_handle', s.owner_handle, 'owner_name', s.owner_name,
                    'topics', to_jsonb(s.topics), 'related', to_jsonb(s.related))
-        from workspace._shared_pages(v_who) s
+        from workspace._shared_pages(v_who, p_id, true, false) s
         where s.id = p_id);
 end;
 $$;
@@ -208,10 +228,14 @@ declare
     v_granted text[] := coalesce(workspace._resolve_domains_for_principal(v_who), array[]::text[]);
     v_keys    text[];
 begin
-    select coalesce(array_agg(distinct lower(btrim(k))), array[]::text[]) into v_keys
-    from unnest(coalesce(p_keys, array[]::text[])) k
-    where length(btrim(k)) > 0 and length(btrim(k)) <= 200
-    limit 50;
+    -- At most 50 keys, the first 50 as given: the cap is applied BEFORE the aggregate.
+    select coalesce(array_agg(q.k order by q.o), array[]::text[]) into v_keys
+    from (select lower(btrim(t.k)) as k, min(t.ord) as o
+          from unnest(coalesce(p_keys, array[]::text[])) with ordinality t(k, ord)
+          where length(btrim(t.k)) > 0 and length(btrim(t.k)) <= 200
+          group by lower(btrim(t.k))
+          order by min(t.ord)
+          limit 50) q;
     return coalesce((
         select jsonb_agg(jsonb_build_object('key', x.key, 'id', x.id, 'title', x.title, 'drawer', x.drawer,
                                             'own', x.own, 'shared', not x.own)
@@ -225,7 +249,7 @@ begin
 end;
 $$;
 
-revoke all on function workspace._shared_pages(workspace.principals) from public, anon, authenticated;
+revoke all on function workspace._shared_pages(workspace.principals, uuid, boolean, boolean) from public, anon, authenticated;
 revoke all on function workspace.app_shared_tree(text) from public, anon, authenticated;
 revoke all on function workspace.app_shared_pages(text, text, text, text, text, integer, integer) from public, anon, authenticated;
 revoke all on function workspace.app_shared_page_view(text, uuid) from public, anon, authenticated;
@@ -240,4 +264,4 @@ grant execute on function workspace.app_shared_link_check(text, text[]) to kb_en
 -- drop function if exists workspace.app_shared_page_view(text, uuid);
 -- drop function if exists workspace.app_shared_pages(text, text, text, text, text, integer, integer);
 -- drop function if exists workspace.app_shared_tree(text);
--- drop function if exists workspace._shared_pages(workspace.principals);
+-- drop function if exists workspace._shared_pages(workspace.principals, uuid, boolean, boolean);
