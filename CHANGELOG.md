@@ -105,10 +105,12 @@ rule. Nobody else needs to.
   that can reach your Engine: what it may read, when it last called, who
   answers for it, and a **Switch off** that stops it at once. Agents can only
   read. They log in with a Cloudflare service token (see Updating).
-- **A support login that reads no content** (needs 0108). A helper can see
-  tickets, health, version and cost, and add a note to a ticket, and still read
-  nothing a person wrote. A test fails if any page title, name, topic, file card
-  or note shows. Runbook: `docs/support-access.md`.
+- **A support login for a helper** (needs 0108). A helper can see tickets,
+  health, version and cost, and add a note to a ticket. The four new views hold
+  ids, codes, counts and times only: no page title, name, topic, file name or
+  note, and a test fails if one shows. The older support inbox still shows
+  error messages, with addresses and link details removed. Runbook:
+  `docs/support-access.md`.
 - **Updates shows the running version's commit,** and says to reconnect the
   connector after an update that adds tools.
 

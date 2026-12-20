@@ -200,8 +200,8 @@ More: [roles.md](roles.md).
 ### The support login
 
 If someone helps you run your Engine, you can give them a login that shows
-whether the Engine is healthy and what it costs. It cannot read a page, a
-mail, a file or a name. You turn it on and off yourself, and you give it only
+whether the Engine is healthy and what it costs. It cannot open a page, a
+mail or a file. The error messages it can see have addresses removed. You turn it on and off yourself, and you give it only
 to people you trust to run the Engine.
 
 More: [support-access.md](support-access.md).
