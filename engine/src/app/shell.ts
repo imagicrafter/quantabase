@@ -55,6 +55,7 @@ export const APP_NAV: readonly NavItem[] = [
   { href: "/app/knowledge", label: "Reading room", icon: "book", group: "Library" },
   { href: "/app/todo", label: "To do", icon: "clipboard", group: "Library" },
   { href: "/app/sources", label: "Sources", icon: "rss", group: "Library" },
+  { href: "/app/sharing", label: "Sharing", icon: "users", group: "Library" },
 ];
 
 /** Screens that belong to a menu item without being under its address. */
@@ -76,6 +77,7 @@ const HELPERS: Readonly<Record<string, string>> = {
   "/app/flagged": "Mail that looked like it was giving orders. Nothing in it was acted on.",
   "/app/duplicates": "Pages that may be the same thing. Merge them or keep them apart.",
   "/app/guide": "A short guide to the everyday jobs: find, read, trust and change a page, and what needs you.",
+  "/app/sharing": "Make topics of your own and share them with people you choose. Until you do, only you see them.",
   "/app/sources": "Sources: your rules for which mail, meetings and Claude Code sessions the library keeps.",
   "/setup": "Settings: who can sign in and how the Engine is set up.",
   "/setup/people": "Who can read the library, and which topics each person sees.",

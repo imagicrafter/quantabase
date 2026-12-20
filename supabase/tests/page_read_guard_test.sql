@@ -75,6 +75,9 @@ declare
         '_page_share_others',       -- the owner's own other pages a Share via tag would share (0093)
         'app_page_share_state',     -- the share list of the caller's own page (0093)
         'app_page_share_via_tag',   -- tags the sources of the caller's own page (0093)
+        'app_my_topics',            -- counts the caller's own pages in the caller's own topics (0113)
+        'app_my_topic_remove_preview', -- counts of what removing the caller's own topic would change (0113)
+        'app_my_topic_remove_apply',   -- takes the caller's own topic off the pages that carry it (0113)
         -- No page is returned:
         '_tickets_sync'             -- counts reviews and items for ticket text (0084)
     ]);

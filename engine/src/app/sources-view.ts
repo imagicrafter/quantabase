@@ -2,6 +2,7 @@ import { parseRules, type LabelRef, type Rule, type RuleSource } from "../source
 import { card, esc, hidden, postForm, when } from "./html.js";
 import { describeRule } from "./sources-edit.js";
 import type { Row } from "./store.js";
+import { NO_NAMES, topicName, type TopicNames } from "./topic-names.js";
 
 /**
  * The HTML of the Sources screens (sources-routes.ts). Every value from a
@@ -81,34 +82,34 @@ function chips(values: readonly unknown[]): string {
     .join(" ");
 }
 
-function ruleRow(r: Rule, i: number, last: number, base: string, csrf: string, version: number, topics: readonly string[]): string {
+function ruleRow(r: Rule, i: number, last: number, base: string, csrf: string, version: number, topics: readonly string[], names: TopicNames = NO_NAMES): string {
   const op = (name: string, label: string, extra = "") =>
     postForm(`${base}/rules`, csrf, `${hidden("op", name)}${hidden("index", String(i))}${hidden("version", String(version))}${extra}`, label);
   const target =
     r.kind === "include"
-      ? `<form method="post" action="${esc(`${base}/rules`)}">${hidden("csrf", csrf)}${hidden("op", "target")}${hidden("index", String(i))}${hidden("version", String(version))}<label class="hint" for="t${i}">File under</label><select id="t${i}" name="target">${targetOptions(topics, r.private ? "private" : `topic:${r.topic ?? ""}`)}</select><button type="submit">Change</button></form>`
+      ? `<form method="post" action="${esc(`${base}/rules`)}">${hidden("csrf", csrf)}${hidden("op", "target")}${hidden("index", String(i))}${hidden("version", String(version))}<label class="hint" for="t${i}">File under</label><select id="t${i}" name="target">${targetOptions(topics, r.private ? "private" : `topic:${r.topic ?? ""}`, names)}</select><button type="submit">Change</button></form>`
       : "";
   const fields = Object.entries(r.match)
     .map(([f, v]) => `<div><span class="hint">${esc(f.replace("_", " "))}:</span> ${chips(v as readonly unknown[])}</div>`)
     .join("");
   return `<tr><td>${i + 1}</td><td><strong>${esc(r.kind === "include" ? "Include" : "Exclude")}</strong>${r.name ? ` ${esc(r.name)}` : ""}${r.broken ? ' <span class="badge">broken: ingests nothing</span>' : ""}<br><span class="hint">${esc(describeRule(r))}</span>${fields}</td>
-<td>${r.kind === "include" ? esc(r.private ? "private (only you)" : (r.topic ?? "")) : "left out"}<br>${target}</td>
+<td>${r.kind === "include" ? esc(r.private ? "private (only you)" : topicName(names, r.topic ?? "")) : "left out"}<br>${target}</td>
 <td>${i > 0 ? op("up", "Up") : ""}${i < last ? op("down", "Down") : ""}${op("delete", "Remove")}</td></tr>`;
 }
 
-export function targetOptions(topics: readonly string[], selected = ""): string {
+export function targetOptions(topics: readonly string[], selected = "", names: TopicNames = NO_NAMES): string {
   const opts = [`<option value="private"${selected === "private" ? " selected" : ""}>private (only you)</option>`]
-    .concat(topics.map((t) => `<option value="topic:${esc(t)}"${selected === `topic:${t}` ? " selected" : ""}>${esc(t)}</option>`));
+    .concat(topics.map((t) => `<option value="topic:${esc(t)}"${selected === `topic:${t}` ? " selected" : ""}>${esc(topicName(names, t))}</option>`));
   return opts.join("");
 }
 
-export function rulesCard(row: Row, csrf: string): string {
+export function rulesCard(row: Row, csrf: string, names: TopicNames = NO_NAMES): string {
   const rules = parseRules(row["rules"]);
   const version = num(row["version"]);
   const topics = strs(row["topics"]);
   const base = `/app/sources/${String(row["account_id"])}`;
   const body = rules.length
-    ? `<table><thead><tr><th>#</th><th>Rule</th><th>Files under</th><th></th></tr></thead><tbody>${rules.map((r, i) => ruleRow(r, i, rules.length - 1, base, csrf, version, topics)).join("")}</tbody></table>`
+    ? `<table><thead><tr><th>#</th><th>Rule</th><th>Files under</th><th></th></tr></thead><tbody>${rules.map((r, i) => ruleRow(r, i, rules.length - 1, base, csrf, version, topics, names)).join("")}</tbody></table>`
     : "<p>No rules yet: nothing from this account is kept. Add one with the builder.</p>";
   return card(`<h2>Rules, in order</h2><p class="hint">Version ${esc(version)}</p>
 <p class="hint">Exclude rules are checked first and always win. Then include rules are tried from the top; the first that matches decides the topic. Within a rule every field must match; within a field any value may. Anything no rule includes is left out and not kept.</p>${body}`);
@@ -128,7 +129,7 @@ export function suggestionsCard(row: Row, csrf: string): string {
   return card(`<h2>Suggested excludes</h2><p>These look private. Add an exclude so nothing carrying them is ever kept.</p><ul>${items}</ul>`);
 }
 
-export function addRuleCard(row: Row, csrf: string): string {
+export function addRuleCard(row: Row, csrf: string, names: TopicNames = NO_NAMES): string {
   const source = String(row["source"]) as RuleSource;
   const base = `/app/sources/${String(row["account_id"])}`;
   const picker = pickerOf(row);
@@ -147,7 +148,7 @@ export function addRuleCard(row: Row, csrf: string): string {
 <label for="rname">Name (for you)</label><input type="text" id="rname" name="name" maxlength="80">
 ${addressBoxes}<p class="hint">Addresses or domains, separated by commas. A domain also matches its subdomains.</p>
 <fieldset><legend>${what}</legend>${boxes}</fieldset>
-<label for="target">File under (include rules)</label><select id="target" name="target">${targetOptions(strs(row["topics"]))}</select>
+<label for="target">File under (include rules)</label><select id="target" name="target">${targetOptions(strs(row["topics"]), "", names)}</select>
 <p class="hint">You can file only under topics you hold, or private. An administrator makes topics and gives them out.</p>`, "Add the rule")}`);
 }
 

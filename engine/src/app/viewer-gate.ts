@@ -15,14 +15,20 @@ const READ_ONLY_SCREENS: readonly RegExp[] = [
   /^\/app\/open$/,
   /^\/app\/shared$/,
   /^\/app\/shared\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+  /^\/app\/sharing$/,
+  /^\/app\/sharing\/leave$/,
   /^\/app\/pages$/,
   /^\/app\/pages\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
 ];
 
+const LEAVE_POST = /^\/app\/sharing\/leave$/;
+
 /** True when a Viewer may open this address with this method. */
 export function viewerMayOpen(method: string, path: string): boolean {
-  if (method !== "GET" && method !== "HEAD") return false;
   const clean = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  // The one write a Viewer may do: leave a topic someone shared with them (it only narrows their own reading).
+  if (method === "POST") return LEAVE_POST.test(clean);
+  if (method !== "GET" && method !== "HEAD") return false;
   return READ_ONLY_SCREENS.some((screen) => screen.test(clean));
 }
 
