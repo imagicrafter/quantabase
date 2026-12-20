@@ -58,7 +58,7 @@ const add: Handler = async (c, me, deps, store) => {
     const result = await store.add(me.email, form.handle, form.name, form.client_id, code);
     if (result.status === "applied") {
       logger.info({ handle: form.handle }, "app: agent added");
-      return show(c, me, deps, store, `Added ${form.name}. It has no topics yet: give it some on People and topics.`);
+      return show(c, me, deps, store, `Added ${form.name}. It has no topics yet: give it some on Who sees what.`);
     }
     return page(c, "Check this agent", addPreviewBody(csrfFor(deps, me), form, result.preview, result.confirm_code));
   } catch (err) {

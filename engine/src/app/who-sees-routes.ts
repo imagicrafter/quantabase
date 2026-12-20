@@ -1,0 +1,81 @@
+import type { Context, Hono } from "hono";
+import { UUID, type Allowed } from "./guard.js";
+import { sendMessage } from "./html.js";
+import { AppMissingFunctionError, type Row } from "./store.js";
+import { page, type Handler, type SettingsDeps } from "./settings-routes.js";
+import {
+  CHANGES_SIZE, PAGE_SIZE, WHO_SEES_HOME, changesHtml, personHtml, personPicker, personTopicsHtml, teamHtml, topicHtml,
+} from "./who-sees-view.js";
+import { card } from "./html.js";
+
+/**
+ * Settings > Who sees what (0114), administrators only:
+ *
+ *   GET /setup/sharing                    team topics (a table for a small team, one line per topic otherwise),
+ *                                         topics that belong to a person, the person picker, recent changes
+ *   GET /setup/sharing?person=ID[&q=...]  everything one person can read; "see as" (team topics, only pages
+ *                                         the administrator can also read)
+ *   GET /setup/sharing?topic=SLUG[&p=N]   one team topic: all its holders (paged), Stop on each, Share by email
+ *
+ * Stop and Share are the grant and revoke forms People had, moved here: they post to the SAME address
+ * (/setup/people/change) with the same previews and confirmations.
+ */
+
+const TOPIC = /^[a-z][a-z0-9-]{0,39}$/;
+const pageNumber = (raw: string | undefined): number => Math.max(1, Math.min(10_000, Math.floor(Number(raw ?? 1)) || 1));
+const csrfFor = (me: Allowed, deps: SettingsDeps): string => deps.csrf.token(me.email, "people");
+
+function methods(deps: SettingsDeps) {
+  const { sharingMatrix, sharingPerson, sharingSeeAs, sharingChanges } = deps.store;
+  if (!sharingMatrix || !sharingPerson || !sharingSeeAs || !sharingChanges) throw new AppMissingFunctionError("app_sharing_matrix");
+  return { sharingMatrix, sharingPerson, sharingSeeAs, sharingChanges };
+}
+
+const notFound = (c: Context) => sendMessage(c, "setup", 404, "Not found", "There is no such person or topic.");
+
+const personScreen: Handler = async (c, me, deps) => {
+  const id = c.req.query("person") ?? "";
+  if (!UUID.test(id)) return notFound(c);
+  const m = methods(deps);
+  const view = await m.sharingPerson(me.email, id);
+  const query = (c.req.query("q") ?? "").trim().slice(0, 100);
+  const who = (view["person"] ?? {}) as Row;
+  const found = query && who["active"] !== false ? await m.sharingSeeAs(me.email, id, query) : null;
+  return page(c, WHO_SEES_HOME, "Who sees what", personHtml({ csrf: csrfFor(me, deps), view, query, found }));
+};
+
+const topicScreen: Handler = async (c, me, deps) => {
+  const slug = c.req.query("topic") ?? "";
+  if (!TOPIC.test(slug)) return notFound(c);
+  const pageNo = pageNumber(c.req.query("p"));
+  const m = methods(deps);
+  const result = await m.sharingMatrix(me.email, "team", slug, PAGE_SIZE, (pageNo - 1) * PAGE_SIZE);
+  const topic = (Array.isArray(result["topics"]) ? (result["topics"] as Row[]) : [])[0];
+  if (!topic) return notFound(c);
+  return page(c, WHO_SEES_HOME, "Who sees what", topicHtml(topic, csrfFor(me, deps), pageNo));
+};
+
+const home: Handler = async (c, me, deps) => {
+  if (c.req.query("person") !== undefined) return personScreen(c, me, deps);
+  if (c.req.query("topic") !== undefined) return topicScreen(c, me, deps);
+  const m = methods(deps);
+  const tp = pageNumber(c.req.query("tp"));
+  const pp = pageNumber(c.req.query("pp"));
+  const cp = pageNumber(c.req.query("c"));
+  const [team, person, changes] = await Promise.all([
+    m.sharingMatrix(me.email, "team", null, PAGE_SIZE, (tp - 1) * PAGE_SIZE),
+    m.sharingMatrix(me.email, "person", null, PAGE_SIZE, (pp - 1) * PAGE_SIZE),
+    m.sharingChanges(me.email, CHANGES_SIZE, (cp - 1) * CHANGES_SIZE),
+  ]);
+  const people = Array.isArray(team["people"]) ? (team["people"] as Row[]) : [];
+  const body =
+    card(personPicker(people)) +
+    teamHtml({ csrf: csrfFor(me, deps), team, pageNo: tp }) +
+    personTopicsHtml(person, csrfFor(me, deps), pp) +
+    changesHtml(changes, cp);
+  return page(c, WHO_SEES_HOME, "Who sees what", body);
+};
+
+export function addWhoSeesRoutes(app: Hono, h: (handler: Handler) => (c: Context) => Promise<Response>): void {
+  app.get("/sharing", h(home));
+}

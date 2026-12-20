@@ -637,7 +637,7 @@ skips that account on its own (plugin 0.6.0).
 
 **After 0077 (names on pages).** An Engine set up before 0077 stored the
 owner's email as their display name, so pages say "the owner". Open
-**Settings > People and topics**, card **Your name**, and set the name used on
+**Settings > People**, card **Your name**, and set the name used on
 pages (for example your first name). New curation uses it at once; pages
 already written keep their words until you ask Claude to fix them with
 `update_page`.

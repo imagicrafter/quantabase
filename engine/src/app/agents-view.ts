@@ -33,7 +33,7 @@ function row(a: AgentRow, csrf: string, nowMs: number, tz: string): string {
 const STEPS = `<ol>
 <li>In Cloudflare, open <strong>Zero Trust</strong>, then <strong>Access</strong>, then <strong>Service credentials</strong>, and make a <strong>service token</strong>. Keep its secret for the agent only.</li>
 <li>Fill in the form here with a name, a short handle and the token's <strong>client id</strong> (it ends in <code>.access</code>). Never paste the secret.</li>
-<li>Give it topics on <a href="/setup/people">People and topics</a>, using the address <code>handle@agent.invalid</code>. It starts with none.</li>
+<li>Give it topics on <a href="/setup/sharing">Who sees what</a>, using the address <code>handle@agent.invalid</code>. It starts with none.</li>
 <li>The agent calls your Engine's <code>/mcp</code> address with its client id and secret.</li></ol>`;
 
 function addCard(csrf: string, typed: Readonly<Record<string, string>> = {}): string {

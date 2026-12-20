@@ -1,0 +1,254 @@
+import { card, day, esc, hidden } from "./html.js";
+import type { Row } from "./store.js";
+
+/**
+ * "Who sees what" (0114): the administrators' one screen for who can read which
+ * topic. Pure HTML builders; the handlers are in who-sees-routes.ts. Every name
+ * goes through esc(); there is no script.
+ *
+ * What a member's own topic shows an administrator: whose it is, who holds it
+ * and since when. Never its name, a page title or a page count (the database
+ * does not return them).
+ */
+
+export const WHO_SEES_HOME = "/setup/sharing";
+export const TABLE_UP_TO = 12;
+export const PAGE_SIZE = 25;
+export const CHANGES_SIZE = 50;
+export const SEE_AS_LIMIT = "Shows only pages you can open yourself too: a page you cannot read is never listed or counted here.";
+
+const str = (v: unknown): string => (typeof v === "string" ? v : v === null || v === undefined ? "" : String(v));
+const rowsOf = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]).filter((r) => r && typeof r === "object") : []);
+const num = (v: unknown): number => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+export const personHref = (id: string): string => `${WHO_SEES_HOME}?person=${encodeURIComponent(id)}`;
+export const topicHref = (slug: string, p = 1): string => `${WHO_SEES_HOME}?topic=${encodeURIComponent(slug)}${p > 1 ? `&p=${p}` : ""}`;
+
+const VIA: Readonly<Record<string, string>> = {
+  grant: "reads",
+  administrator: "reads (administrator)",
+  "engine owner": "reads (Engine owner)",
+};
+const viaText = (via: unknown): string => VIA[str(via)] ?? "reads";
+
+/** "3 Dec 2026, 14:02" (UTC). */
+export function dayTime(value: unknown): string {
+  const s = str(value);
+  const d = new Date(s);
+  if (!s || Number.isNaN(d.getTime())) return "";
+  return `${day(s)}, ${d.toISOString().slice(11, 16)}`;
+}
+
+// ── the two forms that move here from People: Stop and Share (their existing two steps) ───────────────
+
+export function stopForm(csrf: string, email: string, topic: string, label = "Stop"): string {
+  return `<form method="post" action="/setup/people/change" class="inline">${hidden("csrf", csrf)}${hidden("action", "revoke")}${hidden("email", email)}${hidden("topic", topic)}${hidden("from", "sharing")}<button type="submit" class="secondary">${esc(label)}</button></form>`;
+}
+
+export function shareForm(csrf: string, email: string, topic: string, sensitive: boolean): string {
+  const ack = sensitive ? '<label class="hint"><input type="checkbox" name="sensitive_ack" value="yes"> sensitive: I mean it</label>' : "";
+  return `<form method="post" action="/setup/people/change" class="inline">${hidden("csrf", csrf)}${hidden("action", "grant")}${hidden("email", email)}${hidden("topic", topic)}${hidden("from", "sharing")}${ack}<button type="submit" class="secondary">Share</button></form>`;
+}
+
+function pager(href: (p: number) => string, total: number, size: number, pageNo: number): string {
+  const last = Math.max(1, Math.ceil(total / size));
+  if (last === 1) return "";
+  const prev = pageNo > 1 ? `<a href="${esc(href(pageNo - 1))}">Previous</a>` : "";
+  const next = pageNo < last ? `<a href="${esc(href(pageNo + 1))}">Next</a>` : "";
+  return `<p class="hint">Page ${pageNo} of ${last} ${prev} ${next}</p>`;
+}
+
+// ── team topics: a table for a small team, one line per topic for a large one ─────────────────────────
+
+function teamLabel(t: Row): string {
+  const label = str(t["label"]);
+  return label && label !== str(t["slug"]) ? `${esc(label)} <span class="hint">(${esc(t["slug"])})</span>` : esc(t["slug"]);
+}
+
+function cell(t: Row, p: Row, csrf: string): string {
+  const h = rowsOf(t["holders"]).find((x) => str(x["id"]) === str(p["id"]));
+  if (!h) return shareForm(csrf, str(p["email"]), str(t["slug"]), t["sensitive"] === true);
+  const text = esc(viaText(h["via"]));
+  return str(h["via"]) === "grant" ? `${text} ${stopForm(csrf, str(p["email"]), str(t["slug"]))}` : text;
+}
+
+function teamTable(topics: readonly Row[], people: readonly Row[], csrf: string): string {
+  const head = people.map((p) => `<th><a href="${esc(personHref(str(p["id"])))}">${esc(p["name"])}</a>${p["kind"] === "agent" ? ' <span class="hint">agent</span>' : ""}</th>`).join("");
+  const body = topics
+    .map((t) => `<tr><th scope="row"><a href="${esc(topicHref(str(t["slug"])))}">${teamLabel(t)}</a>${t["sensitive"] === true ? ' <span class="badge">sensitive</span>' : ""}</th>${people.map((p) => `<td>${cell(t, p, csrf)}</td>`).join("")}</tr>`)
+    .join("");
+  return `<table><thead><tr><th>Topic</th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function teamLines(topics: readonly Row[]): string {
+  return `<ul class="link-list">${topics
+    .map((t) => {
+      const names = rowsOf(t["holders"]).slice(0, 3).map((h) => esc(h["name"])).join(", ");
+      const more = num(t["holders_total"]) - Math.min(3, rowsOf(t["holders"]).length);
+      const tail = more > 0 ? ` <a href="${esc(topicHref(str(t["slug"])))}">+${more} more</a>` : ` <a href="${esc(topicHref(str(t["slug"])))}">open</a>`;
+      return `<li><strong>${teamLabel(t)}</strong>${t["sensitive"] === true ? ' <span class="badge">sensitive</span>' : ""}: ${names || '<span class="hint">nobody</span>'}${tail}</li>`;
+    })
+    .join("")}</ul>`;
+}
+
+/** Switched-off people who still hold a team topic (a closed part: no script). */
+function switchedOff(topics: readonly Row[]): string {
+  const lines = topics
+    .map((t) => ({ t, off: rowsOf(t["holders"]).filter((h) => h["active"] === false) }))
+    .filter((x) => x.off.length > 0)
+    .map((x) => `<li>${teamLabel(x.t)}: ${x.off.map((h) => esc(h["name"])).join(", ")}</li>`);
+  if (lines.length === 0) return "";
+  return `<details><summary>Switched-off people who still hold a topic (${lines.length})</summary><ul>${lines.join("")}</ul></details>`;
+}
+
+export type TeamScreen = {
+  readonly csrf: string;
+  readonly team: Row;
+  readonly pageNo: number;
+};
+
+export function teamHtml(s: TeamScreen): string {
+  const topics = rowsOf(s.team["topics"]);
+  const people = rowsOf(s.team["people"]);
+  const total = num(s.team["total"]);
+  const small = num(s.team["people_total"]) <= TABLE_UP_TO;
+  const active = topics.map((t) => ({ ...t, holders: rowsOf(t["holders"]).filter((h) => h["active"] !== false) }));
+  const inner = topics.length === 0
+    ? '<p class="empty">No team topics yet.</p>'
+    : small ? teamTable(active, people, s.csrf) : teamLines(active);
+  const how = small
+    ? "A cell says how the person reads the topic. Stop takes away a grant; Share gives the topic."
+    : `This Engine has more than ${TABLE_UP_TO} people, so each topic is one line. Open a topic to see everyone and to Stop or Share.`;
+  return card(`<h2>Team topics</h2><p class="hint">${esc(how)}</p>${inner}${pager((p) => `${WHO_SEES_HOME}?tp=${p}`, total, PAGE_SIZE, s.pageNo)}${switchedOff(topics)}`);
+}
+
+// ── topics that belong to a person ─────────────────────────────────────────────────────────────────────
+
+export function personTopicsHtml(person: Row, csrf: string, pageNo: number): string {
+  const topics = rowsOf(person["topics"]);
+  const lines = topics
+    .map((t) => {
+      const holders = rowsOf(t["holders"]);
+      const owner = str(t["owner_name"]) || "a member";
+      const owners = holders.filter((h) => h["owner"] === true);
+      const others = holders.filter((h) => h["owner"] !== true);
+      const people = others.length === 0
+        ? "shared with nobody"
+        : `shared with ${others.map((h) => `${esc(h["name"])} ${stopForm(csrf, str(h["email"]), str(t["slug"]))}`).join(", ")}`;
+      const since = owners[0] && owners[0]["since"] ? ` · since ${esc(day(owners[0]["since"]))}` : "";
+      return `<li>A topic of ${esc(owner)} · ${people}${since}</li>`;
+    })
+    .join("");
+  const body = topics.length === 0
+    ? '<p class="empty">No member has made a topic of their own.</p>'
+    : `<ul class="link-list">${lines}</ul>`;
+  return card(`<h2>Topics that belong to a person</h2><p class="hint">You see whose a topic is and who holds it. Its name and its pages are private to the people who hold it. The owner keeps their own topic: it has no Stop.</p>${body}${pager((p) => `${WHO_SEES_HOME}?pp=${p}`, num(person["total"]), PAGE_SIZE, pageNo)}`);
+}
+
+// ── by person ────────────────────────────────────────────────────────────────────────────────────────────
+
+export function personPicker(people: readonly Row[]): string {
+  if (people.length === 0) return '<p class="hint">With this many people, open one from <a href="/setup/people">People</a> ("reads N topics").</p>';
+  return `<form method="get" action="${WHO_SEES_HOME}"><label for="person">By person</label> <select id="person" name="person">${people
+    .map((p) => `<option value="${esc(p["id"])}">${esc(p["name"])}</option>`)
+    .join("")}</select> <button type="submit" class="secondary">What can they read?</button></form>`;
+}
+
+export type PersonScreen = {
+  readonly csrf: string;
+  readonly view: Row;
+  readonly query: string;
+  readonly found: Row | null;
+};
+
+function personRow(t: Row, who: Row, csrf: string): string {
+  const email = str(who["email"]);
+  const slug = str(t["slug"]);
+  const stop = str(t["via"]) === "grant" && t["own"] !== true ? stopForm(csrf, email, slug) : "";
+  if (str(t["kind"]) === "person") {
+    const since = t["since"] ? ` · since ${esc(day(t["since"]))}` : "";
+    return `<li>${t["own"] === true ? "Their own topic" : `A topic of ${esc(t["owner_name"] ?? "a member")}`}${since} ${stop}</li>`;
+  }
+  return `<li>${teamLabel(t)} <span class="hint">${esc(viaText(t["via"]))}</span> ${stop}</li>`;
+}
+
+export function personHtml(s: PersonScreen): string {
+  const who = (s.view["person"] ?? {}) as Row;
+  const topics = rowsOf(s.view["topics"]);
+  const team = topics.filter((t) => str(t["kind"]) === "team");
+  const ofPeople = topics.filter((t) => str(t["kind"]) === "person");
+  const list = (rows: Row[], empty: string): string =>
+    rows.length === 0 ? `<p class="empty">${empty}</p>` : `<ul class="link-list">${rows.map((t) => personRow(t, who, s.csrf)).join("")}</ul>`;
+  const state = who["active"] === false ? ' <span class="badge">switched off</span>' : "";
+  const found = s.found === null
+    ? ""
+    : `<p>A search for "${esc(s.query)}" by ${esc(who["name"])} finds ${num(s.found["total"])} ${num(s.found["total"]) === 1 ? "page" : "pages"} you can also read.</p>${seeAsRows(rowsOf(s.found["rows"]))}`;
+  const seeAs = who["active"] === false
+    ? ""
+    : card(`<h3>See as this person</h3><form method="get" action="${WHO_SEES_HOME}">${hidden("person", str(who["id"]))}<label for="q">Search as ${esc(who["name"])}</label> <input id="q" name="q" maxlength="100" value="${esc(s.query)}"> <button type="submit" class="secondary">Search</button></form><p class="hint">${esc(SEE_AS_LIMIT)} Team topics only.</p>${found}`);
+  return card(`<h2>${esc(who["name"])}${state}</h2><p class="hint">${esc(who["email"] ?? "")}</p><h3>Team topics</h3>${list(team, "No team topic.")}<h3>Topics of other people</h3>${list(ofPeople, "None.")}<p><a href="${WHO_SEES_HOME}">Back to Who sees what</a></p>`) + seeAs;
+}
+
+function seeAsRows(rows: readonly Row[]): string {
+  if (rows.length === 0) return "";
+  return `<ul class="link-list">${rows.map((r) => `<li><a href="/app/pages/${esc(r["id"])}">${esc(r["title"])}</a> <span class="hint">${esc(r["drawer"])}</span></li>`).join("")}</ul>`;
+}
+
+// ── one topic: its holders (paged) and a way to share it ──────────────────────────────────────────────────
+
+export function topicHtml(t: Row, csrf: string, pageNo: number): string {
+  const holders = rowsOf(t["holders"]);
+  const rows = holders
+    .map((h) => `<li><a href="${esc(personHref(str(h["id"])))}">${esc(h["name"])}</a> <span class="hint">${esc(viaText(h["via"]))}${h["active"] === false ? ", switched off" : ""}</span> ${str(h["via"]) === "grant" && h["active"] !== false ? stopForm(csrf, str(h["email"]), str(t["slug"])) : ""}</li>`)
+    .join("");
+  const give = `<form method="post" action="/setup/people/change">${hidden("csrf", csrf)}${hidden("action", "grant")}${hidden("topic", str(t["slug"]))}${hidden("from", "sharing")}<label for="give_email">Give it to (email)</label> <input type="email" id="give_email" name="email" required maxlength="254">${t["sensitive"] === true ? ' <label class="hint"><input type="checkbox" name="sensitive_ack" value="yes"> sensitive: I mean it</label>' : ""} <button type="submit" class="secondary">Share</button></form>`;
+  return card(`<h2>${teamLabel(t)}</h2><p class="hint">${num(t["holders_total"])} ${num(t["holders_total"]) === 1 ? "person reads" : "people read"} this topic.</p><ul class="link-list">${rows}</ul>${pager((p) => topicHref(str(t["slug"]), p), num(t["holders_total"]), PAGE_SIZE, pageNo)}${give}<p><a href="${WHO_SEES_HOME}">Back to Who sees what</a></p>`);
+}
+
+// ── recent changes, as sentences ────────────────────────────────────────────────────────────────────────────
+
+function topicPhrase(r: Row): string {
+  if (str(r["topic_kind"]) === "person") {
+    const owner = str(r["topic_owner"]);
+    // The owner acting on their own topic: "shared a topic of their own".
+    if (owner && owner === str(r["actor_name"])) return "a topic of their own";
+    return owner ? `a topic of ${esc(owner)}` : "a member's topic (since removed)";
+  }
+  return esc(str(r["topic_label"]) || str(r["topic"]));
+}
+
+function actorPhrase(r: Row): string {
+  const name = str(r["actor_name"]);
+  if (name) return r["actor_admin"] === true ? `An administrator, ${esc(name)},` : esc(name);
+  switch (str(r["reason"])) {
+    case "config": return "The Engine's setup";
+    case "person removed": return "Removing a person";
+    default: return "A direct change in the database";
+  }
+}
+
+/** One log row as a plain sentence (HTML-escaped). */
+export function changeSentence(r: Row): string {
+  const topic = topicPhrase(r);
+  const person = esc(r["person_name"]);
+  const at = dayTime(r["at"]);
+  if (r["backfilled"] === true) {
+    return `Before the log began, ${r["kind"] === "share" || r["kind"] === "stop" ? `${person} already held ${topic}` : `a page was put into ${topic}`}.`;
+  }
+  const when = at ? `, ${esc(at)}` : "";
+  switch (str(r["kind"])) {
+    case "share": return `${actorPhrase(r)} shared ${topic} with ${person}${when}.`;
+    case "stop": return `${actorPhrase(r)} stopped ${person} reading ${topic}${when}.`;
+    case "page_in": return `${actorPhrase(r)} put a page into ${topic}${when}.`;
+    case "page_out": return `${actorPhrase(r)} took a page out of ${topic}${when}.`;
+    default: return `${actorPhrase(r)} changed ${topic}${when}.`;
+  }
+}
+
+export function changesHtml(changes: Row, pageNo: number): string {
+  const rows = rowsOf(changes["rows"]);
+  const list = rows.length === 0
+    ? '<p class="empty">Nothing has been shared or stopped yet.</p>'
+    : `<ul>${rows.map((r) => `<li>${changeSentence(r)}</li>`).join("")}</ul>`;
+  return card(`<h2>Recent changes</h2>${list}${pager((p) => `${WHO_SEES_HOME}?c=${p}`, num(changes["total"]), CHANGES_SIZE, pageNo)}`);
+}

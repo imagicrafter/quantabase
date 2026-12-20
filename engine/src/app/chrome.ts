@@ -37,6 +37,8 @@ export type Chrome = {
   readonly isAdmin: boolean;
   /** The database has the Sharing screen (0113): its menu item shows. */
   readonly sharing?: boolean;
+  /** The database has the administrators' "Who sees what" screens (0114). */
+  readonly adminSharing?: boolean;
   readonly tree?: Tree;
   /** The drawer or page being shown, to mark it in the tree. */
   readonly here?: string;
@@ -79,6 +81,17 @@ function withoutWriterLinks(html: string): string {
 }
 
 /** The Sharing item shows only when the database has the screen (0113): an old database has no item and no error. */
+/** An old database (before 0114): no "Who sees what" item, and People keeps its old name. */
+function withoutAdminSharing(html: string): string {
+  return html
+    .replace(/<a class="nav-item[^"]*" href="\/setup\/sharing"[^>]*>[\s\S]*?<\/a>/g, "")
+    .replace(/(<a class="nav-item[^"]*" href="\/setup\/people"[^>]*>[\s\S]*?<span>)People(<\/span>)/g, "$1People and topics$2");
+}
+
+function withoutAdminLinks(html: string, ch: Chrome | undefined): string {
+  return ch?.adminSharing === true ? html : withoutAdminSharing(html);
+}
+
 function withoutSharingLink(html: string): string {
   return html.replace(/<a class="nav-item[^"]*" href="\/app\/sharing"[^>]*>[\s\S]*?<\/a>/g, "");
 }
@@ -113,7 +126,7 @@ export function adminNavHtml(here: string | undefined): string {
 /** Fill the shell's markers for this request (empty when nothing is known). */
 export function fillChrome(html: string, ch: Chrome | undefined, here?: string): string {
   const at = here ?? ch?.here;
-  const withSharing = ch?.sharing === true ? html : withoutSharingLink(html);
+  const withSharing = withoutAdminLinks(ch?.sharing === true ? html : withoutSharingLink(html), ch);
   return guardEmails((ch?.role === "viewer" ? withoutWriterLinks(withSharing) : withSharing)
     .replace(MARK_USER, () => (ch ? userHtml(ch) : ""))
     .replace(/<!--kbe:tree-->([\s\S]*?)<!--\/kbe:tree-->/, (_m, link: string) => (ch?.tree ? treeHtml(ch.tree, at) : link))

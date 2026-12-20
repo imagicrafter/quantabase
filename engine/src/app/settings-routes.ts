@@ -22,6 +22,10 @@ import { addRepairRoutes } from "./repair-routes.js";
 import { addTopicRoutes } from "./topics-routes.js";
 import { addLayoutRoutes } from "./layouts-routes.js";
 import { addAgentRoutes } from "./agents-routes.js";
+import { PEOPLE_PAGE, peopleHtml } from "./people-view.js";
+import { ownTopicView } from "./own-topic-lookup.js";
+import { addWhoSeesRoutes } from "./who-sees-routes.js";
+import { adminSharingAvailable } from "./admin-sharing-support.js";
 import { cleanDisplayName, cleanPageName, defaultPageName, DISPLAY_NAME_MAX, PAGE_NAME_MAX } from "./page-name.js";
 
 /**
@@ -77,7 +81,7 @@ export function admin(use: () => SettingsDeps, handler: Handler) {
       } catch {
         // The menu then just says administrator.
       }
-      setChrome(c, { email: me.email, role: roleLabel(who, "administrator"), isAdmin: true });
+      setChrome(c, { email: me.email, role: roleLabel(who, "administrator"), isAdmin: true, adminSharing: await adminSharingAvailable(deps.store, me.email) });
       return await handler(c, me, deps);
     } catch (err) {
       if (err instanceof AppMissingFunctionError) return updateNeeded(c, me, deps);
@@ -142,7 +146,47 @@ function namesCard(names: Row | null, csrf: string): string {
 <p class="hint">The curator writes pages with this name: "Ann decided ...", "Ann sent Pat the SOW". Leave it empty to use your name above. Pages already written keep their words.</p>`);
 }
 
+/** Add a person, change a kind, switch a person off: the three forms that stay on People. */
+function addPersonCards(csrf: string): string {
+  return (
+    card(`<h2>Add a person</h2>${postForm("/setup/people/change", csrf, `${hidden("action", "add")}
+<label for="email">Email</label><input type="email" id="email" name="email" required maxlength="254">
+<label for="display_name">Name</label><input type="text" id="display_name" name="display_name" required maxlength="120">
+<label for="role">Kind</label><select id="role" name="role">${ROLES.map((r) => `<option value="${r}">${roleName(r)}</option>`).join("")}</select>
+<label><input type="checkbox" name="admin_ack" value="yes"> I mean to add an administrator</label>`, "Preview")}<p class="hint">A Member writes pages and adds sources. A Viewer only reads what is shared with them.</p>`) +
+    card(`<h2>Change a person's kind</h2>${postForm("/setup/people/change", csrf, `${hidden("action", "role")}
+<label for="kind_email">Person's email</label><input type="email" id="kind_email" name="email" required maxlength="254">
+<label for="kind_role">New kind</label><select id="kind_role" name="role">${ROLES.map((r) => `<option value="${r}">${roleName(r)}</option>`).join("")}</select>
+<label><input type="checkbox" name="admin_ack" value="yes"> I mean to make this person an administrator</label>`, "Preview")}<p class="hint">Nothing is deleted when someone becomes a Viewer: their pages stay theirs and stay shared as before. The preview says how many.</p>`) +
+    card(`<h2>Remove a person</h2>${postForm("/setup/people/change", csrf, `${hidden("action", "deactivate")}
+<label for="remove_email">Person's email</label><input type="email" id="remove_email" name="email" required maxlength="254">`, "Preview")}<p class="hint">They lose access at once; their own pages, items and rules are kept and come back if they are added again.</p>`)
+  );
+}
+
+/** The new People screen (0114): only people. Null on a database without it: the old screen then answers. */
+async function newPeople(c: Context, me: Allowed, deps: SettingsDeps): Promise<Response | null> {
+  const overviewOf = deps.store.peopleOverview;
+  if (!overviewOf) return null;
+  const pageNo = Math.max(1, Math.min(10_000, Math.floor(Number(c.req.query("p") ?? 1)) || 1));
+  try {
+    const [overview, counts, names] = await Promise.all([
+      overviewOf(me.email, PEOPLE_PAGE, (pageNo - 1) * PEOPLE_PAGE),
+      deps.store.peopleRuleCounts(me.email).catch(() => [] as Row[]),
+      myNames(deps, me.email),
+    ]);
+    const csrf = deps.csrf.token(me.email, "people");
+    const rulesOf = new Map(counts.map((r) => [String(r["email"] ?? "").toLowerCase(), Number(r["rules"] ?? 0)]));
+    const body = peopleHtml({ overview, rulesOf, csrf, level: me.access.level, selfEmail: me.email, pageNo }) + addPersonCards(csrf) + namesCard(names, csrf);
+    return page(c, "/setup/people", "People", body);
+  } catch (err) {
+    if (err instanceof AppMissingFunctionError) return null;
+    throw err;
+  }
+}
+
 const people: Handler = async (c, me, deps) => {
+  const fresh = await newPeople(c, me, deps);
+  if (fresh) return fresh;
   const [topics, persons, counts, names] = await Promise.all([
     deps.store.topics(me.email),
     deps.store.people(me.email),
@@ -165,17 +209,7 @@ const people: Handler = async (c, me, deps) => {
 <label><input type="checkbox" name="sensitive" value="yes"> Sensitive (giving it needs an extra yes)</label>`, "Preview")}<p class="hint">A new topic is held by nobody until you give it to someone below.</p>`) +
     card(`<h2>People</h2><table><thead><tr><th>Name</th><th>Email</th><th>Kind</th><th></th><th>Topics</th><th>Source rules</th></tr></thead><tbody>${personRows}</tbody></table>
 <p class="hint">Source rules: how many rules each person has written for their own sources. Their contents are theirs alone.</p>`) +
-    card(`<h2>Add a person</h2>${postForm("/setup/people/change", csrf, `${hidden("action", "add")}
-<label for="email">Email</label><input type="email" id="email" name="email" required maxlength="254">
-<label for="display_name">Name</label><input type="text" id="display_name" name="display_name" required maxlength="120">
-<label for="role">Kind</label><select id="role" name="role">${ROLES.map((r) => `<option value="${r}">${roleName(r)}</option>`).join("")}</select>
-<label><input type="checkbox" name="admin_ack" value="yes"> I mean to add an administrator</label>`, "Preview")}<p class="hint">A Member writes pages and adds sources. A Viewer only reads what is shared with them.</p>`) +
-    card(`<h2>Change a person's kind</h2>${postForm("/setup/people/change", csrf, `${hidden("action", "role")}
-<label for="kind_email">Person's email</label><input type="email" id="kind_email" name="email" required maxlength="254">
-<label for="kind_role">New kind</label><select id="kind_role" name="role">${ROLES.map((r) => `<option value="${r}">${roleName(r)}</option>`).join("")}</select>
-<label><input type="checkbox" name="admin_ack" value="yes"> I mean to make this person an administrator</label>`, "Preview")}<p class="hint">Nothing is deleted when someone becomes a Viewer: their pages stay theirs and stay shared as before. The preview says how many.</p>`) +
-    card(`<h2>Remove a person</h2>${postForm("/setup/people/change", csrf, `${hidden("action", "deactivate")}
-<label for="remove_email">Person's email</label><input type="email" id="remove_email" name="email" required maxlength="254">`, "Preview")}<p class="hint">They lose access at once; their own pages, items and rules are kept and come back if they are added again.</p>`) +
+    addPersonCards(csrf) +
     card(`<h2>Give or take a topic</h2>${postForm("/setup/people/change", csrf, `<label for="action">Change</label><select id="action" name="action"><option value="grant">Give the topic</option><option value="revoke">Take the topic away</option></select>
 <label for="person_email">Person's email</label><input type="email" id="person_email" name="email" required maxlength="254">
 <label for="gtopic">Topic</label><input type="text" id="gtopic" name="topic" required maxlength="40">
@@ -243,6 +277,7 @@ function changeFrom(form: Readonly<Record<string, string>>): Change | string {
     return { fn: "admin_role_change", args: { p_person_email: email, p_role: role, p_admin_ack: form["admin_ack"] === "yes" } };
   }
   if (action === "deactivate") return { fn: "admin_person_deactivate", args: { p_person_email: email } };
+  if (action === "reactivate") return { fn: "admin_person_reactivate", args: { p_person_email: email } };
   const topic = (form["topic"] ?? "").trim().toLowerCase();
   if (!/^[a-z][a-z0-9-]{0,39}$/.test(topic)) return "That is not a topic name.";
   if (action === "grant") return { fn: "admin_grant", args: { p_person_email: email, p_topic: topic, p_sensitive_ack: form["sensitive_ack"] === "yes" } };
@@ -254,9 +289,13 @@ const change: Handler = async (c, me, deps) => {
   const sent = await readForm(c, deps, "setup", me.email, "people");
   if (!sent.ok) return sent.response;
   const wanted = changeFrom(sent.form);
-  if (typeof wanted === "string") return page(c, "/setup/people", "Not accepted", notice("error", wanted), 400);
+  // Where the person came from (the old People screen or Who sees what): the links back go there.
+  const home = sent.form["from"] === "sharing" ? "/setup/sharing" : "/setup/people";
+  if (typeof wanted === "string") return page(c, home, "Not accepted", notice("error", wanted), 400);
   const code = sent.form["confirm_code"];
   if (code !== undefined && !/^[0-9a-f]{32}$/.test(code)) return sendMessage(c, "setup", 400, "Not accepted", "Start the change again.");
+  // A member's own topic is named "a topic of <owner>", never by its slug.
+  const own = wanted.fn === "admin_revoke" ? await ownTopicView(deps.store, me.email, String(wanted.args["p_topic"])) : null;
   let result;
   try {
     result = await deps.store.twoStep(me.email, { fn: wanted.fn, args: wanted.args, ...(code ? { confirmCode: code } : {}) });
@@ -271,17 +310,21 @@ const change: Handler = async (c, me, deps) => {
   }
   if (result.status === "applied") {
     logger.info({ change: wanted.fn }, "app: people change applied");
-    return sendMessage(c, "setup", 200, "Done", result.summary || "The change was made.");
+    const who = String(wanted.args["p_person_email"] ?? "");
+    return sendMessage(c, "setup", 200, "Done", own ? `${own.holderName(who)} no longer reads a topic of ${own.owner}.` : result.summary || "The change was made.");
   }
   // Preview: show it and ask for an explicit yes. The same fields go back with the code.
   const fields = Object.entries(sent.form)
-    .filter(([k]) => ["action", "email", "display_name", "role", "admin_ack", "topic", "sensitive_ack"].includes(k))
+    .filter(([k]) => ["action", "email", "display_name", "role", "admin_ack", "topic", "sensitive_ack", "from"].includes(k))
     .map(([k, v]) => hidden(k, v))
     .join("");
-  const body = card(`<h2>Check this change</h2><pre>${esc(result.preview)}</pre>`) +
+  const what = own
+    ? `<p>Stop ${esc(own.holderName(String(wanted.args["p_person_email"] ?? "")))} reading a topic of ${esc(own.owner)}.</p><p class="hint">Their access to the pages in it ends at once. The owner keeps the topic and can share it again.</p>`
+    : `<pre>${esc(result.preview)}</pre>`;
+  const body = card(`<h2>Check this change</h2>${what}`) +
     card(postForm("/setup/people/change", deps.csrf.token(me.email, "people"), `${fields}${hidden("confirm_code", result.confirm_code)}`, "Yes, make this change") +
-      '<p><a href="/setup/people">No, go back</a></p><p class="hint">The confirmation works once, for this exact change, for 10 minutes.</p>');
-  return page(c, "/setup/people", "Confirm", body);
+      `<p><a href="${home}">No, go back</a></p><p class="hint">The confirmation works once, for this exact change, for 10 minutes.</p>`);
+  return page(c, home, "Confirm", body);
 };
 
 // ── template ────────────────────────────────────────────────────────────────
@@ -482,5 +525,6 @@ export function makeSettingsRoutes(use: () => SettingsDeps): Hono {
   addRepairRoutes(app, (h) => admin(use, h));
   addLayoutRoutes(app, (h) => admin(use, h));
   addAgentRoutes(app, (h) => admin(use, h));
+  addWhoSeesRoutes(app, (h) => admin(use, h));
   return app;
 }
