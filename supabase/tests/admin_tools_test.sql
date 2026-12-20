@@ -70,7 +70,7 @@ begin
     -- plus admin_page_rules and the rule add/delete preview and apply (0099)
     -- plus admin_agent_add preview and apply (0101)
     -- plus admin_layout get, version_get, apply and restore (0107)
-    assert v_public = 35, format('expected 35 public admin functions, found %s', v_public);
+    assert v_public = 37, format('expected 37 public admin functions, found %s', v_public);
 end $$;
 
 set local role kb_engine;
@@ -265,11 +265,11 @@ begin
     assert pg_temp.raises(
         'select workspace.admin_person_add_preview(''admin-a@example.com'', ''new@example.com'', ''N'', ''administrator'')', 'KB001');
 
-    v := workspace.admin_person_add_preview('admin-a@example.com', ' New@Example.com ', 'New Person', 'reviewer');
-    assert v->>'preview' like 'Add New Person (new@example.com) as reviewer.%', v->>'preview';
+    v := workspace.admin_person_add_preview('admin-a@example.com', ' New@Example.com ', 'New Person', 'viewer');
+    assert v->>'preview' like 'Add New Person (new@example.com) as a Viewer (read only).%', v->>'preview';
     assert v->>'preview' like '%Cloudflare Access policy%' and v->>'preview' like '%domain-based%';
     perform workspace.admin_person_add_apply(
-        'admin-a@example.com', 'new@example.com', 'New Person', 'reviewer', false, v->>'confirm_code');
+        'admin-a@example.com', 'new@example.com', 'New Person', 'viewer', false, v->>'confirm_code');
 
     v := workspace.admin_person_add_preview('admin-a@example.com', 'rita@elsewhere.example', 'Other Rita', 'administrator', true);
     assert pg_temp.raises(format(
@@ -282,7 +282,7 @@ reset role;
 do $$
 begin
     assert (select role || ':' || handle || ':' || active from workspace.principals
-            where email = 'new@example.com') = 'reviewer:new:true';
+            where email = 'new@example.com') = 'viewer:new:true';
     assert (select handle from workspace.principals where email = 'rita@elsewhere.example')
            like 'rita-%', 'a taken handle gets a suffix';
     assert (select count(*) from workspace.access_grants g join workspace.principals p

@@ -66,6 +66,12 @@ const CASES: Case[] = [
     args: { p_person_email: "rita@example.com", p_topic: "consulting" },
   },
   {
+    name: "admin_change_role",
+    fn: "admin_role_change",
+    input: { person_email: " Rita@Example.com ", role: "viewer" },
+    args: { p_person_email: "rita@example.com", p_role: "viewer", p_admin_ack: false },
+  },
+  {
     name: "admin_deactivate_person",
     fn: "admin_person_deactivate",
     input: { person_email: "rita@example.com" },
@@ -80,12 +86,13 @@ const CASES: Case[] = [
 ];
 
 describe("admin tools: the set", () => {
-  it("is the ten tools plus the five repair tools, the three rule tools, the agent tool and the four layout tools, each marked administrators only", () => {
+  it("is the eleven tools plus the five repair tools, the three rule tools, the agent tool and the four layout tools, each marked administrators only", () => {
     expect(adminTools.map((t) => t.name)).toEqual([
       "admin_list_people",
       "admin_add_person",
       "admin_grant_topic",
       "admin_revoke_topic",
+      "admin_change_role",
       "admin_deactivate_person",
       "admin_reactivate_person",
       "admin_list_issues",

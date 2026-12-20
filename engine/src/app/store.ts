@@ -2,6 +2,7 @@ import { db } from "../db.js";
 import { logger } from "../log/logger.js";
 import { dropLayoutCache, getLayout, type Layout } from "../entities/layout-store.js";
 import { runTwoStep, type TwoStepResult, type TwoStepSpec } from "../tools/admin/rpc.js";
+import { VIEWER_REFUSAL } from "./viewer-gate.js";
 
 /**
  * The app screens' calls into the database (migration 0054, plus the admin
@@ -164,7 +165,7 @@ async function rpc(fn: string, args: Readonly<Record<string, unknown>>): Promise
   if (error) {
     logger.warn({ fn, code: error.code }, "app RPC failed");
     if (error.code === "22023") throw new AppInputError(error.message.slice(0, 300));
-    if (error.code === "42501") throw new AppDeniedError("not allowed");
+    if (error.code === "42501") throw new AppDeniedError(/viewer can read only/i.test(error.message) ? VIEWER_REFUSAL : "not allowed");
     if (error.code === "40001") throw new AppInputError(error.message.slice(0, 300));
     if (error.code === MISSING_FUNCTION) throw new AppMissingFunctionError(fn);
     throw new AppStoreError("database error");

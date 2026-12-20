@@ -754,7 +754,7 @@ python -m kbe people grant reader@example.com consulting --yes
 python -m kbe people list
 ```
 
-- Roles are `reader` (default), `reviewer` and `administrator`. An
+- Roles are `reader` (a Member, default), `viewer` and `administrator`. An
   administrator needs `--admin-ack`. A sensitive topic needs
   `--sensitive-ack`. Use either only after the person says so in words.
 - **Two gates.** These commands decide what a person sees. Cloudflare decides

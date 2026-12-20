@@ -128,7 +128,7 @@ export function linksPanelHtml(links: Row | null): string {
  * curator), from which source item, and a link to that change's diff (the
  * version before the current one, compared with now) or to the history.
  */
-export function lastChangeHtml(p: Row, history: readonly Row[], timeZone?: string): string {
+export function lastChangeHtml(p: Row, history: readonly Row[], timeZone?: string, readOnly = false): string {
   const id = str(p["id"]);
   const latest = history[0];
   const before = history[1];
@@ -139,7 +139,7 @@ export function lastChangeHtml(p: Row, history: readonly Row[], timeZone?: strin
   const item = ref ? ` · from ${esc(ref["source"])} ${esc(ref["source_id"])}${ref["version"] != null ? ` (version ${esc(ref["version"])})` : ""}` : "";
   const href = before ? `/app/history/${str(before["id"])}` : `/app/pages/${id}/history`;
   const when_ = str(latest?.["saved_at"]) || str(p["updated_at"]);
-  return `<p class="hint last-change"><strong>Last change</strong> ${esc(day(when_, timeZone))}${by ? ` by ${esc(by)}` : ""}${item} · <a href="${esc(href)}">${before ? "See what changed" : "History"}</a></p>`;
+  return `<p class="hint last-change"><strong>Last change</strong> ${esc(day(when_, timeZone))}${by ? ` by ${esc(by)}` : ""}${item}${readOnly ? "" : ` · <a href="${esc(href)}">${before ? "See what changed" : "History"}</a>`}</p>`;
 }
 
 export type ViewActions ={ readonly pinForm: string; readonly reviewForm: string; readonly reindexForm: string };
@@ -149,6 +149,8 @@ export type PageViewContext = {
   readonly history?: readonly Row[];
   readonly share?: string;
   readonly timeZone?: string;
+  /** A viewer: no buttons, no share card, no link to the history (which has Restore). */
+  readonly readOnly?: boolean;
 };
 
 function actionBar(id: string, back: string, actions: ViewActions): string {
@@ -164,8 +166,8 @@ export function pageViewHtml(p: Row, drawer: DrawerDef | undefined, links: Row |
   const crumb = `<p class="hint crumbs"><a href="${esc(ctx.back)}">← Back to ${shelf}</a>${pending}</p>`;
   const lead = p["description"] ? `<p class="lead">${esc(p["description"])}</p>` : "";
   const text = `<article class="card markdown">${renderMarkdown(str(p["body"]))}</article>`;
-  const read = `${lead}${factsHtml(p, drawer, ctx.timeZone)}${trustHtml(p, ctx.timeZone)}${lastChangeHtml(p, ctx.history ?? [], ctx.timeZone)}${text}${linksPanelHtml(links)}${ctx.share ?? ""}${detailsHtml(p, drawer, ctx.timeZone)}`;
-  return `${crumb}${actionBar(id, ctx.back, actions)}<div class="page-read">${read}</div>`;
+  const read = `${lead}${factsHtml(p, drawer, ctx.timeZone)}${trustHtml(p, ctx.timeZone)}${lastChangeHtml(p, ctx.history ?? [], ctx.timeZone, ctx.readOnly === true)}${text}${linksPanelHtml(links)}${ctx.readOnly === true ? "" : ctx.share ?? ""}${detailsHtml(p, drawer, ctx.timeZone)}`;
+  return `${crumb}${ctx.readOnly === true ? "" : actionBar(id, ctx.back, actions)}<div class="page-read">${read}</div>`;
 }
 
 // ── the edit form ───────────────────────────────────────────────────────────

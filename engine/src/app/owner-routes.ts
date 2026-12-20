@@ -21,6 +21,7 @@ import { fieldLabel } from "./labels.js";
 import { addHomeRoutes } from "./home-routes.js";
 import { addTodoRoutes } from "./todo-routes.js";
 import { addTicketRoutes } from "./tickets-routes.js";
+import { isViewer, VIEWER_REFUSAL, viewerMayOpen } from "./viewer-gate.js";
 
 /**
  * The owner screens, under /app, for any active person on this Engine:
@@ -53,6 +54,9 @@ function signedIn(deps: ScreenDeps, handler: Handler) {
   return async (c: Context) => {
     const me = await requirePerson(c, deps);
     if (!me.ok) return me.response;
+    if (isViewer(me.who) && !viewerMayOpen(c.req.method, c.req.path)) {
+      return sendMessage(c, "app", 403, "Read only", VIEWER_REFUSAL);
+    }
     try {
       await recordChrome(c, me, deps);
       return await handler(c, me, deps);

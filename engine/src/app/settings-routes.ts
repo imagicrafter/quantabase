@@ -13,7 +13,7 @@ import { appLayout, card, esc, hidden, notice, postForm, sendMessage, sendPage, 
 import { AppMissingFunctionError, type Row } from "./store.js";
 import { healthBackupRow, readBackupLight } from "./backup-light.js";
 import { roleLabel, setChrome } from "./chrome.js";
-import { adminMigrationState, autoUpdateStatus, TURN_ON_LINK, updateBanner, type DatabaseDeps } from "./db-update.js";
+import { adminMigrationState, autoUpdateStatus, TURN_ON_LINK, UPDATE_NEEDED_TEXT, updateBanner, type DatabaseDeps } from "./db-update.js";
 import type { UpdatesDeps } from "./updates-routes.js";
 import { sessionSentence } from "../setup/inputs.js";
 import { curatorHealthCard, timerBrokenBanner } from "./curator-health.js";
@@ -110,7 +110,9 @@ const yes = (v: unknown) => (v === true ? "yes" : "no");
 
 // ── topics and people ───────────────────────────────────────────────────────
 
-const ROLES = ["reader", "reviewer", "administrator"] as const;
+const ROLES = ["reader", "viewer", "administrator"] as const;
+const ROLE_NAMES: Readonly<Record<string, string>> = { reader: "Member", viewer: "Viewer", administrator: "Administrator", reviewer: "Member" };
+const roleName = (role: unknown): string => ROLE_NAMES[String(role)] ?? String(role);
 
 /** Your own names, or null when the database is older than 0077. */
 async function myNames(deps: SettingsDeps, email: string): Promise<Row | null> {
@@ -153,7 +155,7 @@ const people: Handler = async (c, me, deps) => {
     .map((t) => `<tr><td>${esc(t["topic"])}</td><td>${esc(t["label"])}</td><td>${t["sensitive"] ? "sensitive" : ""}</td><td>${esc(t["people"])}</td></tr>`)
     .join("");
   const personRows = persons
-    .map((p) => `<tr><td>${esc(p["display_name"])}</td><td>${esc(p["email"] ?? "")}</td><td>${esc(p["role"])}</td><td>${p["active"] ? "" : "inactive"}</td><td>${esc(list(p["topics"]).join(", "))}</td><td>${esc(rulesOf.get(String(p["email"] ?? "").toLowerCase()) ?? 0)}</td></tr>`)
+    .map((p) => `<tr><td>${esc(p["display_name"])}</td><td>${esc(p["email"] ?? "")}</td><td>${esc(roleName(p["role"]))}</td><td>${p["active"] ? "" : "inactive"}</td><td>${esc(list(p["topics"]).join(", "))}</td><td>${esc(rulesOf.get(String(p["email"] ?? "").toLowerCase()) ?? 0)}</td></tr>`)
     .join("");
   const body =
     card(`<h2>Topics</h2><table><thead><tr><th>Topic</th><th>Label</th><th></th><th>People</th></tr></thead><tbody>${topicRows}</tbody></table>
@@ -161,13 +163,17 @@ const people: Handler = async (c, me, deps) => {
     card(`<h2>Make a topic</h2>${postForm("/setup/people/topic", csrf, `<label for="ntopic">Topic id</label><input type="text" id="ntopic" name="topic" required maxlength="40" pattern="[a-z][a-z0-9-]{0,39}">
 <label for="nlabel">Label</label><input type="text" id="nlabel" name="label" required maxlength="80">
 <label><input type="checkbox" name="sensitive" value="yes"> Sensitive (giving it needs an extra yes)</label>`, "Preview")}<p class="hint">A new topic is held by nobody until you give it to someone below.</p>`) +
-    card(`<h2>People</h2><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th><th>Topics</th><th>Source rules</th></tr></thead><tbody>${personRows}</tbody></table>
+    card(`<h2>People</h2><table><thead><tr><th>Name</th><th>Email</th><th>Kind</th><th></th><th>Topics</th><th>Source rules</th></tr></thead><tbody>${personRows}</tbody></table>
 <p class="hint">Source rules: how many rules each person has written for their own sources. Their contents are theirs alone.</p>`) +
     card(`<h2>Add a person</h2>${postForm("/setup/people/change", csrf, `${hidden("action", "add")}
 <label for="email">Email</label><input type="email" id="email" name="email" required maxlength="254">
 <label for="display_name">Name</label><input type="text" id="display_name" name="display_name" required maxlength="120">
-<label for="role">Role</label><select id="role" name="role">${ROLES.map((r) => `<option value="${r}">${r}</option>`).join("")}</select>
-<label><input type="checkbox" name="admin_ack" value="yes"> I mean to add an administrator</label>`, "Preview")}`) +
+<label for="role">Kind</label><select id="role" name="role">${ROLES.map((r) => `<option value="${r}">${roleName(r)}</option>`).join("")}</select>
+<label><input type="checkbox" name="admin_ack" value="yes"> I mean to add an administrator</label>`, "Preview")}<p class="hint">A Member writes pages and adds sources. A Viewer only reads what is shared with them.</p>`) +
+    card(`<h2>Change a person's kind</h2>${postForm("/setup/people/change", csrf, `${hidden("action", "role")}
+<label for="kind_email">Person's email</label><input type="email" id="kind_email" name="email" required maxlength="254">
+<label for="kind_role">New kind</label><select id="kind_role" name="role">${ROLES.map((r) => `<option value="${r}">${roleName(r)}</option>`).join("")}</select>
+<label><input type="checkbox" name="admin_ack" value="yes"> I mean to make this person an administrator</label>`, "Preview")}<p class="hint">Nothing is deleted when someone becomes a Viewer: their pages stay theirs and stay shared as before. The preview says how many.</p>`) +
     card(`<h2>Remove a person</h2>${postForm("/setup/people/change", csrf, `${hidden("action", "deactivate")}
 <label for="remove_email">Person's email</label><input type="email" id="remove_email" name="email" required maxlength="254">`, "Preview")}<p class="hint">They lose access at once; their own pages, items and rules are kept and come back if they are added again.</p>`) +
     card(`<h2>Give or take a topic</h2>${postForm("/setup/people/change", csrf, `<label for="action">Change</label><select id="action" name="action"><option value="grant">Give the topic</option><option value="revoke">Take the topic away</option></select>
@@ -231,6 +237,11 @@ function changeFrom(form: Readonly<Record<string, string>>): Change | string {
     if (!(ROLES as readonly string[]).includes(role)) return "Choose a role.";
     return { fn: "admin_person_add", args: { p_new_email: email, p_display_name: name, p_role: role, p_admin_ack: form["admin_ack"] === "yes" } };
   }
+  if (action === "role") {
+    const role = form["role"] ?? "";
+    if (!(ROLES as readonly string[]).includes(role)) return "Choose a kind.";
+    return { fn: "admin_role_change", args: { p_person_email: email, p_role: role, p_admin_ack: form["admin_ack"] === "yes" } };
+  }
   if (action === "deactivate") return { fn: "admin_person_deactivate", args: { p_person_email: email } };
   const topic = (form["topic"] ?? "").trim().toLowerCase();
   if (!/^[a-z][a-z0-9-]{0,39}$/.test(topic)) return "That is not a topic name.";
@@ -246,7 +257,18 @@ const change: Handler = async (c, me, deps) => {
   if (typeof wanted === "string") return page(c, "/setup/people", "Not accepted", notice("error", wanted), 400);
   const code = sent.form["confirm_code"];
   if (code !== undefined && !/^[0-9a-f]{32}$/.test(code)) return sendMessage(c, "setup", 400, "Not accepted", "Start the change again.");
-  const result = await deps.store.twoStep(me.email, { fn: wanted.fn, args: wanted.args, ...(code ? { confirmCode: code } : {}) });
+  let result;
+  try {
+    result = await deps.store.twoStep(me.email, { fn: wanted.fn, args: wanted.args, ...(code ? { confirmCode: code } : {}) });
+  } catch (err) {
+    // A database from before 0110 does not know the Viewer kind: say so, not "not accepted".
+    const oldDatabase =
+      isMcpAppError(err) &&
+      ((wanted.fn === "admin_role_change" && err.code === "internal_error") ||
+        (wanted.fn === "admin_person_add" && wanted.args["p_role"] === "viewer" && /reader, reviewer or administrator/.test(err.message)));
+    if (oldDatabase) return sendMessage(c, "setup", 503, "Database update needed", UPDATE_NEEDED_TEXT);
+    throw err;
+  }
   if (result.status === "applied") {
     logger.info({ change: wanted.fn }, "app: people change applied");
     return sendMessage(c, "setup", 200, "Done", result.summary || "The change was made.");

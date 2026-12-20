@@ -13,6 +13,7 @@ import { rowsOptionsFor, viewPaneHtml, viewTabsHtml } from "./list-views.js";
 import { checkedState, editFormHtml, pageViewHtml } from "./page-view.js";
 import { AppMissingFunctionError, type DrawerQuery, type Row } from "./store.js";
 import { shareHtml, shareStateOf } from "./share-view.js";
+import { isViewer } from "./viewer-gate.js";
 
 /**
  * The Reading room screens, built for thousands of pages:
@@ -70,7 +71,8 @@ export const knowledgeHome: Handler = async (c, me, deps) => {
   ];
   const links = (v: unknown): PageLink[] => (Array.isArray(v) ? v.map((r) => ({ id: str(object(r)["id"]), title: str(object(r)["title"]), drawer: str(object(r)["drawer"]) })).filter((l) => UUID.test(l.id)) : []);
   const body = found !== null ? resultsHtml(q, found, shelves, deps.timeZone) : homeHtml(ASK_CLAUDE, shelves, links(tree["pinned"]), links(tree["recent"]));
-  return show(c, "/app/knowledge", "Reading room", body);
+  const viewerLine = isViewer(me.who) ? `<p class="hint">Pages shared with you appear here.</p>` : "";
+  return show(c, "/app/knowledge", "Reading room", body + viewerLine);
 };
 
 // ── one drawer: list pane + viewer pane ─────────────────────────────────────
@@ -268,7 +270,7 @@ export const pageAlone: Handler = async (c, me, deps) => {
   const back = safeBack(c.req.query("back"), shelf);
   const self = pageAddress(id, back);
   const shared = shareHtml(shareStateOf(share), id, deps.csrf.token(me.email, `page:${id}`), self);
-  const ctx = { back, history, share: shared, ...(deps.timeZone ? { timeZone: deps.timeZone } : {}) };
+  const ctx = { back, history, share: shared, readOnly: me.who?.["role"] === "viewer", ...(deps.timeZone ? { timeZone: deps.timeZone } : {}) };
   return show(c, `/app/pages/${id}`, str(p["title"]), pageViewHtml(p, def, links, pageActions(me, deps, p, self), ctx), 200, shelf);
 };
 

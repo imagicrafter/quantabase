@@ -41,7 +41,7 @@ export async function addPerson(
 
 export const addPersonTool: ToolSpec = {
   name: "admin_add_person",
-  description: `Add a person to this Engine as a reader, reviewer or administrator. A new person starts with no topics. Adding an administrator needs admin_ack=true on BOTH calls, and only after the person asking has said they want a new administrator. The Engine cannot change the sign-in layer: the preview says what else has to be done there. ${TWO_STEP_NOTE}`,
+  description: `Add a person to this Engine as a reader (a Member, who writes pages and adds sources), a viewer (reads only what is shared with them) or an administrator. A new person starts with no topics. Adding an administrator needs admin_ack=true on BOTH calls, and only after the person asking has said they want a new administrator. The Engine cannot change the sign-in layer: the preview says what else has to be done there. ${TWO_STEP_NOTE}`,
   shape: addPersonSchema.shape,
   run: async (params, ctx) =>
     addPerson(addPersonSchema.parse(params), ctx.email),

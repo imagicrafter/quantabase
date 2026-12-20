@@ -1,7 +1,7 @@
 """`qbe people` -- add people and grant topics during setup.
 
     qbe people list       [--as EMAIL] [--json]
-    qbe people add EMAIL --name NAME [--role reader|reviewer|administrator] [--admin-ack]
+    qbe people add EMAIL --name NAME [--role reader|viewer|administrator] [--admin-ack]
     qbe people grant EMAIL TOPIC [--sensitive-ack]
     qbe people revoke EMAIL TOPIC
     qbe people deactivate EMAIL
@@ -31,7 +31,7 @@ from . import config_store, pg, schema as kb, secrets, state
 from .context import Context
 from .errors import KbeError, UsageError
 
-ROLES = ("reader", "reviewer", "administrator")
+ROLES = ("reader", "viewer", "administrator")
 
 
 @dataclass(frozen=True)

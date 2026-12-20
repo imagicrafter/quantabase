@@ -398,7 +398,8 @@ the meantime keeps its mark and is summarised on the next run.
 For administrators only:
 
 - `admin_list_people`: every person, with role, active or not, and topics.
-- `admin_add_person`: adds a reader, reviewer or administrator.
+- `admin_add_person`: adds a reader (a Member), viewer or administrator.
+- `admin_change_role`: changes a person between Member, Viewer and administrator (preview, then confirm).
 - `admin_grant_topic` and `admin_revoke_topic`: give or take away one topic.
 - `admin_deactivate_person`: removes all of a person's access.
 - `admin_reactivate_person`: gives a deactivated person their access back,

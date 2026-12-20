@@ -7,6 +7,7 @@ import { recentCardHtml, searchFormHtml, type PageLink, type Shelf } from "./kno
 import { FOLLOW_UP_ROWS, followUpCardHtml, followUpDrawers } from "./list-views.js";
 import { homeBackupLine, readBackupLight } from "./backup-light.js";
 import type { Row } from "./store.js";
+import { isViewer } from "./viewer-gate.js";
 
 /**
  * /app: what needs this person today, on one screen, top to bottom: the
@@ -18,6 +19,9 @@ import type { Row } from "./store.js";
 type Handler = (c: Context, me: Allowed, deps: ScreenDeps) => Promise<Response>;
 
 const EMPTY_LIBRARY = "Your library is empty. Ask your Claude to tell it about a client, a decision or how you do a job, or connect a source.";
+
+/** The one plain line a Viewer sees where a Member would see their own pages. */
+export const VIEWER_EMPTY = "Pages shared with you appear here.";
 
 const safe = <T,>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
 
@@ -60,7 +64,10 @@ const home: Handler = async (c, me, deps) => {
   const follows = drawers.length
     ? followUpCardHtml(follow, drawers, deps.now(), deps.timeZone, "Follow up this week")
     : "";
-  const body = searchFormHtml("") + needsYouHtml(reviews, flagged, homeBackupLine(backup)) + follows + recentCard + emptyLine;
+  const viewer = isViewer(me.who);
+  const body = viewer
+    ? searchFormHtml("") + recentCard + `<p class="hint">${esc(VIEWER_EMPTY)}</p>`
+    : searchFormHtml("") + needsYouHtml(reviews, flagged, homeBackupLine(backup)) + follows + recentCard + emptyLine;
   return sendPage(c, 200, appLayout("app", "/app", "Home", body));
 };
 

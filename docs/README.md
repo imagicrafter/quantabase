@@ -28,7 +28,7 @@ Start with the page that matches what you are doing.
 | [architecture.md](architecture.md) | Components, what runs where, data flow, the database roles, where each setting lives |
 | [configuration.md](configuration.md) | Every key of `engine.yaml` and every environment variable |
 | [operations.md](operations.md) | Health, the issue log, updates, backups, restoring, removing a deployment |
-| [roles.md](roles.md) | Reader, reviewer, administrator, owner; topics and grants |
+| [roles.md](roles.md) | Member, viewer, administrator, owner; topics and grants |
 | [tagging.md](tagging.md) | How a document gets its topics, per source |
 | [source-rules.md](source-rules.md) | Inclusion rules: what Gmail and Fireflies ingest keeps, per person and account; the Sources screen; who sees whose rules |
 | [source-tags.md](source-tags.md) | Labels, folders and channels found at ingest (the rule picker; Drive topics); the provider interface for adding a source |
