@@ -476,7 +476,7 @@ begin
     where n.nspname = 'workspace'
       and p.proname in ('app_source_rules_preview', '_src_own_account', '_src_held', '_src_live_labels',
                         '_src_current', '_source_rules_normalize', '_source_rules_eval');
-    assert v_def !~* '(insert into|update +workspace|delete from|set_config|perform +workspace\.)',
+    assert v_def !~* '(insert into|update +[a-z_]+\.|delete from|set_config|perform +[a-z_]+\.)',
         'the preview and its helpers write nothing';
     assert pg_temp.state_of($q$select workspace.app_source_rules_preview('vic@vw.example', gen_random_uuid(), '[]'::jsonb)$q$) <> 'ok',
         'a viewer owns no account: the preview refuses';
