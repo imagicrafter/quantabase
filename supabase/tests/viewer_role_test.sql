@@ -450,4 +450,78 @@ begin
         'a redefined write function lost its grants or its security definer';
 end $$;
 
+-- 9. The one class the walk does not call: read. ----------------------------------
+-- Every read function must be stable or immutable, so it cannot write. The only
+-- volatile one is named here with its reason.
+--   app_source_rules_preview: plpgsql functions are volatile by default. It only
+--   computes a preview of rules over the caller's own candidate rows and returns
+--   it. Its body and every helper it calls hold no insert, update, delete or
+--   set_config (checked below). A viewer owns no source account, so it refuses
+--   before reading anything, and it can store nothing.
+do $$
+declare
+    v_volatile text;
+    v_def text;
+begin
+    select string_agg(p.proname, ', ') into v_volatile
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace join vw_cls c on c.name = p.proname
+    where n.nspname = 'workspace' and c.class = 'read' and p.provolatile = 'v'
+      and p.proname <> all (array['app_source_rules_preview']);
+    assert v_volatile is null, 'a read function is volatile and not listed: ' || coalesce(v_volatile, '');
+    assert exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                   where n.nspname = 'workspace' and p.proname = 'app_source_rules_preview' and p.provolatile = 'v'),
+        'the listed exception is still volatile (remove it from the list if it is not)';
+    select string_agg(pg_get_functiondef(p.oid), E'\n') into v_def
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'workspace'
+      and p.proname in ('app_source_rules_preview', '_src_own_account', '_src_held', '_src_live_labels',
+                        '_src_current', '_source_rules_normalize', '_source_rules_eval');
+    assert v_def !~* '(insert into|update +workspace|delete from|set_config|perform +workspace\.)',
+        'the preview and its helpers write nothing';
+    assert pg_temp.state_of($q$select workspace.app_source_rules_preview('vic@vw.example', gen_random_uuid(), '[]'::jsonb)$q$) <> 'ok',
+        'a viewer owns no account: the preview refuses';
+end $$;
+
+-- 10. Nobody can borrow the item exception. --------------------------------------
+-- kbe.viewer_item_wait is set only inside fireflies_hook_record. A person-reachable
+-- path refuses a viewer in the function, before the trigger is ever reached.
+select set_config('vw.items', (select count(*) from workspace.source_items
+    where owner_principal_id = (select id from workspace.principals where handle = 'vw-vic'))::text, true);
+set local role kb_engine;
+do $$
+begin
+    perform set_config('kbe.viewer_item_wait', 'on', true);
+    assert pg_temp.state_of($q$select workspace.source_item_record('sub-vw-vic',
+        jsonb_build_object('source', 'drive', 'source_id', 'vw-borrow', 'title', 'T', 'body', 'x'))$q$) = '42501',
+        'with the setting on, source_item_record still refuses a viewer';
+    assert pg_temp.state_of($q$select * from workspace.page_save('sub-vw-vic',
+        jsonb_build_object('drawer', 'projects', 'key', 'project:vw-borrow', 'title', 'T', 'body', 'b'))$q$) = '42501',
+        'with the setting on, page_save still refuses a viewer';
+end $$;
+reset role;
+do $$
+begin
+    assert (select count(*) from workspace.source_items where owner_principal_id = (select id from workspace.principals where handle = 'vw-vic'))
+           = current_setting('vw.items')::int, 'nothing was stored';
+end $$;
+
+-- No function granted to kb_engine takes a setting's name or value from its arguments:
+-- set_config appears in function text only with a quoted literal name, and no
+-- granted function runs dynamic SQL.
+do $$
+declare
+    v_bad text;
+begin
+    select string_agg(p.proname, ', ') into v_bad
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'workspace' and p.prokind = 'f' and has_function_privilege('kb_engine', p.oid, 'execute')
+      and ((select count(*) from regexp_matches(pg_get_functiondef(p.oid), 'set_config\(', 'gi'))
+           <> (select count(*) from regexp_matches(pg_get_functiondef(p.oid), 'set_config\(\s*''[a-z_.]+''', 'gi'))
+           or pg_get_functiondef(p.oid) ~* '(execute +format|execute +[a-z_]+;|execute +p_|execute +v_|current_setting\(\s*[a-z_]+)');
+    assert v_bad is null, 'a granted function sets a setting from an argument, or runs dynamic SQL: ' || coalesce(v_bad, '');
+    assert (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'workspace' and p.prokind = 'f' and pg_get_functiondef(p.oid) ~ 'kbe\.viewer_item_wait') = 2,
+        'only the trigger and fireflies_hook_record mention the exception';
+end $$;
+
 rollback;

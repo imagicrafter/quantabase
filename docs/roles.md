@@ -30,6 +30,10 @@ separate values of the role column.
 | **Owner** | The administrator named in `engine.owner.email` in the config. The only person who holds the `unclassified` topic. |
 | **Account holder** | Whoever holds the accounts the Engine runs on: the database project, the hosting app, the Cloudflare account, the knowledge repo and the local env file. Often the same person as the owner. |
 
+Known limits of the Viewer kind (accepted): an administrator's rebuild of a viewer's item
+(re-curate, refetch a meeting) shows a plain error, because a viewer owns nothing new; and a
+viewer's waiting items show in the pipeline numbers until they are a Member again.
+
 ### What each can do
 
 | Action | Member | Viewer | Administrator | Owner |
