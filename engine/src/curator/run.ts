@@ -16,6 +16,7 @@ import { approvedTwinPage, mergeIntoTwin } from "./topic-twin.js";
 import type { Patch } from "../entities/sections.js";
 import { duplicateThresholds } from "./quality.js";
 import { DeadlineError, HARD_CAP_MS, HEARTBEAT_MS, HOLDER, LEASE_SECONDS, withDeadline } from "./lease.js";
+import { fileMembers } from "./member-filer.js";
 import { fileDueItems, makeFiler, type Filer } from "./topic-filing.js";
 import { driveCardOf } from "./drive-match.js";
 import { fileDuePages, fileRequest, gapPass } from "./topic-refile.js";
@@ -357,6 +358,13 @@ function topicFiling(store: Store, s: ModelSettings, make: (name: string) => Mod
         if (gap.made > 0) add("topics_made", gap.made);
         if (gap.filed > 0) add("pages_filed", gap.filed);
         note(gap.usage);
+      }
+      // Members' own topics (0116): their NEW pages, into their own topics. Organises only; the database picks one person at a time.
+      const members = clock.over() || typeof store.memberNext !== "function" ? null : await safe("filing members' pages", fileMembers(store, ask.model, ask.name, clock.over));
+      if (members) {
+        if (members.looked > 0) add("member_pages_looked", members.looked);
+        if (members.filed > 0) add("member_pages_filed", members.filed);
+        note(members.usage);
       }
     },
   };

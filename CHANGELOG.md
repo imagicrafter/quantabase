@@ -11,6 +11,14 @@ entry says so when updating needs more than the steps in
 
 ## Unreleased
 
+- **New pages are filed into a member's own topics.** When a Member (or an
+  administrator who is not the Engine owner) has topics of their own, the writer
+  now looks at each new page once and files it under the topic it belongs in.
+  This only organises: nothing is shared by it. A filed page shows in the topic's
+  "not shared" list until its owner shares it. Pages made before the update are
+  not touched. The writer never shows one person's topics or pages to another,
+  and the database keeps only the page owner's own topics whatever the model says.
+  Costs shows this work as its own line, "(members)". Nothing to set up.
 - **Administrators read only what is shared with them.** On update nothing
   changes: each administrator is given an explicit grant for every topic they
   read today, in the same step, so everyone reads exactly what they read before.
