@@ -9,100 +9,135 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
-## Unreleased
+## 1.0.0-rc.15 - 2026-12-20
 
-**Updating:** Force Rebuild and Deploy. If automatic database updates are on,
-the eight new updates (migrations 0102 to 0109) are applied by the deploy;
-otherwise apply them on the Database screen.
+This release makes the app easier to read, adds your own shelves, links Drive
+files instead of copying them, and adds tools to fix what the writer got
+wrong. The pages themselves are not changed.
 
-- **A guide for a person with no training.** `docs/guide.md` is a short
-  "Using your Quantabase": find, read, check and change a page, what needs you,
-  and one short part each for Costs, the backup light, Layouts, Agents and the
-  support login. The app serves it at **Guide** (a quiet link under the menu),
-  behind sign-in, and the image now carries the file. A test keeps its words
-  and the labels it quotes true to the screens. Words fixed to match the
-  screens: shelf, Costs, Settings, Checked. No database update.
-- **An Agents screen (migration 0109).** Settings > Agents lists every
-  software agent that can reach this Engine: what it may read, when it last
-  called and who answers for it, with a one-click **Switch off** (its next call
-  is refused at once; **Switch on** gives back the same topics) and an
-  **Add an agent** form. No delete, so history stays. Also: the status page's
-  "care plan on" no longer reads true on PostgreSQL 16 and later just because
-  the database owner is a member of the support role.
-- **A support login that reads no content (migration 0108).** The support
-  login can now see four more read-only views (tickets, health, version and
-  cost) and add a note to a ticket, and still read nothing a person wrote. A
-  test lists everything the login can reach and fails if any seeded page
-  title, name, topic, file card, note or layout text shows. Runbook:
-  `docs/support-access.md`. Update the database to get the views; nothing
-  else changes before that.
-- **House style note.** On Settings > Layouts, one short note about tone and
-  form (600 characters, plain words) that the page writer follows on every
-  page. It is kept with the layout history, previewed before it is applied, and
-  can be set by the owner's Claude (`admin_layout_apply` with `house_style`). It
-  changes only how pages are worded: never who sees what, where facts come from,
-  or how they are checked. No database update is needed beyond 0106/0107.
-- **Layouts: your own shelves, fields and sections, with no code.** On
-  Settings > Layouts the Engine owner can add a shelf, add sections and fields
-  to any shelf, change the names people see, hide a field or section from new
-  writing, and go back to the shipped layout. Every change shows a preview in
-  plain words first; every version is kept and can be restored. Administrators
-  who are not the owner can look. The owner's Claude has the same four steps
-  (admin_layout_get, _preview, _apply, _restore). The nightly backup keeps your
-  layout in one file, engine-layout.json, and a restore brings pages on your own
-  shelves back. Migrations 0106 and 0107.
-- **Drive files are linked, not copied (plugin 0.7.0).** The ingest plan for
-  Drive now asks for a card and no file text, and the `ingest` skill never
-  opens a Drive file, so a Drive run is quick and cheap and no file text
-  reaches your Engine. Update the plugin to 0.7.0. An older plugin that still
-  sends the text keeps working, and the new plugin on an older Engine reads
-  the text as before.
-- **Drive files can be linked from your pages.** `record_source_item` takes a
-  Drive file card (`card`): the file's name, folders, date, owner and editors,
-  description, link and Drive id, never its text. The Engine keeps one line,
-  and a body sent with a card is ignored. The curator, with no model, matches
-  the card to your own organisation, project and deal pages (a folder or the
-  file name says its name, or an editor belongs to the organisation), and to a
-  meeting page for a recap file. It adds one line to a new `Files` section:
-  `- [name](link) · folder · modified day`. A page that matches twice, or not
-  at all, gets nothing and the reason shows under "left out". A re-sent card
-  replaces its own line; Repair does not stack lines. A page that more people
-  can read than can read the file is never written to. Nothing is read from
-  Drive. Until migration 0105 is applied, cards wait with the reason "needs
-  database update 0105" and are queued again when it is.
+**Updating:** Force Rebuild and Deploy. This release has sixteen database
+updates (migrations 0094 to 0109). When automatic database updates are on, the
+deploy applies them; otherwise apply them on **Settings > Database**. The app
+keeps working before they are applied. These features wait for them:
+the "Not checked yet" filter (0102), search inside page text (0103), the budget
+pause choice (0104), Drive file links (0105), Layouts and the house style
+(0106, 0107), the support views (0108), the Agents screen and last used
+(0109), and the repair tools (0094 to 0100) and agent logins (0101). Then update the
+plugin to **0.7.0** (Claude: Plugins > Manage marketplaces > Check for
+updates), and reconnect the Claude connector once, because tools were added.
+If you want software agents to log in (see "Agents" below), run the Cloudflare
+step of **Settings > Sign-in** once more, so your Engine gets the new agents
+rule. Nobody else needs to.
 
-- **A backup light, and a restore that was tried.** The Engine owner sees
-  whether the nightly page backup worked: a line on Home when it is off,
-  failed or is over 48 hours old, a line on Updates ("Run a backup before you
-  update."), and a row on Health. Nobody else sees it. A test now restores
-  one person from a backup checkout and runs it twice. The manual says plainly
-  what a backup holds, what it does not (people, topic grants, review
-  decisions, the issue log), and how to leave or move to a new Engine.
-- **Home, To do and menu names.** Home answers "what needs me today": the
-  search box, what needs you, the week's follow-ups and what changed lately.
-  To do lists follow-ups first, shows each look-alike pair once and keeps
-  them out of the headline count ("7 things need you. 12 pairs of pages may
-  be the same."). In the menu, Ledger is now **Costs** and Staff & settings is
-  now **Settings**; the addresses do not change.
-- **The budget rule can pause the curator.** On the Ledger, "Then" has a
-  third choice, *Pause the curator*. When this month's spend reaches the rule,
-  nothing new is read or written (summaries included) until the 1st, or until
-  you raise the budget or the percent. Mail and meetings that arrive wait; the
-  curator picks them up when it starts again. The Ledger light turns red and
-  the Pipeline screen says why. On a database without the update (0104) the
-  two old choices work as before and the third says it needs the update.
-- **Plain labels come from the templates.** A field and a list view may carry
-  a `label` (for people only; names and stored data do not change). The app
-  and `get_entity_schema` show it. `next_date` reads "Follow up on",
-  `last_contact` "Last contact" and `next_step` "Next step". A grouped list's
-  empty group reads "No stage set" and is closed.
-- **Projects no longer have Start date and Due date; they have Follow up on.**
-  Old values are kept on the page under Details. The projects list view
-  `active` is now `by_stage` ("By stage"); `list_entities` with `view:
-  "active"` on projects is refused and names the views projects has now. A
-  curator reply that still sends `start_date` or `due_date` for a project
-  has those two fields left out; the run is not affected. This changes what
-  the curator and `get_entity_schema` see on every Engine.
+### Reading room
+
+- **One list per shelf.** A shelf is one list. Click a row and the page opens
+  on its own, with a Back link. Pinned pages and recently changed pages are on
+  the front page; empty shelves come last.
+- **One search that looks inside pages.** The box on Home and in the Reading
+  room finds words in the title, other names, the description and the text,
+  with title matches first. Before database update 0103 it finds titles only.
+  The old "Find a page" screen and the "Recent" list in the menu are gone.
+- **Checked, not status.** A page says "Checked 3 Dec 2026.", "Checked 3 Dec
+  2026, changed since." or "Not checked yet.". Only a person makes a page
+  Checked, with **Mark as checked**. A shelf has a "Not checked yet" filter
+  (needs 0102). The edit form no longer has a Status field.
+- **Plain words.** Shelf and page everywhere, plain field names, plain dates,
+  and "Other names" for aliases. **Details** is a closed block at the bottom of
+  a page. Page, edit and save results all carry a Back link.
+- **Projects.** Start date and Due date are gone. Projects have Stage, Next
+  step and Follow up on. Old dates stay on the page under Details. The
+  projects list "active" is now "By stage". This also changes what the writer
+  is shown for projects on every Engine.
+- **Labels come from the templates.** A field or list can carry a plain label
+  (Follow up on, Last contact, Next step). Nothing stored changes.
+- **Claude can open any page search returns.** Opening a page by its id or
+  title now works for curated pages, not only for source documents.
+
+### Home, To do and the menu
+
+- **Home** answers "what needs me today": the search box, what needs you, the
+  week's follow-ups and what changed lately.
+- **To do** lists follow-ups first. A look-alike pair is shown once and is not
+  counted in the headline ("7 things need you. 12 pairs of pages may be the
+  same.").
+- **In the menu,** Ledger is now **Costs** and Staff & settings is now
+  **Settings**. The addresses are the same.
+
+### Your own shelves
+
+- **Layouts** (Settings > Layouts, needs 0106 and 0107). The Engine owner can
+  add a shelf, add sections and fields to any shelf, change the names people
+  see, hide a field or section from new writing, and go back to the shipped
+  layout. Every change shows a preview in plain words first, every version is
+  kept and can be restored, and administrators who are not the owner can look.
+  The owner's Claude has the same steps. The nightly backup keeps your layout
+  in one file, and a restore brings back pages on your own shelves.
+- **House style.** One short note about tone and form (600 characters) that the
+  writer follows on every page. It changes only how pages are worded, never who
+  sees what.
+
+### Drive files as links
+
+- **Plugin 0.7.0 sends where a Drive file is, not what it says.** The `ingest`
+  skill never opens a Drive file, so a Drive run is quick and cheap and no file
+  text reaches your Engine. An older plugin keeps working.
+- **Pages link the files.** The Engine matches a file to your organisation,
+  project, deal and meeting pages without a model and adds one line to a
+  **Files** section: name, folder and the day it changed. A page that more
+  people can read than can read the file is never written to. A file that
+  matches no page, or two, is left unlinked, and the reason shows under "left
+  out". Until 0105 is applied, files wait and are linked later.
+
+### Running it safely
+
+- **A budget that can pause the writer.** On Costs, "Then" has a third choice,
+  **Pause the curator**. When the month's spend reaches your rule, nothing new
+  is read or written until the 1st, or until you raise the budget. Mail and
+  meetings that arrive wait. The light turns red and the Pipeline screen says
+  why. Before 0104 the two old choices work as before.
+- **A backup light, and a restore that was tried.** The owner sees on Home when
+  the nightly page backup is off, has failed or is over 48 hours old, and on
+  the Updates screen before updating. A test restores one person from a backup.
+  The manual now says what a backup holds and what it does not, and how to
+  leave or move to a new Engine.
+- **An Agents screen** (Settings > Agents, needs 0109). Every software agent
+  that can reach your Engine: what it may read, when it last called, who
+  answers for it, and a **Switch off** that stops it at once. Agents can only
+  read. They log in with a Cloudflare service token (see Updating).
+- **A support login that reads no content** (needs 0108). A helper can see
+  tickets, health, version and cost, and add a note to a ticket, and still read
+  nothing a person wrote. A test fails if any page title, name, topic, file card
+  or note shows. Runbook: `docs/support-access.md`.
+- **Updates shows the running version's commit,** and says to reconnect the
+  connector after an update that adds tools.
+
+### Fixing what the writer got wrong
+
+- **Settings > Repair** (and an admin-only Repair button on each page): add a
+  page rule (for example "never make a page for bulk mail"), rebuild one item, fetch a
+  meeting again, delete or restore a page, and see why something was left out.
+  Every change shows a preview first and needs a confirm code. The owner's
+  Claude has the same tools.
+- **The writer follows your rules.** Each rebuild asks what was wrong, and can
+  keep the answer as a rule for one shelf or all pages (up to 25). The first
+  change under a new rule waits for your yes, once. A rebuild replaces what the
+  item wrote; it no longer stacks a second copy on the page.
+
+### Meetings
+
+- **Every Fireflies meeting gets a page, in one fixed shape:** summary,
+  overview, notes, topics, action items, keywords, attendees, transcript and
+  source, keyed by the meeting, so a recap mail finds it and does not make a
+  second page.
+
+### A guide for new users
+
+- **Guide** (a quiet link under the menu) opens `docs/guide.md`: find, read,
+  check and change a page, what needs you, and one short part each for Costs,
+  the backup light, Layouts, Agents and the support login.
+- **Command line:** the command is now `python -m qbe` (`python -m kbe` still
+  works and says it was renamed).
 
 ## 1.0.0-rc.14 - 2026-12-02
 

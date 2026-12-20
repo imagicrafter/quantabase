@@ -199,7 +199,7 @@ Pull requests go into `development`. Branches and releases:
 
 ## Status
 
-Version `1.0.0-rc.14`, a release candidate. Known limits are listed in
+Version `1.0.0-rc.15`, a release candidate. Known limits are listed in
 [`CHANGELOG.md`](CHANGELOG.md) and in
 [`docs/manual.md`](docs/manual.md#10-known-limits).
 
