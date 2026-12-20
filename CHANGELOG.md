@@ -9,7 +9,11 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
-## 1.0.0-rc.15 - 2026-12-20
+## 1.0.0 - 2026-12-20
+
+The first full release. It was tried as `1.0.0-rc.15` on `development`; that
+trial build was never put on `stable`, so this entry is the whole change since
+`1.0.0-rc.14`.
 
 This release makes the app easier to read, adds your own shelves, links Drive
 files instead of copying them, and adds tools to fix what the writer got
