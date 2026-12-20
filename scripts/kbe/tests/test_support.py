@@ -1,4 +1,4 @@
-"""`kbe support`: the connection string is shown once and stored nowhere."""
+"""`qbe support`: the connection string is shown once and stored nowhere."""
 
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ def test_enable_needs_the_migration(env, capsys):
     runner, _roles = _database(group=False)
     ctx, _seen = env(runner, confirm=lambda _q: True)
     assert cli.main(["support", "enable", "--show"], ctx) == 1
-    assert "kbe db migrate" in capsys.readouterr().err
+    assert "qbe db migrate" in capsys.readouterr().err
 
 
 def test_enable_refuses_a_second_login(env, capsys):

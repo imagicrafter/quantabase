@@ -1,6 +1,6 @@
-"""`kbe deploy secrets push` -- set the app's secrets from the local env file.
+"""`qbe deploy secrets push` -- set the app's secrets from the local env file.
 
-    kbe deploy secrets push [--app-id ID] [--setup-code-from-clipboard] [--dry-run] [--yes]
+    qbe deploy secrets push [--app-id ID] [--setup-code-from-clipboard] [--dry-run] [--yes]
 
 Without `--yes` it only says what it would do, one line per secret, by name.
 No value and no length is ever shown. With `--yes` the live spec is sent back
@@ -34,7 +34,7 @@ _CANNOT_TELL = (
 )
 _NOT_A_CODE = (
     "The clipboard does not hold a setup code (32 to 256 letters, digits, - or _), so "
-    "nothing was changed. Run `python -m kbe access init --clipboard --yes`, then this "
+    "nothing was changed. Run `python -m qbe access init --clipboard --yes`, then this "
     "command again straight away."
 )
 
@@ -56,7 +56,7 @@ def _from_clipboard(ctx: Context, values: Mapping[str, str]) -> str:
     if same:
         raise UsageError(
             f"The clipboard holds the value of {', '.join(same)} from your env file, not the "
-            "setup code, so nothing was changed. Run `python -m kbe access init --clipboard "
+            "setup code, so nothing was changed. Run `python -m qbe access init --clipboard "
             "--yes`, then this command again straight away."
         )
     return code
@@ -93,7 +93,7 @@ def _skipped(items: Sequence[Item]) -> list[str]:
     for key in names:
         local = deploy_secrets.local_name(key)
         if key == SETUP_CODE:
-            where = ("it is never kept in the env file. `python -m kbe access setup` sets "
+            where = ("it is never kept in the env file. `python -m qbe access setup` sets "
                      "it by itself. For the setup page instead: right after `python -m kbe "
                      "access init --clipboard`, run this with --setup-code-from-clipboard")
         else:
@@ -138,7 +138,7 @@ def run(args: argparse.Namespace, ctx: Context, app_id: str) -> int:
     app = deploy_doctl.Doctl(ctx.runner, local).update(app_id, spec)
     ctx.out(f"Set {changing} secret value{'' if changing == 1 else 's'} on app {app.id}. "
             "A new deployment has started.")
-    ctx.out("Follow it with: python -m kbe deploy status")
+    ctx.out("Follow it with: python -m qbe deploy status")
     return 0
 
 
@@ -165,7 +165,7 @@ def add_parser(
                       help="the app to act on (default: the one this tool created)")
     push.add_argument("--setup-code-from-clipboard", action="store_true",
                       help="take SETUP_CODE from the clipboard (macOS), right after "
-                      "`kbe access init --clipboard`; refused unless it looks like a setup code")
+                      "`qbe access init --clipboard`; refused unless it looks like a setup code")
     push.add_argument("--dry-run", action="store_true", help="show what would happen only")
     push.add_argument("--yes", action="store_true", help="set them (the default only previews)")
     push.set_defaults(func=func)

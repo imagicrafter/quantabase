@@ -1,0 +1,42 @@
+{
+  "format": "quantabase-layout",
+  "version": 3,
+  "layout": {
+    "shelves": [
+      {
+        "id": "risks",
+        "label": "Risks",
+        "icon": "flag",
+        "when": "Something that could go wrong on a job.",
+        "fields": [
+          {
+            "name": "impact",
+            "kind": "enum",
+            "values": [
+              "low",
+              "high"
+            ],
+            "label": "Impact"
+          }
+        ],
+        "sections": [
+          "Summary",
+          "Mitigation"
+        ],
+        "list_views": []
+      }
+    ],
+    "edits": {
+      "projects": {
+        "add_fields": [
+          {
+            "name": "budget",
+            "kind": "number",
+            "label": "Budget"
+          }
+        ]
+      }
+    }
+  },
+  "house_style": "Short and plain."
+}

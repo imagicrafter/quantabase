@@ -45,7 +45,7 @@ def test_errors_become_a_message_and_an_exit_code(tmp_path, capsys):
     ctx, _ = make_context(tmp_path)
     assert cli.main(["db", "migrate"], ctx) == 1
     err = capsys.readouterr().err
-    assert err.startswith("kbe: No local env file")
+    assert err.startswith("qbe: No local env file")
     assert "Traceback" not in err
 
 

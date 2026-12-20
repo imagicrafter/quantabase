@@ -41,6 +41,24 @@ function asRecord(data: unknown): Record<string, unknown> {
   throw new McpAppError("internal_error", FAILED);
 }
 
+/** How the two steps reach the database: one function name, its arguments. */
+type Call = (fn: string, args: RpcArgs) => Promise<unknown>;
+
+/** Who is calling, in the one shape the newer admin functions take (0095). */
+export type Caller = {
+  readonly kind: "mcp" | "app" | "cli";
+  readonly principal: string;
+};
+
+async function rpcOrThrow(fn: string, args: Record<string, unknown>): Promise<unknown> {
+  const { data, error } = await db().rpc(fn, args);
+  if (error) {
+    logger.warn({ fn, code: error.code }, "admin RPC failed");
+    throw mapDbError(error, ADMINS_ONLY, FAILED);
+  }
+  return data;
+}
+
 /**
  * Call one admin function as the verified caller. The database re-checks
  * that `email` is an active administrator on every call; nothing here does.
@@ -50,21 +68,23 @@ export async function callAdmin(
   email: string,
   args: RpcArgs = {},
 ): Promise<unknown> {
-  const { data, error } = await db()
-    .rpc(fn, { p_email: email, ...args });
-
-  if (error) {
-    logger.warn({ fn, code: error.code }, "admin RPC failed");
-    throw mapDbError(error, ADMINS_ONLY, FAILED);
-  }
-  return data;
+  return rpcOrThrow(fn, { p_email: email, ...args });
 }
 
-async function preview(
-  spec: TwoStepSpec,
-  email: string,
-): Promise<PreviewResult> {
-  const row = asRecord(await callAdmin(`${spec.fn}_preview`, email, spec.args));
+/**
+ * Call one admin function that takes the caller shape. The database resolves
+ * `caller` to an active administrator on every call (_caller_admin).
+ */
+export async function callAsCaller(
+  fn: string,
+  caller: Caller,
+  args: RpcArgs = {},
+): Promise<unknown> {
+  return rpcOrThrow(fn, { p_caller: caller, ...args });
+}
+
+async function preview(spec: TwoStepSpec, call: Call): Promise<PreviewResult> {
+  const row = asRecord(await call(`${spec.fn}_preview`, spec.args));
   const text = row["preview"];
   const code = row["confirm_code"];
   if (typeof text !== "string" || typeof code !== "string" || !code) {
@@ -79,17 +99,20 @@ async function preview(
   };
 }
 
-async function apply(
+/** Apply, and return the whole answer (some functions add fields to it). */
+async function applyRow(
   spec: TwoStepSpec,
-  email: string,
+  call: Call,
   code: string,
-): Promise<AppliedResult> {
-  const row = asRecord(
-    await callAdmin(`${spec.fn}_apply`, email, { ...spec.args, p_code: code }),
-  );
+): Promise<Record<string, unknown>> {
+  const row = asRecord(await call(`${spec.fn}_apply`, { ...spec.args, p_code: code }));
   if (row["applied"] !== true) {
     throw new McpAppError("internal_error", FAILED);
   }
+  return row;
+}
+
+function applied(row: Record<string, unknown>): AppliedResult {
   return { status: "applied", summary: String(row["summary"] ?? "") };
 }
 
@@ -98,7 +121,24 @@ export async function runTwoStep(
   spec: TwoStepSpec,
   email: string,
 ): Promise<TwoStepResult> {
+  const call: Call = (fn, args) => callAdmin(fn, email, args);
   return spec.confirmCode === undefined
-    ? preview(spec, email)
-    : apply(spec, email, spec.confirmCode);
+    ? preview(spec, call)
+    : applied(await applyRow(spec, call, spec.confirmCode));
+}
+
+/**
+ * The same two steps for a function that takes the caller shape. `onApplied`
+ * sees the whole apply answer and may add to the result (a re-fetch starts
+ * the Fireflies fetch there); it never runs for a preview.
+ */
+export async function runCallerTwoStep(
+  spec: TwoStepSpec,
+  caller: Caller,
+  onApplied: (row: Record<string, unknown>) => Record<string, unknown> = () => ({}),
+): Promise<TwoStepResult | (AppliedResult & Record<string, unknown>)> {
+  const call: Call = (fn, args) => callAsCaller(fn, caller, args);
+  if (spec.confirmCode === undefined) return preview(spec, call);
+  const row = await applyRow(spec, call, spec.confirmCode);
+  return { ...applied(row), ...onApplied(row) };
 }

@@ -83,7 +83,7 @@ you could choose the topic it lands in.
 - An item whose owner Drive does not report (for example a file in a shared
   drive) is treated as someone else's.
 - Each document where a tag was ignored is marked `ignored_foreign_tag`, and
-  `python -m kbe tags audit --source drive` shows how many there are.
+  `python -m qbe tags audit --source drive` shows how many there are.
 - To make a shared item land in a topic, put it in a folder you own and tag
   that folder, or make a copy you own and tag the copy.
 - **What the rule does not cover.** Drive lets an editor change the
@@ -91,7 +91,7 @@ you could choose the topic it lands in.
   therefore change or remove a tag on your own file or folder, and the
   Engine cannot tell their edit from yours. Give edit rights on a tagged
   item only to people who may decide who sees it; give everyone else view
-  or comment rights. `python -m kbe tags audit --source drive` shows how
+  or comment rights. `python -m qbe tags audit --source drive` shows how
   each item got its topic.
 - `sources.drive.trust_tags_from: anyone` turns the rule off: every tag on
   every item the account can see counts. Use it only when everyone who can
@@ -163,8 +163,8 @@ Each document records how it was decided (`tag_source`: `content`,
 To see where you stand:
 
 ```
-python -m kbe tags audit            # every source
-python -m kbe tags audit --source drive
+python -m qbe tags audit            # every source
+python -m qbe tags audit --source drive
 ```
 
 It prints, per source, how many documents were tagged each way, then lists the
@@ -186,7 +186,7 @@ Three steps. Nothing is written to a source until you say so.
    your config. It is never offered a sensitive topic.
 
    ```
-   python -m kbe tags suggest --source drive --out proposals.csv
+   python -m qbe tags suggest --source drive --out proposals.csv
    ```
 
    This writes `proposals.csv` (`source, external_id, title, current, proposed,
@@ -196,7 +196,7 @@ Three steps. Nothing is written to a source until you say so.
    it to leave an item alone, or type a sensitive topic yourself. Then preview:
 
    ```
-   python -m kbe tags apply proposals.csv --wiki-root <your knowledge clone>
+   python -m qbe tags apply proposals.csv --wiki-root <your knowledge clone>
    ```
 
    This is a dry run. It lists what would be written and what is skipped, and
@@ -205,8 +205,8 @@ Three steps. Nothing is written to a source until you say so.
 3. **Apply.** Add `--write`.
 
    ```
-   python -m kbe tags apply proposals.csv --wiki-root <your knowledge clone> --write
-   python -m kbe tags apply proposals.csv --drive-token <drive sign-in file> --write
+   python -m qbe tags apply proposals.csv --wiki-root <your knowledge clone> --write
+   python -m qbe tags apply proposals.csv --drive-token <drive sign-in file> --write
    ```
 
    - **Wiki:** the frontmatter key is written into the pages of your local
@@ -215,7 +215,7 @@ Three steps. Nothing is written to a source until you say so.
    - **Drive:** the tag is added to the file's description. This needs its own
      sign-in with permission to edit descriptions; the Engine's own Drive
      access stays read-only. Create the sign-in file once with
-     `python -m kbe tags authorize --source drive --client-secret <OAuth client file> --out <drive sign-in file>`.
+     `python -m qbe tags authorize --source drive --client-secret <OAuth client file> --out <drive sign-in file>`.
    - **Gmail:** the label is created if needed and put on the thread, and a
      tag label for a different topic is taken off (`--gmail-token`, created
      the same way with `--source gmail`). Other labels are left alone.

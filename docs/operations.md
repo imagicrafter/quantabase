@@ -10,18 +10,18 @@ tasks on this page. Commands run from the repo root with
 ## Health
 
 ```
-python -m kbe deploy status
-python -m kbe sources list
-python -m kbe access status
-python -m kbe tags audit
+python -m qbe deploy status
+python -m qbe sources list
+python -m qbe access status
+python -m qbe tags audit
 ```
 
 | Command | Healthy looks like |
 |---|---|
-| `kbe deploy status` | Active deployment `ACTIVE`; each job's last run listed without a failure |
-| `kbe sources list` | Every enabled source `ok`. `failing` shows how many runs in a row failed. `never run` is normal before the first schedule |
-| `kbe access status` | `setup: complete`, `sign-in settings: present`, `admin pages app: present` |
-| `kbe tags audit` | No unknown tags; the untagged count is what the owner expects |
+| `qbe deploy status` | Active deployment `ACTIVE`; each job's last run listed without a failure |
+| `qbe sources list` | Every enabled source `ok`. `failing` shows how many runs in a row failed. `never run` is normal before the first schedule |
+| `qbe access status` | `setup: complete`, `sign-in settings: present`, `admin pages app: present` |
+| `qbe tags audit` | No unknown tags; the untagged count is what the owner expects |
 
 Other places to look:
 
@@ -37,9 +37,9 @@ Other places to look:
   deployment, a failed domain, repeated restarts and high memory use.
   DigitalOcean sends them to the account's contacts.
 
-The full check is `python -m kbe verify`. It runs every check in
+The full check is `python -m qbe verify`. It runs every check in
 `setup/manifest.yaml` against the live deployment. A skipped check counts as
-a failure. `python -m kbe verify --phases <a,b>` runs some of them.
+a failure. `python -m qbe verify --phases <a,b>` runs some of them.
 
 ### The schedule
 
@@ -113,7 +113,7 @@ update workspace.curator_settings set consensus = true;    -- back to consensus 
 `engine/src/curator/prices.ts`: DigitalOcean list prices
 (docs.digitalocean.com/products/inference/details/pricing/, read 2026-11-22).
 Engine > Pipeline shows the cost this month and per item
-(`app_curator_cost`), and Engine > Ledger the spend by day and role
+(`app_curator_cost`), and Engine > Costs the spend by day and role
 (`app_ledger`, 0071; the Cataloguer's summaries are their own line and bar
 from 0075, from the run stat `usd_summaries`). The DigitalOcean invoice is the final word; when a
 price changes, change the table.
@@ -125,9 +125,9 @@ price changes, change the table.
 | `anthropic-claude-5.5-haiku` (over 100k input) | 0.50 | 2.50 | 0.05 | 0.625 |
 | `anthropic-claude-sonnet-5.5` | 2.00 | 10.00 | 0.20 | 2.50 |
 
-**Pipeline and Ledger (0071).** Engine > Pipeline (`/setup/pipeline`; the
+**Pipeline and Costs (0071).** Engine > Pipeline (`/setup/pipeline`; the
 old `/setup/indexing` redirects there) draws the curator as a publishing
-line and holds a few safe choices; Engine > Ledger (`/setup/ledger`) shows
+line and holds a few safe choices; Engine > Costs (`/setup/ledger`) shows
 this month's spend, the month-end projection and a budget (default $25).
 Administrators read both; only the Engine owner changes a choice, and the
 database checks the owner and the value again (`app_pipeline_set`). Every
@@ -142,7 +142,22 @@ change is in `workspace.pipeline_settings_log` with its time and who made it.
 | Cataloguer | short, standard | the summary prompt asks for 1 or 2 sentences (300 characters) or 2 to 4 (600); 0075 |
 | Librarian | 60, 90, 180 days | when a page counts as stale |
 | Pause | pause, resume | a pause ends by itself after 24 hours |
-| Budget rule | 50 to 100%, warn or switch | switch moves the Author to budget once a month (logged as "budget rule") |
+| Budget rule | 50 to 100%, warn, switch or pause | switch moves the Author to budget once a month (logged as "budget rule"); pause (0104) stops the curator while this month's spend is at the rule (see below) |
+
+**The budget pause (0104).** With the rule set to pause, `curator_pipeline_get()`
+answers `paused: true` and `paused_reason: "budget"` while this month's spend is at
+or past `budget_usd * budget_pct / 100`; a 24-hour pause answers `"owner"`. Nothing
+is stored for it, so it ends by itself in a new month (the spend counts from the
+1st, UTC), or when the owner raises the budget or the percent, or picks another
+choice. The first read of a month writes one line to `pipeline_settings_log`
+(`budget rule`, setting `pause`). A paused run does nothing: it claims no items,
+calls no model and writes no summaries or search vectors (the Cataloguer and the
+Index clerk run inside the curator run), and its stats say `paused` and
+`paused_reason`. Mail, meetings and files that arrive wait in the Mailroom
+(`source_items` with no `curated_at`); nothing deletes them, and the first run
+after the pause picks them up. A run already under way when the rule is reached
+finishes. Searches Claude or a person makes still embed their question (one
+short text each); the pause does not stop those.
 
 **The Pipeline cards.** Each of the twelve cards (three rows of four) has the same parts: a number,
 the step's name and light, what it does, a fixed area for its choice ("Nothing
@@ -219,7 +234,7 @@ Check it: `select ref, kind, status, cleared_at from workspace.pipeline_tickets 
 the prompt, never a failure.
 
 With consensus on, the strong model (migration 0067) is asked only where judgement matters: a
-new page in, or an update to a page in, a drawer marked `judgement: high` in
+new page in, or an update to a page in, a shelf marked `judgement: high` in
 the templates (base: concepts, decisions, research, playbooks); an item whose
 consensus runs were uncertain; and an item whose two primary runs agreed on
 less than the templates' `low_agreement` share of their decisions (default
@@ -259,7 +274,7 @@ update workspace.curator_settings
 ```
 
 The same run also starts the nightly look-alike check once a day
-(`curator_duplicates_scan`): pages in the same drawer and topics that share an
+(`curator_duplicates_scan`): pages in the same shelf and topics that share an
 address or domain, a name, or a very similar summary go on each owner's
 **Possible duplicates** list (`/app/duplicates`). Nothing is merged unless the
 owner presses Merge there.
@@ -307,10 +322,10 @@ claiming items until none are left or about 12 minutes have passed:
 
 **Sign-in in front of the service.** (The Fireflies webhook path has the
 same kind of bypass; see "After 0081" under Updates.) The tick path carries no Cloudflare
-Access sign-in. The sign-in setup (the `/setup` page or `kbe access setup`)
+Access sign-in. The sign-in setup (the `/setup` page or `qbe access setup`)
 now adds a bypass application for `/internal/curator/tick` only. An Engine
 whose sign-in was set up earlier needs it added once
-(`python -m kbe access add-bypass`, see "After 0081" under Updates), or the
+(`python -m qbe access add-bypass`, see "After 0081" under Updates), or the
 pokes are stopped at the edge (the Timer screen's test shows 302 or 403).
 
 **Stopping it.** `update workspace.curator_settings set enabled = false;`
@@ -346,13 +361,13 @@ says so: the new address shows "Sign-in is on another address", and Health
 and `/setup` show "Sign-in is set up for a different address", each with
 these steps:
 
-1. `python -m kbe access reopen --clipboard` on the machine with the
+1. `python -m qbe access reopen --clipboard` on the machine with the
    Engine's tooling (a new one-time code, to the clipboard).
 2. DigitalOcean: the app, **Settings → Environment Variables**: set
    `SETUP_CODE` to that code and save (the app redeploys).
 3. A fresh Cloudflare API token, then `https://<old host>/setup` (sign-in
    stays on the old address until the new setup finishes) with the new
-   hostname. Or in one command: `python -m kbe access setup --host <new host>`.
+   hostname. Or in one command: `python -m qbe access setup --host <new host>`.
 4. DigitalOcean: **Settings → Domains** lists the new hostname (above); Health
    says "Hostname reaches the app".
 5. In Claude, change the connector address to `https://<new host>/mcp`.
@@ -377,7 +392,7 @@ Environment Variables** and redeploy.
   again.
 - **Already claimed** (the first-run code was used, for example before a
   redeploy): open `/setup` and sign in with the owner account, the email the
-  Engine was claimed with. Locked out: `python -m kbe access reopen
+  Engine was claimed with. Locked out: `python -m qbe access reopen
   --clipboard`, set the code as `SETUP_CODE` on the app, then `/setup`.
 
 ## The issue log
@@ -399,8 +414,8 @@ A `source_failure` issue closes by itself on that source's next clean run.
 
 ### Reading it
 
-- `python -m kbe issues list` lists the open issues, newest first. `--all`
-  adds closed ones (the newest 200). `python -m kbe issues show <id>` shows
+- `python -m qbe issues list` lists the open issues, newest first. `--all`
+  adds closed ones (the newest 200). `python -m qbe issues show <id>` shows
   one issue with its detail. Both are read-only and answer administrators
   only (`--as EMAIL` names one; the default is the owner).
 - The status page lists the open issues under its **Support** menu, with
@@ -411,27 +426,28 @@ A `source_failure` issue closes by itself on that source's next clean run.
 - Curator and timer problems are Pipeline tickets (see "Tickets (0072)"):
   To do, the red "Needs you" badges on Engine > Pipeline, or Claude's
   `list_tickets`.
-- `python -m kbe sources list` shows which source is failing.
+- `python -m qbe sources list` shows which source is failing.
 - The job's Runtime Logs in the DigitalOcean dashboard show the error.
-- With support access on, a support person reads the same view. See
-  [care-plan.md](care-plan.md).
+- With support access on, a support person reads the same view, and four more
+  that hold no content (health, tickets, version, cost). See
+  [care-plan.md](care-plan.md) and [support-access.md](support-access.md).
 
 ### Acting on it
 
 | Issue | Usual cause | Action |
 |---|---|---|
-| A source keeps failing | An expired or revoked credential | `python -m kbe sources <wiki\|fireflies\|drive\|gmail> check`, then rotate the secret |
-| `unknown_tag` | A mistyped tag, or a topic removed from the config | `python -m kbe tags audit --source <name>` lists the items; fix the tag at the source, or add the topic |
-| `config_invalid` | A bad edit | `python -m kbe config validate <path>`, fix, commit, push, `python -m kbe config apply <path>` |
-| A job logs "setup not complete" | No sign-in settings | `python -m kbe access status`; finish setup |
-| Search results are thin | Sources have not run, or documents are untagged | `python -m kbe sources list`, `python -m kbe tags audit` |
+| A source keeps failing | An expired or revoked credential | `python -m qbe sources <wiki\|fireflies\|drive\|gmail> check`, then rotate the secret |
+| `unknown_tag` | A mistyped tag, or a topic removed from the config | `python -m qbe tags audit --source <name>` lists the items; fix the tag at the source, or add the topic |
+| `config_invalid` | A bad edit | `python -m qbe config validate <path>`, fix, commit, push, `python -m qbe config apply <path>` |
+| A job logs "setup not complete" | No sign-in settings | `python -m qbe access status`; finish setup |
+| Search results are thin | Sources have not run, or documents are untagged | `python -m qbe sources list`, `python -m qbe tags audit` |
 
 ## Updates
 
 Every Engine builds from the same public repository, branch `stable`. A fix
 reaches an Engine when its app is deployed again.
 
-**The Updates screen** (**Staff & settings > Updates**, `/setup/updates`,
+**The Updates screen** (**Settings > Updates**, `/setup/updates`,
 administrators) shows the version this Engine runs, the newest release on
 the public repository's `stable` branch (`QB_RELEASE_REPO`, default
 `imagicrafter/quantabase`; `VERSION` and `CHANGELOG.md` read over HTTPS
@@ -451,7 +467,7 @@ owner redeploys. In the DigitalOcean dashboard open the app, then
 **Actions -> Force Rebuild and Deploy**. Then open `/setup/database` (an
 administrator, after sign-in): it lists the migrations the release brings
 that the database does not have yet and applies only those with a Supabase
-access token used once and never kept (or run `python -m kbe db migrate`).
+access token used once and never kept (or run `python -m qbe db migrate`).
 Until then the app logs `database update needed` at boot with the pending
 file names, and Health, Pipeline and any screen whose database function is
 missing show "Database update needed: N pending". Read `CHANGELOG.md` first.
@@ -482,7 +498,7 @@ never edit a migration), then deploy again; applied files are not repeated.
 one was still updating: wait, then deploy again.
 
 **Turn it on: Set it up for me (once, two minutes).** In the Engine open
-**Staff & settings > Database** (Health's "Turn them on" link goes there).
+**Settings > Database** (Health's "Turn them on" link goes there).
 Under **Turn on automatic updates**:
 
 1. Make a DigitalOcean API token: **API > Tokens > Generate New Token**,
@@ -537,7 +553,7 @@ database update job").
    - In DigitalOcean: the **Activity** tab, the newest deployment, then the
      **migrate-db** log. It should say `database update: up to date`, or
      `database update: applied N file(s)` with their names.
-   - In the Engine: **Staff & settings > Health** has the row
+   - In the Engine: **Settings > Health** has the row
      **Automatic database updates**, `OK`, "on: the migrate-db job applies
      them before each deploy; nothing is pending". The Updates and Database
      screens say "Automatic database updates: on".
@@ -551,8 +567,8 @@ The snippet adds two things: the `migrate-db` job, with `SUPABASE_DB_URL`
 on that job only, and an app-level `DB_AUTO_UPDATE` set to `on`. That flag
 is not a secret. It only makes the screens say "on". Never move
 `SUPABASE_DB_URL` to app-level environment variables, because those reach
-the web service too. An Engine deployed with `kbe deploy` adds the same job
-with `python -m kbe deploy render --db-auto-update`, then `deploy apply`. Set
+the web service too. An Engine deployed with `qbe deploy` adds the same job
+with `python -m qbe deploy render --db-auto-update`, then `deploy apply`. Set
 the value as in the last bullet of step 5.
 
 **Turn it off.** Either remove what you pasted from the App Spec, or clear
@@ -563,17 +579,17 @@ Database screen` and lets every deploy through. Also set `DB_AUTO_UPDATE` to
 want DigitalOcean to hold one. Updates go back to the Database screen,
 which keeps working either way as the backup.
 
-**An Engine deployed with `kbe deploy`**:
+**An Engine deployed with `qbe deploy`**:
 
 ```
 git pull
-python -m kbe db migrate --dry-run
-python -m kbe db migrate
-python -m kbe deploy render
-python -m kbe deploy apply --dry-run
-python -m kbe deploy apply
-python -m kbe deploy redeploy
-python -m kbe deploy status
+python -m qbe db migrate --dry-run
+python -m qbe db migrate
+python -m qbe deploy render
+python -m qbe deploy apply --dry-run
+python -m qbe deploy apply
+python -m qbe deploy redeploy
+python -m qbe deploy status
 ```
 
 - Read `CHANGELOG.md` first. It says when a release needs more than this.
@@ -581,7 +597,7 @@ python -m kbe deploy status
 - `deploy apply` reads the live spec, keeps every stored secret value, and
   shows a diff of the rest. It lists the app's secrets by name only: DigitalOcean
   does not reveal which ones hold a value. For a new secret a release adds,
-  put it in the local env file and run `python -m kbe deploy secrets push`
+  put it in the local env file and run `python -m qbe deploy secrets push`
   (a preview; `--yes` sets it), or enter it in the dashboard.
 - `migrate` refuses to run if an applied file has changed. Do not edit
   migration files. If this happens after a `git pull`, stop and read the
@@ -596,11 +612,11 @@ part of a deploy).
 setup adds a bypass application for that one path. An Engine whose sign-in
 was set up earlier adds it with one command, no full re-setup:
 
-1. Make a one-time Cloudflare token as for `kbe access setup` (the command
+1. Make a one-time Cloudflare token as for `qbe access setup` (the command
    prints the link) and copy it, or save it in a file only you can read.
-2. `python -m kbe access add-bypass --dry-run` (add `--token-file PATH` for
+2. `python -m qbe access add-bypass --dry-run` (add `--token-file PATH` for
    a file). It reads Cloudflare and lists what it would do.
-3. `python -m kbe access add-bypass`, and say yes.
+3. `python -m qbe access add-bypass`, and say yes.
 
 It adds the rule `KB Engine Fireflies webhook bypass: <host>` and the
 application `KB Engine Fireflies webhook: <host>` (and the curator timer's
@@ -608,9 +624,9 @@ pair, `KB Engine timer bypass: <host>` and `KB Engine timer: <host>`, if
 those are missing too), exactly as setup makes them, and changes nothing
 else: not the stored sign-in settings, not the other applications. Run
 again, it finds everything in place. Then delete the token in Cloudflare.
-If you had already reopened setup for this (`kbe access reopen`), end it
-with `python -m kbe access close`: it keeps the stored settings, the session
-length included (`kbe access adopt` would drop it). Until the bypass is in
+If you had already reopened setup for this (`qbe access reopen`), end it
+with `python -m qbe access close`: it keeps the stored settings, the session
+length included (`qbe access adopt` would drop it). Until the bypass is in
 place, Fireflies' **Test Webhook** gets Cloudflare's sign-in page instead of
 the Engine, and the account page keeps saying "Waiting for the first
 delivery". The Engine calls
@@ -621,7 +637,7 @@ skips that account on its own (plugin 0.6.0).
 
 **After 0077 (names on pages).** An Engine set up before 0077 stored the
 owner's email as their display name, so pages say "the owner". Open
-**Staff & settings > People**, card **Your name**, and set the name used on
+**Settings > People and topics**, card **Your name**, and set the name used on
 pages (for example your first name). New curation uses it at once; pages
 already written keep their words until you ask Claude to fix them with
 `update_page`.
@@ -647,7 +663,7 @@ What holds what, and how it is protected:
 | People, topic grants | The database only | Supabase backups |
 | Review decisions (what is approved) | The database only | Supabase backups |
 | The issue log, run events | The database only | Supabase backups |
-| Sign-in settings | The database; the originals are in Cloudflare | Can be stored again with `kbe access adopt` |
+| Sign-in settings | The database; the originals are in Cloudflare | Can be stored again with `qbe access adopt` |
 | Secrets | The owner's password manager, the DigitalOcean dashboard | The owner's password manager |
 
 Supabase backs up a project's database on a schedule that depends on the
@@ -658,20 +674,31 @@ database backup is for.
 To keep an extra copy of the people and grants as text:
 
 ```
-python -m kbe people list --json
+python -m qbe people list --json
 ```
 
 The output has names and emails but no secret. Store it somewhere private.
+
+### What the nightly GitHub backup holds
+
+| It holds | It does NOT hold |
+|---|---|
+| Every page, as plain files that open in Obsidian: title, shelf (folder), key, fields, links and text | People and their topic grants |
+| An `index.md` and a short `log.md` (recent changes by title) | Review decisions (what was approved or refused) |
+| | The issue log and run events |
+| | Page history, and the day-to-the-minute of created and updated |
+
+What it does not hold is in the database backup only (Supabase backups, above).
 
 ### The nightly GitHub backup
 
 The Engine owner can have every page written to one **private** GitHub
 repository each night (`/setup/backup`). The files open as an Obsidian
-vault: one Markdown file per page named by its title, a folder per drawer,
+vault: one Markdown file per page named by its title, a folder per shelf,
 the header as frontmatter (`title`, `aliases`, `description`, `type`, `key`,
-`owner`, `topics`, `status`, `tags`, `related`, `sources`, the drawer's
+`owner`, `topics`, `status`, `tags`, `related`, `sources`, the shelf's
 fields), links written as `[[Title]]`, and a generated `index.md` (pages by
-drawer) and `log.md` (recent changes). A rename is a file move in the same
+shelf) and `log.md` (recent changes). A rename is a file move in the same
 commit.
 
 - **One way.** The database always wins. The whole branch is rewritten from
@@ -690,6 +717,12 @@ commit.
   the run due and wakes the curator the way the Timer screen's test does (a
   backup that is already running is left alone). Without a saved timer it
   waits for the next timer run.
+- **The light.** The owner sees one line about it, and nobody else does:
+  on Home (only when something is wrong: the backup is off, the last run
+  failed, or no good run in 48 hours), above the steps on Updates (always;
+  when it is not green it adds "Run a backup before you update."), and as a
+  row on Health. A failed read of the backup shows nothing on Home and
+  "Backup state could not be read." on the other two.
 - **The screen.** Every save (token, repository settings, Back up now)
   returns to `/setup/backup` with a short notice ("Token saved", "Backup
   settings saved", "Backup started", or the error with the other fields
@@ -701,15 +734,23 @@ commit.
   `fireflies_id` on a meeting (never over a field of the same name). A field
   that shares a header line's name is written `field_<name>`.
 
+- **Your layout.** If you saved a layout (Settings > Layouts), the vault also
+  holds one file, `engine-layout.json`: your own shelves, the fields,
+  sections and names you changed, the "when to make a page" lines, the house
+  style note and the version number. It holds only what you typed on the
+  Layouts screen: no email address, no secret, no page text and no history
+  (who changed what stays in the Engine). It is written only once a layout
+  exists, so an Engine that never used Layouts has no such file.
+
 ### Restoring pages from the backup
 
 Restore one person at a time from a checkout of the backup repository.
-Apply migration 0078 first (Database screen, or `python -m kbe db migrate`):
+Apply migration 0078 first (Database screen, or `python -m qbe db migrate`):
 without it a restore stops at its first page and says so.
 
 ```
-python -m kbe pages import <checkout> --owner person@example.com --from-backup
-python -m kbe pages import <checkout> --owner person@example.com --from-backup --keep-topics --apply
+python -m qbe pages import <checkout> --owner person@example.com --from-backup
+python -m qbe pages import <checkout> --owner person@example.com --from-backup --keep-topics --apply
 ```
 
 The first command only reports: how many of that person's pages it would
@@ -718,7 +759,7 @@ person's page never stands in for theirs), and what is not carried over.
 `--apply` (after a yes; `--yes` to skip the question) files them. A key the
 person already holds is left alone, so a second run only adds what is
 missing. Run it again with each person's `--owner` to restore everyone.
-A plain `kbe pages import` of a backup checkout is refused.
+A plain `qbe pages import` of a backup checkout is refused.
 
 What a restore keeps, page by page:
 
@@ -745,8 +786,44 @@ What a restore does not bring back, because the backup does not hold it:
   decisions, the issue log, run events, source items and the index. These
   live only in the database, so they come back only from a **Supabase
   backup** (see the table above); the index is rebuilt by the jobs. Add the
-  people and grants first (`kbe people add`, `kbe people grant`), then
+  people and grants first (`qbe people add`, `qbe people grant`), then
   restore their pages.
+
+### Leaving, or moving to a new Engine
+
+The backup repository is yours and is plain files: you do not need this
+Engine to read it. Open it in Obsidian, or any editor, whatever happens to
+the Engine.
+
+To bring the pages into a fresh Engine:
+
+1. Set the new Engine up, and sign in as its owner. On **Settings > Database**
+   apply every update (a restore needs migration 0078).
+2. Add each person and their topics again, by hand: `python -m qbe people add`
+   and `python -m qbe people grant`. A backup does not carry people or grants.
+3. If the backup has `engine-layout.json`, put the layout back first, so the
+   shelves exist when the pages arrive. As the Engine owner, ask Claude to
+   "preview the layout in engine-layout.json" (the `admin_layout_preview` tool
+   takes its `layout` part), look at the changes, and say yes to
+   `admin_layout_apply`. The same can be done by hand on Settings > Layouts.
+   The restore below also reads this file, so pages on your own shelves come
+   back with their keys even before the layout is applied.
+4. For each person, from a checkout of the backup repository:
+
+```
+python -m qbe pages import <checkout> --owner person@example.com --from-backup
+python -m qbe pages import <checkout> --owner person@example.com --from-backup --keep-topics --apply
+```
+
+The first command only reports. The second files the pages; running it
+again adds nothing.
+
+What you must set up again by hand: the people and what each may read, the
+sources (Gmail, Fireflies, Drive and the rules for them), the model key,
+the backup repository and token, the timer, and the Cloudflare sign-in. What
+you will not get back from a page backup: review decisions, the issue log,
+page history, the reviewed dates and the index (it is rebuilt by the
+curator). If you want those too, keep a Supabase database backup as well.
 
 ## Importing an existing wiki
 
@@ -756,13 +833,13 @@ first (from the Database screen): 0074 lets the import keep dates and link
 attendees; 0079 keeps every meeting of a recurring series (see below).
 
 ```
-python -m kbe pages import ~/path/to/wiki --owner person@example.com
-python -m kbe pages import ~/path/to/wiki --owner person@example.com --map import-map.yaml
-python -m kbe pages import ~/path/to/wiki --owner person@example.com --map import-map.yaml --topic consulting --apply
+python -m qbe pages import ~/path/to/wiki --owner person@example.com
+python -m qbe pages import ~/path/to/wiki --owner person@example.com --map import-map.yaml
+python -m qbe pages import ~/path/to/wiki --owner person@example.com --map import-map.yaml --topic consulting --apply
 ```
 
 The first command only reads the folder and reports: how many pages per
-drawer, the key each gets, which keys fell back (a person page with no
+shelf, the key each gets, which keys fell back (a person page with no
 `email`, an organisation with no `domain` or `website`, a meeting with no id),
 which files are skipped, merged or split into parts and why, how meeting attendees
 link, the `--map` entries, how many pages keep their dates, and which
@@ -770,7 +847,7 @@ frontmatter keys are not carried over. `--json` lists everything. `--apply`
 (after a yes; `--yes` to skip the question) saves them over the direct
 database connection (`KBE_DATABASE_URL`).
 
-- `type` picks the drawer (`person` -> people, `meeting` -> meetings,
+- `type` picks the shelf (`person` -> people, `meeting` -> meetings,
   `company` -> organisations, `retrospective` -> playbooks, ...), else the
   folder name. Files that map to no drawer are skipped and listed (or
   refiled with `--map`).
@@ -796,7 +873,7 @@ database connection (`KBE_DATABASE_URL`).
   transcript, or two files for one meeting combined) becomes linked parts of
   at most 190,000 characters each, cut at line ends. Part 1 keeps the
   page's key, title and fields. Parts 2, 3, ... are "<title> (part 2)" and
-  so on, with a key of their own by the drawer's rule (a meeting part's key
+  so on, with a key of their own by the shelf's rule (a meeting part's key
   is its date and title, never the meeting id, so it cannot merge into part
   1), and the same dates, tags and topics. Each part ends with
   `> Continued in [[key|next title]]` and the next starts with
@@ -804,7 +881,7 @@ database connection (`KBE_DATABASE_URL`).
   page. Joined without those lines, the parts are the original text exactly.
   The dry run lists each one (`notes/Long call.md -> 3 parts`). A backup
   of split parts restores to the same parts (`--from-backup`).
-- **Other frontmatter.** A drawer's own fields are kept (from any entity
+- **Other frontmatter.** A shelf's own fields are kept (from any entity
   template; `company` / `organization` / `org` fill `organisation`).
   `summary` fills an empty `description`, and a meeting's `fireflies_id` is
   kept in its sources as well as its key. Everything else is listed in the
@@ -813,10 +890,10 @@ database connection (`KBE_DATABASE_URL`).
   what is new. Nothing is overwritten. People and organisations are saved
   first, so the meetings that follow can link to them.
 - **Matching an existing page.** A page whose key the person does not
-  hold yet is checked against their other pages in the same drawer: by a
+  hold yet is checked against their other pages in the same shelf: by a
   known address or domain, then by name or alias. A match is reported
   (`matched <file>: <key> is your page <other key> (name)`) and nothing is
-  made. **Meetings are never matched by name.** In any drawer whose
+  made. **Meetings are never matched by name.** In any shelf whose
   template key rule is `source_id` (meetings), a page is the same page only
   under the same key: the meeting id, or for a meeting with no id the same
   date-and-title key. A weekly "Pat / Sam sync-up" with a new meeting id
@@ -865,7 +942,7 @@ create:                            # pages with no wiki file
   title as an alias, and the earliest created and latest updated date. A
   merge into a file that is itself merged, or into itself, is refused.
 - A `create:` entry needs a `name` and a `domain` (or `key` for another
-  drawer). A key already taken by a file is skipped and listed.
+  shelf). A key already taken by a file is skipped and listed.
 - Every problem in the file is listed at once, before anything is read.
 
 ## Server mode (the Python pullers)
@@ -876,17 +953,17 @@ service. The Python pullers in `pullers/` (wiki repo, Drive, Fireflies,
 Gmail on a schedule) are **server mode**, off by default:
 
 - the "Deploy to DigitalOcean" button never creates puller jobs;
-- `python -m kbe deploy render` adds them only with `--server-mode` (one
+- `python -m qbe deploy render` adds them only with `--server-mode` (one
   scheduled job per source enabled in the config). The choice is remembered
   for the next render; `--no-server-mode` turns it off again.
 
-To turn server mode on for an Engine deployed with `kbe deploy`:
+To turn server mode on for an Engine deployed with `qbe deploy`:
 
 ```
-python -m kbe deploy render --server-mode
-python -m kbe deploy apply --dry-run
-python -m kbe deploy apply
-python -m kbe deploy secrets push
+python -m qbe deploy render --server-mode
+python -m qbe deploy apply --dry-run
+python -m qbe deploy apply
+python -m qbe deploy secrets push
 ```
 
 The jobs need their own secrets (the model key and each source's
@@ -898,29 +975,29 @@ removes the jobs (`deploy apply` asks before it deletes a live component).
 ### The database is lost, everything else is intact
 
 1. Restore the Supabase backup if there is one. Then run
-   `python -m kbe db migrate --dry-run` to confirm nothing is pending, and
-   `python -m kbe verify`.
+   `python -m qbe db migrate --dry-run` to confirm nothing is pending, and
+   `python -m qbe verify`.
 2. With no backup, build a new database:
 
    ```
-   python -m kbe db migrate
-   python -m kbe db expose-schema
-   python -m kbe db deploy-functions
-   python -m kbe config apply <knowledge repo>/.kb-engine/engine.yaml
+   python -m qbe db migrate
+   python -m qbe db expose-schema
+   python -m qbe db deploy-functions
+   python -m qbe config apply <knowledge repo>/.kb-engine/engine.yaml
    ```
 
    Mint the embed token again and enter it in the dashboard
-   (`python -m kbe tokens mint --embed --write-env --clipboard`: the token
+   (`python -m qbe tokens mint --embed --write-env --clipboard`: the token
    goes into the local env file and onto the clipboard, and is not printed).
    Store the sign-in settings again. Their values are in the Cloudflare
    dashboard: the team domain, and the AUD tag of each of the two
    applications.
 
    ```
-   python -m kbe access adopt --team-domain https://<team>.cloudflareaccess.com --aud <AUD> --status-aud <AUD> --host engine.example.com --level people --dry-run
+   python -m qbe access adopt --team-domain https://<team>.cloudflareaccess.com --aud <AUD> --status-aud <AUD> --host engine.example.com --level people --dry-run
    ```
 
-   Add the people and grants again (`kbe people add`, `kbe people grant`).
+   Add the people and grants again (`qbe people add`, `qbe people grant`).
    The jobs rebuild the index on their next runs. Review decisions are not
    rebuilt: everything is unreviewed again.
 
@@ -930,31 +1007,31 @@ removes the jobs (`deploy apply` asks before it deletes a live component).
 ### The app is lost
 
 ```
-python -m kbe deploy render
-python -m kbe deploy apply
+python -m qbe deploy render
+python -m qbe deploy apply
 ```
 
 With no app id in local state this creates a new app. Enter every secret
 again. The new app has a new address of its own, so the DNS record must
-point at it: reopen setup (`kbe access reopen`) and run the setup page, or
-change the CNAME in Cloudflare by hand. (`kbe access setup` is for an Engine
+point at it: reopen setup (`qbe access reopen`) and run the setup page, or
+change the CNAME in Cloudflare by hand. (`qbe access setup` is for an Engine
 that has no sign-in yet; here sign-in exists, so the page is the way.)
 
 ### The owner's machine is lost
 
 Clone this repository and the knowledge repo again. Make a new `.env` from
 `.env.example`. The local state file is gone; pass `--app-id`, `--path` and
-`--as` where a command asks, or run `kbe deploy status --app-id <id>` and
-`kbe config apply` once to record them again. Rotate any secret that was
+`--as` where a command asks, or run `qbe deploy status --app-id <id>` and
+`qbe config apply` once to record them again. Rotate any secret that was
 only on that machine.
 
 ## Removing a deployment
 
 There is no single command. In this order:
 
-1. **Support access**, if on: `python -m kbe support disable`.
+1. **Support access**, if on: `python -m qbe support disable`.
 2. **The app:** `doctl apps delete <app id>` (the id is shown by
-   `python -m kbe deploy status`). Billing for the app stops.
+   `python -m qbe deploy status`). Billing for the app stops.
 3. **Cloudflare**, in the dashboard: the applications `KB Engine: <host>`
    and `KB Engine admin pages: <host>`, the rules
    `KB Engine sign-in: <host>` and `KB Engine administrators: <host>`, and

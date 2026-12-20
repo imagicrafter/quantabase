@@ -212,7 +212,7 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<AutoUpdateRes
     return { code: 1, outcome: "failed", applied: extra.applied ?? [], ...(extra.failedFile ? { failedFile: extra.failedFile } : {}) };
   };
   if (!parsed.ok) return fail(parsed.reason);
-  if (deps.kbSchema !== SCHEMA) return fail(`automatic updates cover the default schema only. For KB_SCHEMA=${deps.kbSchema} use \`kbe db migrate\`.`);
+  if (deps.kbSchema !== SCHEMA) return fail(`automatic updates cover the default schema only. For KB_SCHEMA=${deps.kbSchema} use \`qbe db migrate\`.`);
   if (!deps.files) return fail("this image was built without supabase/migrations, so it has nothing to apply.");
   let client: PgClientLike;
   try {

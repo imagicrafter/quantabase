@@ -15,12 +15,25 @@ const { createMcpServer, authContextStore } =
 const READER = { sub: "sub-reader", email: "rita@example.com" };
 const ADMIN_TOOLS = [
   "add_ticket_note",
+  "admin_add_agent",
+  "admin_add_page_rule",
   "admin_add_person",
   "admin_deactivate_person",
+  "admin_delete_page_rule",
+  "admin_delete_page",
   "admin_grant_topic",
+  "admin_item_left_out",
+  "admin_layout_apply",
+  "admin_layout_get",
+  "admin_layout_preview",
+  "admin_layout_restore",
   "admin_list_issues",
+  "admin_list_page_rules",
   "admin_list_people",
   "admin_reactivate_person",
+  "admin_recurate_item",
+  "admin_refetch_meeting",
+  "admin_restore_page",
   "admin_revoke_topic",
   "get_ticket",
   "list_tickets",
@@ -44,7 +57,20 @@ const EVERYONE_TOOLS = [
   "who_knows",
 ];
 
-async function connect(options?: { isAdmin?: boolean }) {
+const AGENT_TOOLS = [
+  "find_entity",
+  "get_document",
+  "get_entity_schema",
+  "get_wiki_page",
+  "list_entities",
+  "related",
+  "search",
+  "who_knows",
+];
+
+type Opts = { isAdmin?: boolean; readOnly?: boolean };
+
+async function connect(options?: Opts) {
   const server = createMcpServer("instructions", options);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "0" });
@@ -52,7 +78,7 @@ async function connect(options?: { isAdmin?: boolean }) {
   return client;
 }
 
-async function toolNames(options?: { isAdmin?: boolean }): Promise<string[]> {
+async function toolNames(options?: Opts): Promise<string[]> {
   const client = await connect(options);
   const { tools } = await client.listTools();
   return tools.map((t) => t.name).sort();
@@ -65,6 +91,11 @@ describe("tool list per caller", () => {
     expect(await toolNames()).toEqual(EVERYONE_TOOLS);
     expect(await toolNames({})).toEqual(EVERYONE_TOOLS);
     expect(await toolNames({ isAdmin: false })).toEqual(EVERYONE_TOOLS);
+  });
+
+  it("an agent login gets the read tools only: no writes, no admin tools", async () => {
+    expect(await toolNames({ readOnly: true })).toEqual(AGENT_TOOLS);
+    expect(await toolNames({ readOnly: true, isAdmin: true })).toEqual(AGENT_TOOLS);
   });
 
   it("lists the admin tools for an administrator", async () => {

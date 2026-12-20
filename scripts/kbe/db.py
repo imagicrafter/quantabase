@@ -1,10 +1,10 @@
-"""`kbe db` -- migrations and the embed function.
+"""`qbe db` -- migrations and the embed function.
 
-    kbe db migrate [--schema NAME] [--dry-run] [--accept-changed FILE ...]
-    kbe db adopt --through 0028 [--force] [--dry-run]
-    kbe db deploy-functions [--project-ref REF] [--dry-run]
-    kbe db expose-schema [--project-ref REF] [--dry-run]   (see expose.py)
-    kbe db render FILE [--schema NAME]
+    qbe db migrate [--schema NAME] [--dry-run] [--accept-changed FILE ...]
+    qbe db adopt --through 0028 [--force] [--dry-run]
+    qbe db deploy-functions [--project-ref REF] [--dry-run]
+    qbe db expose-schema [--project-ref REF] [--dry-run]   (see expose.py)
+    qbe db render FILE [--schema NAME]
 """
 
 from __future__ import annotations
@@ -122,14 +122,14 @@ def adopt(
         raise KbeError(
             f'This database has no schema "{executor.schema}", so there is nothing '
             f"to adopt. Check {schema.SCHEMA_ENV_VAR} in your local env file, or run "
-            "`kbe db migrate` to build it."
+            "`qbe db migrate` to build it."
         )
     existing = _recorded(executor)
     if existing and not force:
         raise KbeError(
             f"This database already has {len(existing)} recorded migration(s), so "
             "it has been adopted or migrated before. Nothing was changed. Use "
-            "`kbe db migrate` to bring it up to date, or --force to record again."
+            "`qbe db migrate` to bring it up to date, or --force to record again."
         )
     if dry_run:
         for item in chosen:
@@ -140,7 +140,7 @@ def adopt(
     executor.record(chosen)
     out(
         f"Recorded {len(chosen)} migration(s) through {through:04d} as already "
-        "applied. None were run. Next: kbe db migrate"
+        "applied. None were run. Next: qbe db migrate"
     )
     return 0
 
@@ -352,7 +352,7 @@ def _register_render(commands: argparse._SubParsersAction) -> None:
         "render",
         help="print a SQL file as it would be applied to your schema",
         description="Print a SQL file with the schema name changed to yours, exactly "
-        "as `kbe db migrate` would send it. With the default schema the file is "
+        "as `qbe db migrate` would send it. With the default schema the file is "
         "printed as written. Changes nothing.",
     )
     show.add_argument("file", metavar="FILE", help="a .sql file written for the default schema")

@@ -114,7 +114,7 @@ describe("the update itself", () => {
     expect(JSON.stringify(result)).not.toContain(MGMT_TOKEN);
   });
 
-  it("refuses a non-default schema (kbe db migrate does those)", async () => {
+  it("refuses a non-default schema (qbe db migrate does those)", async () => {
     const fake = createFakeSupabase();
     const result = await runDbUpdate({ mgmt: createMgmt(MGMT_TOKEN, REF, fake.fetch), files: FILES, kbSchema: "kb_acme" });
     expect(result.ok).toBe(false);
@@ -265,7 +265,7 @@ describe("/setup/database after sign-in", () => {
   it("says plainly when this app cannot update its own database", async () => {
     const w = world({ database: false });
     const html = await (await w.http.get("/setup/database", ASSERT.owner)).text();
-    expect(html).toContain("kbe db migrate");
+    expect(html).toContain("qbe db migrate");
     expect(html).not.toContain('name="access_token"');
   });
 

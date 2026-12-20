@@ -1,7 +1,7 @@
-"""`kbe access add-bypass` -- add the two bypass applications to an Engine whose
+"""`qbe access add-bypass` -- add the two bypass applications to an Engine whose
 sign-in is already set up, without running the whole setup again.
 
-    kbe access add-bypass [--token-file PATH] [--legacy-format]
+    qbe access add-bypass [--token-file PATH] [--legacy-format]
                           [--replace] [--dry-run] [--yes] [--via auto|api|db]
 
 Two paths must skip Cloudflare sign-in, because what calls them cannot sign in:
@@ -28,7 +28,7 @@ that name that differs is rewritten; an application for that path that this
 setup did not make is only taken over with --replace. --dry-run reads
 Cloudflare and says what it would do, and changes nothing.
 
-THE TOKEN. As for `kbe access setup`: it is read from the clipboard or
+THE TOKEN. As for `qbe access setup`: it is read from the clipboard or
 --token-file, never shown, never stored, and only sent to api.cloudflare.com
 (cloudflare_api.py). The stored sign-in settings are read and never changed.
 """
@@ -190,7 +190,7 @@ def login_method_for(client: cloudflare_api.Client, account_id: str) -> str:
         if isinstance(item, Mapping) and item.get("type") == "onetimepin" and isinstance(item.get("id"), str):
             return item["id"]
     raise KbeError("This Cloudflare account has no one-time PIN login, so sign-in was not set "
-                   "up here. Run `python -m kbe access reopen` and the setup page instead.")
+                   "up here. Run `python -m qbe access reopen` and the setup page instead.")
 
 
 @dataclass(frozen=True)
@@ -284,7 +284,7 @@ def carry_out(client: cloudflare_api.Client, account_id: str, host: str, login_i
 
 
 def _say_token(ctx: Context, host: str, src: token_input.Source) -> None:
-    ctx.out("This needs a one-time Cloudflare API token, the same kind `kbe access setup` uses:")
+    ctx.out("This needs a one-time Cloudflare API token, the same kind `qbe access setup` uses:")
     ctx.out(f"  {cloudflare_token_link.link()}")
     for line in cloudflare_token_link.BY_HAND:
         ctx.out(f"  - {line.format(host=host)}")
@@ -311,7 +311,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
     store = config_store.choose(values, args.via, ctx.runner)
     status = access.read_status(store)
     if not access.has_sign_in(status):
-        raise KbeError("This Engine has no sign-in yet. `python -m kbe access setup` makes "
+        raise KbeError("This Engine has no sign-in yet. `python -m qbe access setup` makes "
                        "the bypass applications with everything else.")
     host = str(status["access"]["host"])
     src = token_input.source(ctx, args.token_file, args.legacy_format)

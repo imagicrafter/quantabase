@@ -1,4 +1,4 @@
-"""The optional `--map` file of `kbe pages import`: refile, merge, create.
+"""The optional `--map` file of `qbe pages import`: refile, merge, create.
 
     files:
       "companies/Acme.md":                 # a path in the wiki folder

@@ -31,6 +31,8 @@ export type FilterWant = string | number | boolean | Range;
 
 export type ViewGroupBy = {
   readonly field: string;
+  /** The field's plain label, for the empty group ("No stage set"). */
+  readonly label: string;
   readonly order: readonly string[];
   readonly closed: readonly string[];
 };
@@ -215,7 +217,7 @@ export function fieldMatches(value: unknown, want: FilterWant, today: string): b
 function groupBy(def: DrawerDef, field: string, values: readonly string[] | undefined): ViewGroupBy {
   const single = def.key_rule.anchor?.single_open;
   const closed = single && single.field === field ? single.closed : [];
-  return { field, order: values ?? [], closed };
+  return { field, label: def.fields.find((f) => f.name === field)?.label ?? viewLabel(field), order: values ?? [], closed };
 }
 
 export function viewPlans(def: DrawerDef): ViewPlan[] {
@@ -225,7 +227,7 @@ export function viewPlans(def: DrawerDef): ViewPlan[] {
     const desc = lv.desc === true;
     return {
       name: lv.name,
-      label: viewLabel(lv.name),
+      label: lv.label ?? viewLabel(lv.name),
       ...(lv.filter ? { group: groupBy(def, lv.filter, filterField?.values) } : {}),
       ...(lv.sort ? { sort: lv.sort } : {}),
       ...(sortKind ? { sortKind } : {}),
@@ -254,7 +256,7 @@ export function groupRank(g: ViewGroupBy, value: unknown): number {
 }
 
 function groupLabel(g: ViewGroupBy, value: string | null): string {
-  return value === null ? `No ${g.field.replace(/[_-]+/g, " ")}` : viewLabel(value);
+  return value === null ? `No ${g.label.toLowerCase()} set` : viewLabel(value);
 }
 
 /** Run a view over rows: one group (no group field) or one per value, in order. */
@@ -280,7 +282,8 @@ export function runView<T>(
   return values.map((value) => ({
     value,
     label: groupLabel(g, value),
-    closed: value !== null && g.closed.includes(value),
+    // The group with no value is closed by default, like the values that close a page.
+    closed: value === null || g.closed.includes(value),
     rows: sorted.filter((r) => valueOf(r) === value),
   }));
 }

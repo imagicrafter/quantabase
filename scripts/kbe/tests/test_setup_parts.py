@@ -1,4 +1,4 @@
-"""The parts `kbe access setup` is made of: the wait, the spec, the app's answers, the token."""
+"""The parts `qbe access setup` is made of: the wait, the spec, the app's answers, the token."""
 
 from __future__ import annotations
 

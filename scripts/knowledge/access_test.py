@@ -11,14 +11,14 @@ refactor silently breaks.
 TWO WAYS TO RUN IT
 ------------------
     python -m knowledge.access_test --roles-only
-        What `kbe verify` runs (verification.role-boundary-suite). Asks the
+        What `qbe verify` runs (verification.role-boundary-suite). Asks the
         REST API as the anonymous role and as the service's role and checks
         both are refused. Needs no token, no service-role key, no document.
 
     python -m knowledge.access_test
         The full suite, for an Engine that has content: it also searches as
         the owner and as a person with no grants. It needs a token for each
-        in the local env file (`python -m kbe tokens mint --handle <owner>
+        in the local env file (`python -m qbe tokens mint --handle <owner>
         --write-env` and `--embed --write-env`), the service-role key, and a
         document in a sensitive topic. On a new Engine the same property is
         proved without any of that by the `token-path-suite` check in
@@ -540,7 +540,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--roles-only", action="store_true",
         help="only the role checks (anon is refused; kb_engine reads no table). Needs no "
-        "token, no service-role key and no document: this is what `kbe verify` runs.",
+        "token, no service-role key and no document: this is what `qbe verify` runs.",
     )
     args = parser.parse_args(argv)
 

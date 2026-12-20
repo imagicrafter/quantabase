@@ -1,4 +1,4 @@
-"""One version: the VERSION file, the `kbe` command and the service agree."""
+"""One version: the VERSION file, the `qbe` command and the service agree."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def test_kbe_reports_the_version_file(capsys):
         cli.main(["--version"])
     except SystemExit:
         pass
-    assert capsys.readouterr().out.strip() == f"kbe {_version()}"
+    assert capsys.readouterr().out.strip() == f"qbe {_version()}"
 
 
 def test_the_service_package_has_the_same_version():

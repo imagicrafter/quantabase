@@ -5,7 +5,7 @@
   * the service, with its secrets declared and never given a value;
   * in SERVER MODE only, one scheduled job per source that is enabled in the
     Engine config (the Python pullers). Server mode is off unless asked for
-    (`kbe deploy render --server-mode`); without it the spec has the service
+    (`qbe deploy render --server-mode`); without it the spec has the service
     alone, as the "Deploy to DigitalOcean" button does (.do/deploy.template.yaml);
   * with `db_auto_update`, the PRE_DEPLOY job that applies pending database
     migrations before each deploy (`.do/migrate-job.yaml`, the same snippet a
@@ -53,22 +53,22 @@ _SECRET_SOURCES = {
     "SUPABASE_URL": "Supabase dashboard -> Project Settings -> API -> Project URL",
     "SUPABASE_ANON_KEY": "Supabase dashboard -> Project Settings -> API -> anon key",
     "SUPABASE_JWT_SECRET": "Supabase dashboard -> Project Settings -> API -> JWT secret",
-    "EMBED_TOKEN": "`python -m kbe tokens mint --embed --clipboard` "
+    "EMBED_TOKEN": "`python -m qbe tokens mint --embed --clipboard` "
                    "(the service's own principal)",
-    "SETUP_CODE": "`python -m kbe access setup` sets it by itself (for the setup page "
-                  "instead: `python -m kbe access init --clipboard`)",
+    "SETUP_CODE": "`python -m qbe access setup` sets it by itself (for the setup page "
+                  "instead: `python -m qbe access init --clipboard`)",
     "KNOWLEDGE_EMBED_URL": "https://<project-ref>.supabase.co/functions/v1/embed "
-                           "(after `python -m kbe db deploy-functions`)",
-    "KNOWLEDGE_EMBED_TOKEN": "the same value as EMBED_TOKEN (`python -m kbe tokens mint "
+                           "(after `python -m qbe db deploy-functions`)",
+    "KNOWLEDGE_EMBED_TOKEN": "the same value as EMBED_TOKEN (`python -m qbe tokens mint "
                              "--embed --write-env` also puts it in your local env file)",
     "DO_INFERENCE_KEY": "DigitalOcean -> serverless inference -> model access key",
     "ANTHROPIC_API_KEY": "Anthropic console -> API keys",
     "GITHUB_TOKEN": "GitHub -> fine-grained token for the knowledge repo only "
                     "(contents: read and write)",
-    "DRIVE_TOKEN_JSON_B64": "`python -m kbe sources drive auth` (the Drive token)",
-    "DRIVE_TOKEN_CLIENT_JSON_B64": "`python -m kbe sources drive auth` (the OAuth client)",
+    "DRIVE_TOKEN_JSON_B64": "`python -m qbe sources drive auth` (the Drive token)",
+    "DRIVE_TOKEN_CLIENT_JSON_B64": "`python -m qbe sources drive auth` (the OAuth client)",
     "FIREFLIES_API_KEY": "Fireflies -> Settings -> MCP & API -> Developer Settings -> API Key (do not regenerate)",
-    "GMAIL_TOKEN_JSON_B64": "`python -m kbe sources gmail auth` (the Gmail sign-in, read-only)",
+    "GMAIL_TOKEN_JSON_B64": "`python -m qbe sources gmail auth` (the Gmail sign-in, read-only)",
     DB_URL_KEY: "Supabase dashboard -> Connect -> Session pooler (port 5432, with the database "
                 "password); optional: unset, the migrate-db job does nothing",
 }
@@ -168,7 +168,7 @@ def _check(inputs: Inputs) -> None:
     if inputs.db_auto_update and inputs.schema and inputs.schema != DEFAULT_SCHEMA:
         raise UsageError(
             "Automatic database updates cover the default schema only. For "
-            f"{SCHEMA_ENV_VAR}={inputs.schema} leave them off and use `kbe db migrate`."
+            f"{SCHEMA_ENV_VAR}={inputs.schema} leave them off and use `qbe db migrate`."
         )
 
 
@@ -298,7 +298,7 @@ def _migrate_job(inputs: Inputs, path: Path | None = None) -> dict[str, Any]:
         raise KbeError(f"The migrate job snippet {path or MIGRATE_JOB_PATH} is not usable.") from error
     rest = {k: v for k, v in copy.deepcopy(dict(job)).items() if k not in ("git", "github")}
     # The snippet carries a placeholder for the owner to replace; a rendered
-    # spec declares secrets with no value (`kbe deploy secrets push` sets them).
+    # spec declares secrets with no value (`qbe deploy secrets push` sets them).
     envs = [
         {k: v for k, v in dict(e).items() if not (e.get("type") == "SECRET" and k == "value")}
         for e in rest.get("envs", [])

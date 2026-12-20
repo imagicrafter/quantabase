@@ -1,6 +1,6 @@
-"""`kbe env check` -- the shape of each line of the local env file.
+"""`qbe env check` -- the shape of each line of the local env file.
 
-    kbe env check
+    qbe env check
 
 For every name in the env file, and every name the example file has that the
 env file lacks, it says one of: set, empty, still the example placeholder,
@@ -41,14 +41,14 @@ WHEN: Mapping[str, tuple[str, str]] = {
     "SUPABASE_JWT_SECRET": (NOW, ""),
     "KBE_DATABASE_URL": (NOW, ""),
     "KNOWLEDGE_EMBED_URL": (NOW, ""),
-    "KNOWLEDGE_EMBED_TOKEN": (LATER, "written by `kbe tokens mint --embed --write-env`"),
+    "KNOWLEDGE_EMBED_TOKEN": (LATER, "written by `qbe tokens mint --embed --write-env`"),
     "DO_INFERENCE_KEY": (LATER, "when the summary model runs on DigitalOcean"),
     "ANTHROPIC_API_KEY": (LATER, "only when the summary model runs on Anthropic"),
     "GITHUB_TOKEN": (LATER, "the wiki source"),
     "FIREFLIES_API_KEY": (LATER, "the meetings source"),
-    "DRIVE_TOKEN_JSON_B64": (LATER, "from `kbe sources drive auth`"),
-    "DRIVE_TOKEN_CLIENT_JSON_B64": (LATER, "from `kbe sources drive auth`"),
-    "GMAIL_TOKEN_JSON_B64": (LATER, "from `kbe sources gmail auth`, only when Gmail is on"),
+    "DRIVE_TOKEN_JSON_B64": (LATER, "from `qbe sources drive auth`"),
+    "DRIVE_TOKEN_CLIENT_JSON_B64": (LATER, "from `qbe sources drive auth`"),
+    "GMAIL_TOKEN_JSON_B64": (LATER, "from `qbe sources gmail auth`, only when Gmail is on"),
 }
 _PERSON_TOKEN_PREFIX = "KNOWLEDGE_TOKEN_"
 
@@ -56,7 +56,7 @@ _PERSON_TOKEN_PREFIX = "KNOWLEDGE_TOKEN_"
 def when(name: str) -> tuple[str, str]:
     """(now | later | optional, a short note) for one name."""
     if name.startswith(_PERSON_TOKEN_PREFIX):
-        return LATER, "written by `kbe tokens mint --write-env`"
+        return LATER, "written by `qbe tokens mint --write-env`"
     return WHEN.get(name, (OPTIONAL, ""))
 
 

@@ -73,7 +73,7 @@ jobs:
           git config --global user.email ci@example.com
           git config --global user.name ci
       # access_test.py is a live-database acceptance suite (it needs real
-      # credentials); it runs from `kbe verify`, not in CI.
+      # credentials); it runs from `qbe verify`, not in CI.
       - run: python -m pytest scripts pullers -q --ignore=scripts/knowledge/access_test.py
         env:
           PYTHONPATH: scripts:.

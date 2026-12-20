@@ -171,6 +171,21 @@ def test_new_branch_checks_only_commits_the_remote_lacks(repo: Path) -> None:
     assert hook(repo, push_stdin(repo, "feat/clean", ZERO)) == 1
 
 
+def test_commits_already_on_the_remote_are_not_checked_again(repo: Path) -> None:
+    # A commit already public on one branch (main) is not new when another
+    # branch (stable) moves to it: blocking that push would protect nothing.
+    commit(repo, "a.txt", "northwind\n", "already public")
+    _git(repo, "push", "-q", "--no-verify", "origin", "main")
+    _git(repo, "push", "-q", "--no-verify", "origin", "main~1:refs/heads/stable")
+    _git(repo, "fetch", "-q", "origin")
+    stable = _git(repo, "rev-parse", "origin/stable")
+    tip = _git(repo, "rev-parse", "HEAD")
+    assert hook(repo, f"refs/heads/main {tip} refs/heads/stable {stable}\n") == 0
+    commit(repo, "b.txt", "acme corp\n", "new")
+    tip = _git(repo, "rev-parse", "HEAD")
+    assert hook(repo, f"refs/heads/main {tip} refs/heads/stable {stable}\n") == 1
+
+
 def test_merge_commit_is_checked(repo: Path) -> None:
     _git(repo, "switch", "-q", "-c", "side")
     commit(repo, "s.txt", "acme corp\n", "side work")

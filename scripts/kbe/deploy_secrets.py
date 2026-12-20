@@ -26,7 +26,7 @@ from .deploy_merge import KINDS
 # up under its own name.
 LOCAL_NAMES = {
     # The service's embed token is the jobs' KNOWLEDGE_EMBED_TOKEN, which is
-    # what `kbe tokens mint --embed --write-env` writes.
+    # what `qbe tokens mint --embed --write-env` writes.
     "EMBED_TOKEN": "KNOWLEDGE_EMBED_TOKEN",
 }
 APP_WIDE = "(app-wide)"

@@ -4,27 +4,26 @@ import { viewPlan, type ViewPlan } from "../entities/views.js";
 import { logger } from "../log/logger.js";
 import { markHere } from "./chrome.js";
 import { UUID, readForm, safeBack, type Allowed, type ScreenDeps } from "./guard.js";
-import { appLayout, esc, hidden, sendMessage, sendPage, when } from "./html.js";
-import { drawerIcon, icon } from "./icons.js";
-import { chosenDrawers, DRAWER_ID } from "./knowledge.js";
+import { appLayout, day, esc, hidden, sendMessage, sendPage } from "./html.js";
+import { icon } from "./icons.js";
+import { homeHtml, resultsHtml, type PageLink } from "./knowledge-home.js";
+import { cellText, fieldLabel } from "./labels.js";
+import { appDrawers, DRAWER_ID } from "./knowledge.js";
 import { rowsOptionsFor, viewPaneHtml, viewTabsHtml } from "./list-views.js";
-import { renderMarkdown } from "./markdown.js";
-import { editFormHtml, lastChangeHtml, linksPanelHtml, pageViewHtml, propertiesHtml } from "./page-view.js";
-import type { DrawerQuery, Row } from "./store.js";
+import { checkedState, editFormHtml, pageViewHtml } from "./page-view.js";
+import { AppMissingFunctionError, type DrawerQuery, type Row } from "./store.js";
 import { shareHtml, shareStateOf } from "./share-view.js";
 
 /**
- * The Knowledge screens, built for thousands of pages:
+ * The Reading room screens, built for thousands of pages:
  *
- *   /app/knowledge                     drawer folders with counts (no page rows)
- *   /app/knowledge/:drawer             two panes: the drawer's pages (paged,
- *                                      sorted, searched, filtered by topic) on
- *                                      the left, the open page on the right
- *       ?page=<id>                     open a page in the right pane
- *       &mode=edit                     edit it (properties form + Markdown)
- *       &list=closed / &view=closed    collapse a pane (no script)
- *       ?lv=<name>                     run one of the drawer's list views
+ *   /app/knowledge                     shelves with counts (no page rows)
+ *   /app/knowledge/:drawer             one shelf: a full-width list (paged,
+ *                                      sorted, searched, filtered by topic)
+ *       ?lv=<name>                     run one of the shelf's list views
  *                                      (Follow up, Pipeline...; list-views.ts)
+ *       ?page=<id> [&mode=edit]        old links: redirect to the page alone
+ *   /app/pages/:id?back=<shelf>        one page, with a Back link to the list
  *   /app/open?key=...                  follow a [[link]] to your page on that key
  *   POST /app/pages/:id/pin            pin or unpin
  *   POST /app/pages/:id/reviewed       mark reviewed
@@ -44,32 +43,34 @@ const str = (v: unknown): string => (typeof v === "string" ? v : v === null || v
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 const object = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
 
-const show = (c: Context, here: string, title: string, body: string, status: 200 | 400 | 404 = 200) => {
-  markHere(c, here);
+/** `here` picks the menu item and helper line; `mark` (default `here`) is what the sidebar tree marks. */
+const show = (c: Context, here: string, title: string, body: string, status: 200 | 400 | 404 = 200, mark: string = here) => {
+  markHere(c, mark);
   return sendPage(c, status, appLayout("app", here.split("?")[0] ?? here, title, body));
 };
 
 export async function drawerFor(deps: ScreenDeps, id: string): Promise<{ all: readonly DrawerDef[]; def: DrawerDef | undefined }> {
-  const all = chosenDrawers(await deps.store.templates());
+  const all = await appDrawers(deps.store);
   return { all, def: all.find((d) => d.id === id) };
 }
 
 // ── the folders ─────────────────────────────────────────────────────────────
 
 export const knowledgeHome: Handler = async (c, me, deps) => {
-  const [chosen, tree] = await Promise.all([deps.store.templates(), deps.store.knowledgeTree(me.email)]);
+  const q = (c.req.query("q") ?? "").trim().slice(0, 100);
+  const [drawers, tree, found] = await Promise.all([
+    appDrawers(deps.store),
+    deps.store.knowledgeTree(me.email),
+    q ? deps.store.pages(me.email, q) : Promise.resolve(null),
+  ]);
   const counts = object(tree["counts"]);
-  const drawers = chosenDrawers(chosen);
-  const list = [
+  const shelves = [
     ...drawers.map((d) => ({ id: d.id, label: d.label, count: Number(counts[d.id] ?? 0) })),
     ...Object.keys(counts).filter((k) => DRAWER_ID.test(k) && !drawers.some((d) => d.id === k)).map((k) => ({ id: k, label: k, count: Number(counts[k]) })),
   ];
-  const total = list.reduce((n, f) => n + f.count, 0);
-  const tiles = list
-    .map((f) => `<li><a class="folder" href="/app/knowledge/${esc(f.id)}"><span class="folder-icon">${icon(drawerIcon(f.id), 24)}</span><span class="folder-name">${esc(f.label)}</span><span class="count">${esc(f.count)} ${f.count === 1 ? "page" : "pages"}</span></a></li>`)
-    .join("");
-  const body = `<div class="card callout"><p>${icon("bulb", 18)} ${esc(ASK_CLAUDE)}</p></div><p class="hint">${esc(total)} ${total === 1 ? "page" : "pages"} in ${esc(list.length)} drawers.</p><ul class="folders">${tiles}</ul>`;
-  return show(c, "/app/knowledge", "Knowledge", body);
+  const links = (v: unknown): PageLink[] => (Array.isArray(v) ? v.map((r) => ({ id: str(object(r)["id"]), title: str(object(r)["title"]), drawer: str(object(r)["drawer"]) })).filter((l) => UUID.test(l.id)) : []);
+  const body = found !== null ? resultsHtml(q, found, shelves, deps.timeZone) : homeHtml(ASK_CLAUDE, shelves, links(tree["pinned"]), links(tree["recent"]));
+  return show(c, "/app/knowledge", "Reading room", body);
 };
 
 // ── one drawer: list pane + viewer pane ─────────────────────────────────────
@@ -83,23 +84,22 @@ export function parseQuery(c: Context, drawer: string): DrawerQuery & { pageNo: 
   const desc = dir === undefined ? sort === "updated" : dir !== "asc";
   const sizeRaw = Number(c.req.query("size") ?? 50);
   const limit = (PAGE_SIZES as readonly number[]).includes(sizeRaw) ? sizeRaw : 50;
+  const unchecked = c.req.query("checked") === "no";
   const pageNo = Math.max(1, Math.min(10_000, Math.floor(Number(c.req.query("p") ?? 1)) || 1));
   return {
     drawer, query: q || null, topic: /^[a-z0-9][a-z0-9_-]{0,62}$/.test(topic) ? topic : null,
-    sort, desc, limit, offset: (pageNo - 1) * limit, pageNo,
+    sort, desc, limit, offset: (pageNo - 1) * limit, pageNo, unchecked,
   };
 }
 
-type View = DrawerQuery & { pageNo: number; lv: string | null; open: string | null; edit: boolean; listOpen: boolean; viewOpen: boolean };
+type View = DrawerQuery & { pageNo: number; lv: string | null };
 
 /** The drawer address with some parameters changed (null removes one). */
 export function drawerHref(v: View, change: Readonly<Record<string, string | number | null>> = {}): string {
   const base: Record<string, string | number | null> = {
-    lv: v.lv, q: v.query, topic: v.topic, sort: v.sort === "updated" ? null : v.sort,
+    lv: v.lv, q: v.query, topic: v.topic, checked: v.unchecked ? "no" : null, sort: v.sort === "updated" ? null : v.sort,
     dir: v.desc === (v.sort === "updated") ? null : v.desc ? "desc" : "asc",
     size: v.limit === 50 ? null : v.limit, p: v.pageNo === 1 ? null : v.pageNo,
-    page: v.open, mode: v.edit ? "edit" : null,
-    list: v.listOpen ? null : "closed", view: v.viewOpen ? null : "closed",
   };
   const merged = { ...base, ...change };
   const qs = Object.entries(merged)
@@ -108,6 +108,12 @@ export function drawerHref(v: View, change: Readonly<Record<string, string | num
     .join("&");
   return `/app/knowledge/${v.drawer}${qs ? `?${qs}` : ""}`;
 }
+
+/** A page's address with the address its Back link goes to. */
+export const pageAddress = (id: string, back: string): string => `/app/pages/${id}?back=${encodeURIComponent(back)}`;
+
+/** A page's own address, with the shelf address it was opened from as its Back link. */
+const pageLink = (v: View, id: string): string => pageAddress(id, drawerHref(v));
 
 /** The few columns a drawer shows besides title: its list views' fields. */
 export function listColumns(def: DrawerDef | undefined): string[] {
@@ -144,27 +150,33 @@ function tabs(v: View, def: DrawerDef | undefined): string {
   return viewTabsHtml(def, v.lv, (lv) => drawerHref({ ...v, lv, query: null, sort: "updated", desc: true, pageNo: 1 }, { mode: null }));
 }
 
-function listPane(v: View, def: DrawerDef | undefined, result: Row): string {
+/** The filter row: Not checked yet, then the topics (when there are any). */
+function chipsRow(v: View, topics: readonly string[]): string {
+  const chip = (on: boolean, href: string, label: string) => `<a class="chip link${on ? " on" : ""}" href="${esc(href)}">${label}</a>`;
+  const checked = chip(v.unchecked, drawerHref(v, { checked: v.unchecked ? null : "no", p: null }), "Not checked yet");
+  const all = topics.length === 0 ? [] : [chip(v.topic === null, drawerHref(v, { topic: null, p: null }), "All topics"), ...topics.map((t) => chip(v.topic === t, drawerHref(v, { topic: t, p: null }), esc(t)))];
+  return `<p class="chips">${[checked, ...all].join(" ")}</p>`;
+}
+
+function listPane(v: View, def: DrawerDef | undefined, result: Row, timeZone?: string): string {
   const rows = Array.isArray(result["rows"]) ? (result["rows"] as Row[]) : [];
   const total = Number(result["total"] ?? 0);
   const cols = listColumns(def);
   const topics = strs(result["topics"]);
-  const chipsHtml = topics.length === 0 ? "" : `<p class="chips">${[`<a class="chip link${v.topic === null ? " on" : ""}" href="${esc(drawerHref(v, { topic: null, p: null }))}">All topics</a>`, ...topics.map((t) => `<a class="chip link${v.topic === t ? " on" : ""}" href="${esc(drawerHref(v, { topic: t, p: null }))}">${esc(t)}</a>`)].join(" ")}</p>`;
-  const keep = (["sort", "dir", "size", "topic"] as const)
+  const chipsHtml = chipsRow(v, topics);
+  const keep = (["sort", "dir", "size", "topic", "checked"] as const)
     .map((k) => {
       const val = new URL(`http://x${drawerHref(v)}`).searchParams.get(k);
       return val ? hidden(k, val) : "";
     })
     .join("");
-  const search = `<form method="get" action="/app/knowledge/${esc(v.drawer)}" class="search-row">${keep}<label class="sr-only" for="q">Search this drawer</label><input type="search" id="q" name="q" value="${esc(v.query ?? "")}" maxlength="100" placeholder="Search ${esc(def?.label ?? v.drawer)}"><button type="submit">${icon("search", 16)}<span class="sr-only">Search</span></button></form>`;
-  const head = `<tr><th>${sortLink(v, "title", "Title")}</th><th>${sortLink(v, "key", "Key")}</th>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}<th>${sortLink(v, "updated", "Updated")}</th></tr>`;
+  const search = `<form method="get" action="/app/knowledge/${esc(v.drawer)}" class="search-row">${keep}<label class="sr-only" for="q">Search this shelf</label><input type="search" id="q" name="q" value="${esc(v.query ?? "")}" maxlength="100" placeholder="Search ${esc(def?.label ?? v.drawer)}"><button type="submit">${icon("search", 16)}<span class="sr-only">Search</span></button></form><p class="hint"><a href="/app/knowledge">Search all shelves</a></p>`;
+  const head = `<tr><th>${sortLink(v, "title", "Title")}</th>${cols.map((c) => `<th>${esc(fieldLabel(c, def?.fields))}</th>`).join("")}<th>${sortLink(v, "updated", "Updated")}</th></tr>`;
   const body = rows
     .map((r) => {
       const id = str(r["id"]);
       const fields = object(r["fields"]);
-      const cur = v.open === id;
-      const flags = `${r["stale"] === true ? ' <span class="badge warn" title="Not updated in 90 days">stale</span>' : ""}${r["summary_pending"] === true ? ' <span class="badge">summary pending</span>' : ""}`;
-      return `<tr${cur ? ' class="current"' : ""}><td><a href="${esc(drawerHref(v, { page: id, mode: null }))}"${cur ? ' aria-current="page"' : ""}>${esc(r["title"])}</a>${flags}</td><td class="mono">${esc(r["key"])}</td>${cols.map((c) => `<td>${esc(fields[c] ?? "")}</td>`).join("")}<td class="nowrap">${esc(when(r["updated_at"]).slice(0, 10))}</td></tr>`;
+      return `<tr><td><a href="${esc(pageLink(v, id))}">${esc(r["title"])}</a></td>${cols.map((c) => `<td>${esc(cellText(def?.fields.find((f) => f.name === c)?.kind, fields[c], timeZone))}</td>`).join("")}<td class="nowrap">${esc(day(r["updated_at"], timeZone))}</td></tr>`;
     })
     .join("");
   const table = rows.length === 0
@@ -173,8 +185,13 @@ function listPane(v: View, def: DrawerDef | undefined, result: Row): string {
   return `${tabs(v, def)}${search}${chipsHtml}<p class="hint">${esc(total)} ${total === 1 ? "page" : "pages"}</p>${table}${pager(v, total)}`;
 }
 
-function pane(cls: string, title: string, open: boolean, toggleHref: string, inner: string): string {
-  return `<section class="pane ${cls}${open ? "" : " closed"}"><header class="pane-head"><h2>${esc(title)}</h2><a class="pane-toggle" href="${esc(toggleHref)}">${open ? "Collapse" : "Expand"}</a></header>${open ? `<div class="pane-body">${inner}</div>` : ""}</section>`;
+/** Administrators: open Repair with this page and the item that last wrote it filled in. */
+function repairLink(p: Row): string {
+  const sources = Array.isArray(p["sources"]) ? (p["sources"] as unknown[]) : [];
+  const last = sources[sources.length - 1];
+  const item = last && typeof last === "object" ? str((last as Row)["item"]) : "";
+  const q = `page=${encodeURIComponent(str(p["id"]))}${/^[0-9a-f-]{36}$/.test(item) ? `&item=${item}` : ""}`;
+  return `<a class="button secondary" href="/setup/repair?${esc(q)}">Repair</a>`;
 }
 
 export function pageActions(me: Allowed, deps: ScreenDeps, p: Row, back: string): { pinForm: string; reviewForm: string; reindexForm: string } {
@@ -187,65 +204,50 @@ export function pageActions(me: Allowed, deps: ScreenDeps, p: Row, back: string)
   const adminCsrf = deps.csrf.token(me.email, "indexing");
   return {
     pinForm: form(`/app/pages/${id}/pin`, hidden("pin", pinned ? "no" : "yes"), pinned ? "Unpin" : "Pin"),
-    reviewForm: p["status"] === "current" && p["reviewed"] ? "" : form(`/app/pages/${id}/reviewed`, "", "Mark reviewed"),
+    reviewForm: checkedState(p) === "checked" ? "" : form(`/app/pages/${id}/reviewed`, "", "Mark as checked"),
     reindexForm: isAdmin
-      ? `<form method="post" action="/setup/indexing/reindex" class="inline">${hidden("csrf", adminCsrf)}${hidden("page", id)}<button type="submit" class="secondary">Re-index</button></form>`
+      ? `<form method="post" action="/setup/indexing/reindex" class="inline">${hidden("csrf", adminCsrf)}${hidden("page", id)}<button type="submit" class="secondary">Re-index</button></form>${repairLink(p)}`
       : "",
   };
 }
 
+const NEEDS_UPDATE = "This filter needs a database update. Ask an administrator to open Settings > Database.";
+
+/** The shelf's page list. A database without 0102 cannot filter: give the plain list and say so. */
+async function shelfPages(deps: ScreenDeps, email: string, q: DrawerQuery): Promise<{ result: Row; outdated: boolean }> {
+  try {
+    return { result: await deps.store.drawerPages(email, q), outdated: false };
+  } catch (err) {
+    if (!(q.unchecked && err instanceof AppMissingFunctionError)) throw err;
+    return { result: await deps.store.drawerPages(email, { ...q, unchecked: false }), outdated: true };
+  }
+}
+
 export const knowledgeDrawer: Handler = async (c, me, deps) => {
   const id = c.req.param("drawer") ?? "";
-  if (!DRAWER_ID.test(id)) return sendMessage(c, "app", 404, "Not found", "There is no such drawer.");
+  if (!DRAWER_ID.test(id)) return sendMessage(c, "app", 404, "Not found", "There is no such shelf.");
   const { def } = await drawerFor(deps, id);
   const parsed = parseQuery(c, id);
-  const openRaw = c.req.query("page") ?? "";
   const lvRaw = c.req.query("lv") ?? "";
   const plan: ViewPlan | undefined = def && /^[a-z][a-z0-9_-]{0,63}$/.test(lvRaw) ? viewPlan(def, lvRaw) : undefined;
-  const v: View = {
-    ...parsed,
-    lv: plan ? plan.name : null,
-    open: UUID.test(openRaw) ? openRaw : null,
-    edit: c.req.query("mode") === "edit",
-    listOpen: c.req.query("list") !== "closed",
-    viewOpen: c.req.query("view") !== "closed",
-  };
-  const [result, viewRows, page, links, history, share] = await Promise.all([
-    plan ? Promise.resolve<Row>({ total: 1 }) : deps.store.drawerPages(me.email, parsed),
+  const v: View = { ...parsed, lv: plan ? plan.name : null };
+  const open = c.req.query("page") ?? "";
+  if (UUID.test(open)) return c.redirect(c.req.query("mode") === "edit" ? `/app/pages/${open}/edit` : pageLink(v, open), 302);
+  const [{ result, outdated }, viewRows] = await Promise.all([
+    plan ? Promise.resolve({ result: { total: 1 } as Row, outdated: false }) : shelfPages(deps, me.email, parsed),
     plan
       ? deps.store.entityRows(me.email, [id], rowsOptionsFor(plan)).then(
           (got) => (v.topic ? { ...got, rows: got.rows.filter((r) => strs(r["topics"]).includes(v.topic ?? "")) } : got),
           () => null,
         )
       : Promise.resolve(null),
-    v.open ? deps.store.pageView(me.email, v.open) : Promise.resolve(null),
-    v.open ? deps.store.pageLinks(me.email, v.open) : Promise.resolve(null),
-    v.open ? deps.store.history(me.email, v.open).catch(() => []) : Promise.resolve([]),
-    v.open ? deps.store.shareState(me.email, v.open).catch(() => null) : Promise.resolve(null),
   ]);
-  if (!def && Number(result["total"] ?? 0) === 0) return sendMessage(c, "app", 404, "Not found", "There is no such drawer.");
+  if (!def && Number(result["total"] ?? 0) === 0) return sendMessage(c, "app", 404, "Not found", "There is no such shelf.");
   const label = def?.label ?? id;
-
-  let viewer = '<p class="empty">Pick a page on the left to see it here.</p>';
-  let viewTitle = "Page";
-  if (v.open && !page) viewer = '<p class="empty">You have no such page.</p>';
-  if (page) {
-    viewTitle = str(page["title"]);
-    const tabs = `<nav class="tabs"><a href="${esc(drawerHref(v, { mode: null }))}"${v.edit ? "" : ' aria-current="page"'}>Preview</a><a href="${esc(drawerHref(v, { mode: "edit" }))}"${v.edit ? ' aria-current="page"' : ""}>Edit</a><a href="/app/pages/${esc(page["id"])}">Open alone</a></nav>`;
-    viewer = v.edit
-      ? tabs + editFormHtml(page, def, deps.csrf.token(me.email, `page:${str(page["id"])}`))
-      : `${tabs}${lastChangeHtml(page, history)}${propertiesHtml(page, def)}${shareHtml(shareStateOf(share), str(page["id"]), deps.csrf.token(me.email, `page:${str(page["id"])}`), drawerHref(v))}<article class="markdown">${renderMarkdown(str(page["body"]))}</article>${linksPanelHtml(links)}`;
-  }
-  const back = drawerHref(v);
-  const actions = page ? pageActions(me, deps, page, back) : null;
-  const actionBar = actions ? `<div class="page-actions">${actions.pinForm}${actions.reviewForm}${actions.reindexForm}</div>` : "";
-  const body = `<p class="hint crumbs"><a href="/app/knowledge">Knowledge</a> / ${esc(label)} · ${esc(ASK_CLAUDE)}</p>
-<div class="panes${v.listOpen ? "" : " list-closed"}${v.viewOpen ? "" : " view-closed"}">
-${pane("list-pane", plan ? `${label}: ${plan.label}` : label, v.listOpen, drawerHref(v, { list: v.listOpen ? "closed" : null }), plan && def
-    ? tabs(v, def) + viewPaneHtml({ plan, def, rows: viewRows, listColumns: listColumns(def), nowMs: deps.now(), ...(deps.timeZone ? { timeZone: deps.timeZone } : {}), open: v.open, pageHref: (pid) => drawerHref(v, { page: pid, mode: null }) })
-    : listPane(v, def, result))}
-${pane("view-pane", viewTitle, v.viewOpen, drawerHref(v, { view: v.viewOpen ? "closed" : null }), actionBar + viewer)}
-</div>`;
+  const list = plan && def
+    ? tabs(v, def) + viewPaneHtml({ plan, def, rows: viewRows, listColumns: listColumns(def), nowMs: deps.now(), ...(deps.timeZone ? { timeZone: deps.timeZone } : {}), pageHref: (pid) => pageLink(v, pid) })
+    : listPane(v, def, result, deps.timeZone);
+  const body = `<p class="hint crumbs"><a href="/app/knowledge">Reading room</a> / ${esc(label)} · ${esc(ASK_CLAUDE)}</p><div class="card shelf">${outdated ? `<p class="hint warn">${esc(NEEDS_UPDATE)}</p>` : ""}${list}</div>`;
   return show(c, `/app/knowledge/${id}`, label, body);
 };
 
@@ -261,9 +263,13 @@ export const pageAlone: Handler = async (c, me, deps) => {
     deps.store.shareState(me.email, id).catch(() => null),
   ]);
   if (!p) return sendMessage(c, "app", 404, "Not found", "You have no such page.");
+  const shelf = `/app/knowledge/${str(p["drawer"])}`;
   const { def } = await drawerFor(deps, str(p["drawer"]));
-  const shared = shareHtml(shareStateOf(share), id, deps.csrf.token(me.email, `page:${id}`), `/app/pages/${id}`);
-  return show(c, `/app/pages/${id}`, str(p["title"]), pageViewHtml(p, def, links, pageActions(me, deps, p, `/app/pages/${id}`), history, shared));
+  const back = safeBack(c.req.query("back"), shelf);
+  const self = pageAddress(id, back);
+  const shared = shareHtml(shareStateOf(share), id, deps.csrf.token(me.email, `page:${id}`), self);
+  const ctx = { back, history, share: shared, ...(deps.timeZone ? { timeZone: deps.timeZone } : {}) };
+  return show(c, `/app/pages/${id}`, str(p["title"]), pageViewHtml(p, def, links, pageActions(me, deps, p, self), ctx), 200, shelf);
 };
 
 export const pageEdit: Handler = async (c, me, deps) => {
@@ -271,9 +277,11 @@ export const pageEdit: Handler = async (c, me, deps) => {
   if (!UUID.test(id)) return sendMessage(c, "app", 404, "Not found", "There is no such page.");
   const p = await deps.store.pageView(me.email, id);
   if (!p) return sendMessage(c, "app", 404, "Not found", "You have no such page.");
+  const shelf = `/app/knowledge/${str(p["drawer"])}`;
   const { def } = await drawerFor(deps, str(p["drawer"]));
-  const crumb = `<p class="hint crumbs"><a href="/app/pages/${esc(id)}">Back to the page</a></p>`;
-  return show(c, `/app/pages/${id}`, `Edit: ${str(p["title"])}`, crumb + editFormHtml(p, def, deps.csrf.token(me.email, `page:${id}`)));
+  const back = safeBack(c.req.query("back"), shelf);
+  const crumb = `<p class="hint crumbs"><a href="${esc(pageAddress(id, back))}">Back to the page</a></p>`;
+  return show(c, `/app/pages/${id}`, `Edit: ${str(p["title"])}`, crumb + editFormHtml(p, def, deps.csrf.token(me.email, `page:${id}`), deps.timeZone, back), 200, shelf);
 };
 
 export const openByKey: Handler = async (c, me, deps) => {

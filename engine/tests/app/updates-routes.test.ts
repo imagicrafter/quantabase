@@ -72,6 +72,22 @@ describe("/setup/updates", () => {
     expect(html).not.toMatch(/href="javascript:/i);
   });
 
+  it("shows the deployed commit, short, when the platform passed it", async () => {
+    const html = await (await world({ commit: "7d06a69e1df2bc08d1ffa1899931f91f2415e923" }).http.get("/setup/updates", ASSERT.owner)).text();
+    expect(html).toContain("<code>7d06a69</code>");
+    expect(html).not.toContain("7d06a69e1df2");
+  });
+
+  it("leaves the commit out when it is unknown", async () => {
+    const html = await (await world({ commit: "unknown" }).http.get("/setup/updates", ASSERT.owner)).text();
+    expect(html).not.toContain("commit");
+  });
+
+  it("says to reconnect the Claude connector after an update with new tools", async () => {
+    const html = await (await world().http.get("/setup/updates", ASSERT.owner)).text();
+    expect(html).toContain("reconnect the connector");
+  });
+
   it("links straight to the app when DigitalOcean gave its id", async () => {
     const html = await (await world({ appId: APP_ID }).http.get("/setup/updates", ASSERT.owner)).text();
     expect(html).toContain(`href="https://cloud.digitalocean.com/apps/${APP_ID}"`);

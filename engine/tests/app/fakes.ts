@@ -112,7 +112,7 @@ export function createFakeStore() {
   const store: AppStore = {
     whoami: async (email) => {
       rec("whoami", email);
-      return own(email) ? { role: email === OWNER ? "administrator" : "reader", pending_reviews: 1, flagged: 1, pages: 1 } : null;
+      return own(email) ? { role: email === OWNER ? "administrator" : "reader", ...(email === OWNER ? { is_owner: true } : {}), pending_reviews: 1, flagged: 1, pages: 1 } : null;
     },
     reviews: async (email, status) => {
       rec("reviews", email, status);
@@ -327,7 +327,8 @@ export function createFakeStore() {
       return state.curatorHealth;
     },
     backup: async (email) => {
-      needAdmin(email);
+      rec("backup", email);
+      if (email !== OWNER) throw new AppDeniedError("not allowed");
       return state.backup;
     },
     setBackup: async (email, repo, branch, enabled) => {
@@ -357,6 +358,9 @@ export function createFakeStore() {
     },
     drawerPages: async (email, q) => {
       rec("drawerPages", email, q);
+      const page = state.page;
+      const checked = page["status"] === "current" && !!page["reviewed"] && String(page["updated_at"]) <= String(page["reviewed"]);
+      if (q.unchecked && checked) return { total: 0, rows: [], topics: [], offset: q.offset, limit: q.limit };
       const rows = email === READER && q.drawer === "organisations"
         ? [{ id: PAGE_ID, key: "acme.com", title: "Acme <Corp>", status: "current", topics: ["clients"], fields: { role: "client", last_contact: "2026-11-01" }, updated_at: "2026-01-01T00:00:00Z", stale: true, summary_pending: false }]
         : [];
@@ -377,7 +381,7 @@ export function createFakeStore() {
     pageView: async (email, id) => {
       rec("pageView", email, id);
       return email === READER && id === PAGE_ID
-        ? { ...state.page, owner: READER, created_at: "2026-11-01T00:00:00Z", reviewed: null, pinned: state.pinned, summary_pending: true }
+        ? { reviewed: null, ...state.page, owner: READER, created_at: "2026-11-01T00:00:00Z", pinned: state.pinned, summary_pending: true }
         : null;
     },
     pageLinks: async (email, id) => {

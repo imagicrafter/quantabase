@@ -1,4 +1,4 @@
-"""`kbe access add-bypass`: the two bypass applications, exactly as the setup plan makes them."""
+"""`qbe access add-bypass`: the two bypass applications, exactly as the setup plan makes them."""
 
 from __future__ import annotations
 
@@ -248,7 +248,7 @@ def test_refuses_an_engine_without_sign_in(env, capsys):
     cf = FakeCloudflare()
     ctx, _seen, _runner, _store = env(cf, status={"setup_state": "open", "access": None})
     assert cli.main(["access", "add-bypass"], ctx) == 1
-    assert "kbe access setup" in capsys.readouterr().err and cf.headers == []
+    assert "qbe access setup" in capsys.readouterr().err and cf.headers == []
 
 
 def test_refuses_what_is_not_a_token_by_name_only(env, capsys):

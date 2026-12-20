@@ -1,4 +1,4 @@
-"""The hash of an Engine config -- one implementation, used by `kbe config
+"""The hash of an Engine config -- one implementation, used by `qbe config
 apply` and by the wiki puller, so both agree on whether a config changed."""
 
 from __future__ import annotations

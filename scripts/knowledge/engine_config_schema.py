@@ -3,7 +3,7 @@
 ONE SOURCE OF TRUTH. The shape of `engine.yaml` is written once, as the zod
 schema in `engine/src/config/`. `config/schema.json` is generated from it
 (`npm run gen:schema`; a test fails when the file is stale). This module
-checks a parsed config against that file, so the Python side (the `kbe`
+checks a parsed config against that file, so the Python side (the `qbe`
 command line and the jobs) accepts exactly the keys, types and forms the
 service does -- the whole `dashboard` section included -- without a second
 hand-written copy of the rules.

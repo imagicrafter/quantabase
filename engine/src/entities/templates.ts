@@ -27,26 +27,33 @@ function validPattern(s: string): boolean {
   }
 }
 
-const Field = z
+export const fieldSchema = z
   .object({
     name: Slug,
     kind: z.enum(["text", "date", "number", "enum", "key", "email", "url"]),
     values: z.array(z.string()).optional(),
     text: z.string().optional(),
+    // What a person sees on screen instead of the field name. For people only:
+    // names and stored data do not change.
+    label: z.string().min(1).max(40).optional(),
   })
   .strict()
   .refine((f) => (f.kind === "enum") === (f.values !== undefined && f.values.length > 0), {
     message: "an enum field needs values, and only an enum field has them",
   });
+const Field = fieldSchema;
 
-const ListView = z
+export const listViewSchema = z
   .object({
     name: Slug,
     filter: Slug.optional(),
     sort: Slug.optional(),
     desc: z.boolean().optional(),
+    // The tab's name on screen (people only); the view's name does not change.
+    label: z.string().min(1).max(40).optional(),
   })
   .strict();
+const ListView = listViewSchema;
 
 const Drawer = z
   .object({

@@ -246,7 +246,7 @@ function codeRefusal(c: Context, result: SetupCodeResult): Response | null {
         c,
         409,
         "Setup code not accepted",
-        "The setup window is closed, or the code set on the app is not the one in the database. Run `kbe access reopen` and set the new code as SETUP_CODE.",
+        "The setup window is closed, or the code set on the app is not the one in the database. Run `qbe access reopen` and set the new code as SETUP_CODE.",
       );
   }
 }

@@ -84,6 +84,8 @@ async function pagesFor(
   return out;
 }
 
+const withExtra = (prompt: string, extra: string): string => (extra ? `${prompt}\n\n${extra}` : prompt);
+
 async function complete(model: ModelBackend, name: string, system: string, user: string, item: ClaimedItem): Promise<{ reply: ModelReply; usage: Usage }> {
   let reply = await model.complete(system, user);
   let usage = addUsage(emptyUsage(), name, reply);
@@ -119,6 +121,8 @@ export async function writeItem(
   index: readonly IndexRow[],
   deps: CurateDeps,
   lookup: (key: string) => Promise<PageRow | null>,
+  /** The owner's page rules, and on a rewrite the rules the last reply broke (owner-rules.ts). */
+  extra = "",
 ): Promise<Written> {
   const t = deps.writer?.triage;
   // Only the owner in the item and no page named outright: a hint to check for the owner's own life (personal.ts).
@@ -136,19 +140,20 @@ export async function writeItem(
   const pages = await pagesFor(shortlist, triage, lookup);
   const source = writerSource(item.body, triage?.ranges ?? [], note ? NOTE_MAX_CHARS : undefined);
   // A "mixed" item's PERSONAL PARTS rule (topics.ts), and a "whole" item's or
-  // an owner-only item's note (personal.ts), ride on every prompt, retries included.
-  const promptFor = (shown: readonly PageRow[]) => withPersonalNotes(withPersonalSkip(buildWriterPrompt({
+  // an owner-only item's note (personal.ts), ride on every prompt, retries included,
+  // and so do the owner's page rules.
+  const promptFor = (shown: readonly PageRow[]) => withExtra(withPersonalNotes(withPersonalSkip(buildWriterPrompt({
     item, pages: shown, index: tri.rows, schema: deps.schema, source: source.text, excerpted: source.excerpted,
     ...(triage?.summary ? { summary: triage.summary } : {}),
     ...(triage ? { expected: triage.newPages } : {}),
     people: accountPeople(deps.people ?? [], item.owner_email),
     ...(crmOnly ? { crmOnly: crmOnlyBlock(deps.schema, triage?.crmReason ?? "") } : {}),
     ...(isBulkMail(item) ? { bulk: BULK_NOTE } : {}),
-  }), item.personal), item, hint);
+  }), item.personal), item, hint), extra);
   const user = promptFor(pages);
   let usage = tri.usage;
   try {
-    const done = await complete(deps.model, deps.modelName, writerSystem(deps.schema), user, item);
+    const done = await complete(deps.model, deps.modelName, writerSystem(deps.schema, deps.houseStyle), user, item);
     usage = mergeUsage(usage, done.usage);
     if (done.reply.finish === "length") {
       return { stop: false, pages, usage, note: "writer", checked: { ok: false, reason: "the model reply was cut off twice (finish_reason=length)" } };
@@ -166,7 +171,7 @@ export async function writeItem(
     // A missing deal or a near-duplicate decision: ask once more (retry.ts).
     const again = crmOnly ? null : await askOnceMore(item, deps, {
       checked, shown, rows: tri.rows, lookup, promptFor, ctx,
-      complete: (u) => complete(deps.model, deps.modelName, writerSystem(deps.schema), u, item),
+      complete: (u) => complete(deps.model, deps.modelName, writerSystem(deps.schema, deps.houseStyle), u, item),
       readNamed: (text, seen) => indexPagesNamed(text, seen, tri.rows, lookup),
     });
     if (again) {

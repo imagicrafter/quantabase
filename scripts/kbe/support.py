@@ -1,13 +1,14 @@
-"""`kbe support` -- let an outside support person read the issue inbox.
+"""`qbe support` -- let an outside support person read the issue inbox.
 
-    kbe support enable  (--clipboard | --out FILE | --show) [--login NAME] [--dry-run] [--yes]
-    kbe support disable [--login NAME] [--dry-run] [--yes]
-    kbe support status
+    qbe support enable  (--clipboard | --out FILE | --show) [--login NAME] [--dry-run] [--yes]
+    qbe support disable [--login NAME] [--dry-run] [--yes]
+    qbe support status
 
 What support may do is fixed by a migration (0036_support_role.sql): the
-group role `kb_support` reads the view v_support_inbox and runs
-issue_set_card() and issue_set_status(), and nothing else in the Engine's
-schema. It cannot read a document, a person, a grant or a setting. (Outside
+group role `kb_support` reads the view v_support_inbox and, from 0108, four
+views with no content (tickets, health, version, ledger); it runs
+issue_set_card(), issue_set_status() and support_ticket_note(), and nothing
+else in the Engine's schema (docs/support-access.md). It cannot read a document, a person, a grant or a setting. (Outside
 that schema it has only what the database gives every role; the migration's
 header says what that means when the database is shared with another app.)
 
@@ -89,7 +90,7 @@ def _require_group(psql: pg.Psql) -> None:
     if not _role_exists(psql, GROUP_ROLE):
         raise KbeError(
             f"The {GROUP_ROLE} role does not exist in this database yet. "
-            "Run: python -m kbe db migrate"
+            "Run: python -m qbe db migrate"
         )
 
 
@@ -112,7 +113,7 @@ _AFTER = (
     "Pass it to your support contact through a secure channel (a password manager "
     "share, not email or chat). It can read the issue inbox and mark issues; it "
     "cannot read documents, people or settings.",
-    "To take it away: python -m kbe support disable",
+    "To take it away: python -m qbe support disable",
 )
 
 
@@ -135,7 +136,7 @@ def _cmd_enable(args: argparse.Namespace, ctx: Context) -> int:
     if _role_exists(psql, login):
         raise KbeError(
             f"Support is already enabled (the login {login} exists). For a new password "
-            "run `python -m kbe support disable`, then enable again."
+            "run `python -m qbe support disable`, then enable again."
         )
     if args.dry_run:
         ctx.out(f"Dry run: would create the login {login} as a member of {GROUP_ROLE}. "
@@ -158,7 +159,7 @@ def _cmd_enable(args: argparse.Namespace, ctx: Context) -> int:
     except KbeError as error:
         raise KbeError(
             f"{error} The login was created but its connection string could not be handed "
-            "over; run `python -m kbe support disable`, then enable again."
+            "over; run `python -m qbe support disable`, then enable again."
         ) from error
     for line in (*sent, *_AFTER):
         ctx.out(line)
@@ -195,7 +196,7 @@ def _cmd_disable(args: argparse.Namespace, ctx: Context) -> int:
 def _cmd_status(args: argparse.Namespace, ctx: Context) -> int:
     psql = _connect(ctx)
     if not _role_exists(psql, GROUP_ROLE):
-        ctx.out("support role:  missing (run: python -m kbe db migrate)")
+        ctx.out("support role:  missing (run: python -m qbe db migrate)")
         ctx.out("support login: none")
         return 0
     ctx.out("support role:  present (reads the issue inbox; marks issues; nothing else)")

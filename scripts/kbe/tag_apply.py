@@ -1,4 +1,4 @@
-"""`kbe tags apply` -- write the tags in a proposals file back to the sources.
+"""`qbe tags apply` -- write the tags in a proposals file back to the sources.
 
 Two steps, always: `plan` reads the file and says exactly what would change;
 `apply` does it, and only when asked to write. A dry run builds no client,

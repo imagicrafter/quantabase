@@ -54,7 +54,7 @@ describe("the Fireflies client", () => {
     await createFirefliesClient(ok.fetcher).meeting(API_KEY, "M1");
     expect(ok.sent).toHaveLength(1);
     expect(ok.sent[0]?.body.variables).toEqual({ id: "M1" });
-    expect(ok.sent[0]?.body.query).toMatch(/sentences \{ speaker_name text \}/);
+    expect(ok.sent[0]?.body.query).toMatch(/sentences \{ speaker_name text start_time \}/);
     expect(ok.sent[0]?.body.query).toMatch(/channels \{ id title \}/);
 
     const old = fakeFetch((s) =>
@@ -66,6 +66,20 @@ describe("the Fireflies client", () => {
     await c.meeting(API_KEY, "M1");
     await c.meeting(API_KEY, "M2");
     expect(old.sent).toHaveLength(3); // the refusal is remembered
+  });
+
+  it("asks once more without the page fields (notes, duration, timestamps) only if the API refuses one", async () => {
+    const old = fakeFetch((s) =>
+      /\bnotes\b/.test(s.body.query)
+        ? { json: { errors: [{ message: 'Cannot query field "notes" on type "Summary".' }] } }
+        : { json: { data: { transcript: transcript("M1") } } },
+    );
+    const c = createFirefliesClient(old.fetcher);
+    await c.meeting(API_KEY, "M1");
+    await c.meeting(API_KEY, "M2");
+    expect(old.sent).toHaveLength(3);
+    expect(old.sent[2]?.body.query).not.toMatch(/start_time|duration/);
+    expect(old.sent[2]?.body.query).toMatch(/channels/);
   });
 });
 

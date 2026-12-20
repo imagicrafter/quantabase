@@ -134,7 +134,7 @@ function done(deploymentId: string | null, replaced: boolean, appId: string): st
 <h3>Check it worked</h3>
 <ol>
 <li>In DigitalOcean open ${link(activity, "your app's Activity")}, the newest deployment, then the <strong>migrate-db</strong> log. It should say <code>database update: up to date</code> (or which files it applied).</li>
-<li>When the deploy is done, <strong>Staff &amp; settings &gt; Health</strong> says <strong>Automatic database updates</strong>: OK, on.</li>
+<li>When the deploy is done, <strong>Settings &gt; Health</strong> says <strong>Automatic database updates</strong>: OK, on.</li>
 <li>Delete the token you made: ${link(DO_TOKENS, "API, then Tokens")}, its <strong>More</strong> menu, <strong>Delete</strong>.</li>
 </ol>
 <p>If the deploy fails, the old version keeps running; the migrate-db log names the reason.</p>`);

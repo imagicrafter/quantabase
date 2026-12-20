@@ -12,6 +12,7 @@ import {
   type ViewPlan,
 } from "../entities/views.js";
 import { card, esc } from "./html.js";
+import { cellText, fieldLabel } from "./labels.js";
 import { drawerIcon, icon } from "./icons.js";
 import { ENTITY_ROWS_CAP, type EntityRows, type Row } from "./store.js";
 
@@ -62,21 +63,22 @@ function viewColumns(plan: ViewPlan, def: DrawerDef, listColumns: readonly strin
 type ViewTable = {
   readonly plan: ViewPlan;
   readonly cols: readonly string[];
+  readonly def: DrawerDef;
+  readonly timeZone?: string;
   readonly today: string;
-  readonly open: string | null;
   readonly pageHref: (id: string) => string;
 };
 
 function tableHtml(t: ViewTable, group: ViewGroup<Row>): string {
-  const head = `<tr><th>Title</th>${t.cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`;
+  const head = `<tr><th>Title</th>${t.cols.map((c) => `<th>${esc(fieldLabel(c, t.def.fields))}</th>`).join("")}</tr>`;
   const body = group.rows
     .map((r) => {
       const id = String(r["id"] ?? "");
       const f = fieldsOf(r);
           const late = !group.closed && flagsOverdue(t.plan) && t.plan.sort !== undefined && isOverdue(f[t.plan.sort], t.today);
-      const cls = [late ? "overdue" : "", t.open === id ? "current" : ""].filter(Boolean).join(" ");
+      const cls = late ? "overdue" : "";
       const badge = late ? ' <span class="badge warn">overdue</span>' : "";
-      return `<tr${cls ? ` class="${cls}"` : ""}><td><a href="${esc(t.pageHref(id))}">${esc(r["title"])}</a>${badge}</td>${t.cols.map((c) => `<td>${esc(f[c] ?? "")}</td>`).join("")}</tr>`;
+      return `<tr${cls ? ` class="${cls}"` : ""}><td><a href="${esc(t.pageHref(id))}">${esc(r["title"])}</a>${badge}</td>${t.cols.map((c) => `<td>${esc(cellText(t.def.fields.find((x) => x.name === c)?.kind, f[c], t.timeZone))}</td>`).join("")}</tr>`;
     })
     .join("");
   return `<div class="table-wrap"><table class="page-table">${`<thead>${head}</thead>`}<tbody>${body}</tbody></table></div>`;
@@ -89,7 +91,6 @@ export type ViewPaneInput = {
   readonly listColumns: readonly string[];
   readonly nowMs: number;
   readonly timeZone?: string;
-  readonly open: string | null;
   readonly pageHref: (id: string) => string;
 };
 
@@ -103,8 +104,9 @@ export function viewPaneHtml(input: ViewPaneInput): string {
   const t: ViewTable = {
     plan: input.plan,
     cols: viewColumns(input.plan, input.def, input.listColumns),
+    def: input.def,
+    ...(input.timeZone ? { timeZone: input.timeZone } : {}),
     today: todayIso(input.nowMs, input.timeZone),
-    open: input.open,
     pageHref: input.pageHref,
   };
   let left = VIEW_ROWS;
@@ -114,7 +116,7 @@ export function viewPaneHtml(input: ViewPaneInput): string {
     return { ...g, rows, all: g.rows.length };
   }).filter((g) => g.rows.length > 0);
   const more = total > VIEW_ROWS ? `<p class="hint">Showing the first ${VIEW_ROWS}.</p>` : "";
-  const hint = `<p class="hint">${esc(total)} ${total === 1 ? "page" : "pages"}${input.plan.dueOnly ? `, soonest ${esc(input.plan.sort ?? "")} first` : ""}</p>`;
+  const hint = `<p class="hint">${esc(total)} ${total === 1 ? "page" : "pages"}${input.plan.dueOnly ? `, soonest ${esc(fieldLabel(input.plan.sort ?? "", input.def.fields).toLowerCase())} first` : ""}</p>`;
   const inner = input.plan.group
     ? capped
         .map((g) => `<details class="view-group"${g.closed ? "" : " open"}><summary><span>${esc(g.label)}</span> <span class="count">${esc(g.all)}</span></summary>${tableHtml(t, g)}</details>`)
@@ -151,11 +153,11 @@ export function followUps(rows: readonly Row[], drawers: readonly DrawerDef[], n
     .sort((a, b) => compareValues(fieldsOf(a)[FOLLOW_FIELD], fieldsOf(b)[FOLLOW_FIELD], false, "date"));
 }
 
-export function followUpCardHtml(result: EntityRows | null, drawers: readonly DrawerDef[], nowMs: number, timeZone?: string): string {
+export function followUpCardHtml(result: EntityRows | null, drawers: readonly DrawerDef[], nowMs: number, timeZone?: string, title = "Follow up"): string {
   const all = followUpDrawers(drawers);
   const href = all.some((d) => d.id === "people") ? "/app/knowledge/people?lv=follow_up" : "/app/knowledge";
   if (result === null) {
-    return card(`<h2>Follow up</h2><p class="hint">This list could not be read just now. <a href="${esc(href)}">Open it</a>.</p>`);
+    return card(`<h2>${esc(title)}</h2><p class="hint">This list could not be read just now. <a href="${esc(href)}">Open it</a>.</p>`);
   }
   const due = followUps(result.rows, all, nowMs, timeZone);
   const today = todayIso(nowMs, timeZone);
@@ -171,6 +173,6 @@ export function followUpCardHtml(result: EntityRows | null, drawers: readonly Dr
     })
     .join("");
   const more = due.length > FOLLOW_UP_LIMIT ? `<p><a href="${esc(href)}">See the people to follow up</a></p>` : "";
-  return card(`<h2>Follow up <span class="count">${esc(due.length)}</span></h2><p class="hint">Pages whose next date is in the next ${FOLLOW_UP_DAYS} days or has passed.</p>${result.truncated ? CUT : ""}${
+  return card(`<h2>${esc(title)} <span class="count">${esc(due.length)}</span></h2><p class="hint">Pages whose next date is in the next ${FOLLOW_UP_DAYS} days or has passed.</p>${result.truncated ? CUT : ""}${
     due.length ? `<ul class="todo">${items}</ul>${more}` : "<p>Nothing here.</p>"}`);
 }

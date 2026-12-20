@@ -235,7 +235,7 @@ function rerunHelp(view: InfoView): string {
       : "";
   return `${noCode}<p>To change who may sign in, or the hostname, run setup again:</p>
 <ol>
-<li>On the machine that holds the Engine's tooling, run <code>kbe access reopen</code>. It opens setup and shows a new one-time code. Set that code as <code>SETUP_CODE</code> on the app.</li>
+<li>On the machine that holds the Engine's tooling, run <code>qbe access reopen</code>. It opens setup and shows a new one-time code. Set that code as <code>SETUP_CODE</code> on the app.</li>
 <li>Make a fresh Cloudflare API token (the old one was never saved).</li>
 <li>Open this page again. It will show the form.</li>
 </ol>

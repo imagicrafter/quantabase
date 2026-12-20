@@ -18,10 +18,10 @@ drawers:
       - { name: organisation, kind: key }
       - { name: stage, kind: enum, values: [lead, qualified, proposal, negotiation, won, lost] }
       - { name: value, kind: number }
-      - { name: next_step, kind: text }
-      - { name: next_date, kind: date }
-      - { name: last_contact, kind: date }
-    sections: [Summary, Need, Proposal, Timeline, Notes]
+      - { name: next_step, kind: text, label: Next step }
+      - { name: next_date, kind: date, label: Follow up on }
+      - { name: last_contact, kind: date, label: Last contact }
+    sections: [Summary, Need, Proposal, Timeline, Files, Notes]
     signals:
       - A request for a price, a proposal or a scope of work
       - The item names money (a budget, price, fee or value) or asks for a price, a proposal, a quote or a scope of work
@@ -61,8 +61,8 @@ drawers:
         - 'A new deal always sets "organisation" to the organisation''s page key (from the addresses or the pages shown) and is titled "<Organisation>: <short plain description>", e.g. "Acme Co: Checklist PDF attachment script"'
         - 'A deal''s "organisation" is the client who pays: the one who signs, pays or receives the invoice, and whom the work is for. A partner that introduced the client or delivers the work with the owner goes in "related" and may be named in the text, never in "organisation", unless the partner itself pays the owner'
     list_views:
-      - { name: pipeline, filter: stage, sort: next_date, desc: false }
-      - { name: by_value, sort: value, desc: true }
+      - { name: pipeline, label: Pipeline, filter: stage, sort: next_date, desc: false }
+      - { name: by_value, label: By value, sort: value, desc: true }
 
   - id: offers
     label: Offers
@@ -80,4 +80,4 @@ drawers:
       auto: [price, status]
       needs_yes: []
     list_views:
-      - { name: active, filter: status }
+      - { name: active, label: By status, filter: status }

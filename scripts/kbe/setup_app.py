@@ -1,6 +1,6 @@
 """The setup code on the deployed app: set it, wait until it is live, take it off.
 
-The code goes to the app the way `kbe deploy secrets push` sends every secret:
+The code goes to the app the way `qbe deploy secrets push` sends every secret:
 inside the live spec, on `doctl`'s standard input. It is never on a command
 line, never written to a file and never printed. Nothing else in the spec is
 changed: only the `value` of the secret named SETUP_CODE.
@@ -56,7 +56,7 @@ def set_code(doctl: deploy_doctl.Doctl, app_id: str, code: str) -> Started:
     if not deploy_secrets.declares(live, SETUP_CODE):
         raise KbeError(
             f"The live app does not declare the secret {SETUP_CODE}, so the setup code has "
-            "nowhere to go. Run `python -m kbe deploy apply` to bring the app up to date."
+            "nowhere to go. Run `python -m qbe deploy apply` to bring the app up to date."
         )
     before = doctl.get(app_id)
     spec = deploy_render.dump(deploy_secrets.updated(live, {SETUP_CODE: code}))
@@ -101,7 +101,7 @@ def wait_until_live(
         strikes = 0 if busy else strikes + 1
         if strikes >= _STRIKES and (seen_busy or started.target_id):
             raise KbeError(
-                "The deployment did not go live. See `python -m kbe deploy status` and the "
+                "The deployment did not go live. See `python -m qbe deploy status` and the "
                 "app's logs, fix what they show, then run this command again."
             )
         phase = app.in_progress or app.phase
@@ -112,6 +112,6 @@ def wait_until_live(
         if clock.now() >= deadline:
             raise KbeError(
                 f"The deployment was not live after {minutes} minutes. Follow it with "
-                "`python -m kbe deploy status`. When it is ACTIVE, run this command again."
+                "`python -m qbe deploy status`. When it is ACTIVE, run this command again."
             )
         clock.sleep(POLL_SECONDS)

@@ -18,6 +18,15 @@ export function chosenDrawers(chosen: readonly string[]): readonly DrawerDef[] {
   return entitySchema(known).drawers;
 }
 
+/**
+ * The drawers this Engine shows: base plus the chosen templates plus the
+ * owner's own shelves and edits (one cached read). A store without a layout
+ * (older fakes) falls back to the chosen templates alone.
+ */
+export async function appDrawers(store: { readonly templates: () => Promise<string[]>; readonly layout?: () => Promise<{ readonly schema: { readonly drawers: readonly DrawerDef[] } }> }): Promise<readonly DrawerDef[]> {
+  return store.layout ? (await store.layout()).schema.drawers : chosenDrawers(await store.templates());
+}
+
 /** Folders for the chosen drawers, plus any drawer that holds pages but is no longer chosen. */
 export function folders(drawers: readonly DrawerDef[], pages: readonly Row[]): Folder[] {
   const counts = new Map<string, number>();

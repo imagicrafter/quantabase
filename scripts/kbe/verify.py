@@ -1,6 +1,6 @@
-"""`kbe verify` -- run the verify checks in setup/manifest.yaml.
+"""`qbe verify` -- run the verify checks in setup/manifest.yaml.
 
-    kbe verify [--phases a,b,c] [--list] [--json]
+    qbe verify [--phases a,b,c] [--list] [--json]
 
 A check passes, fails, or is skipped (it could not be run: a value is
 missing, or nobody has automated it yet). A skipped check is not a passing

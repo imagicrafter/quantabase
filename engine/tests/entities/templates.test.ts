@@ -5,6 +5,7 @@ import {
   allDrawerIds,
   entitySchema,
   loadTemplates,
+  templateSchema,
 } from "../../src/entities/templates.js";
 import { ICON_NAMES } from "../../src/app/icons.js";
 
@@ -38,6 +39,32 @@ describe("entity templates", () => {
         }
       }
     }
+  });
+
+  it("a field or list view may carry a plain label of 1 to 40 characters, for people only", () => {
+    const base = loadTemplates().get("base")!;
+    const withLabels = (field: string | undefined, view: string | undefined) => ({
+      ...base,
+      drawers: base.drawers.map((d) => d.id !== "projects" ? d : {
+        ...d,
+        fields: d.fields.map((f) => f.name === "next_step" ? { ...f, label: field } : f),
+        list_views: d.list_views.map((v) => ({ ...v, label: view })),
+      }),
+    });
+    expect(templateSchema.safeParse(withLabels("Next step", "By stage")).success).toBe(true);
+    expect(templateSchema.safeParse(withLabels(undefined, undefined)).success).toBe(true);
+    expect(templateSchema.safeParse(withLabels("", "By stage")).success).toBe(false);
+    expect(templateSchema.safeParse(withLabels("x".repeat(41), "By stage")).success).toBe(false);
+    expect(templateSchema.safeParse(withLabels("Next step", "")).success).toBe(false);
+    expect(templateSchema.safeParse(withLabels("Next step", "y".repeat(41))).success).toBe(false);
+  });
+
+  it("projects no longer have a start or due date; they have a follow-up date and a by-stage view", () => {
+    const projects = entitySchema([]).drawers.find((d) => d.id === "projects")!;
+    expect(projects.fields.map((f) => f.name)).toEqual(["organisation", "status", "next_step", "next_date"]);
+    expect(projects.update_rules.auto).toEqual(["organisation", "status", "next_step", "next_date"]);
+    expect(projects.list_views.map((v) => v.name)).toEqual(["by_stage"]);
+    expect(projects.fields.find((f) => f.name === "status")?.label).toBe("Stage");
   });
 
   it("composes base plus the chosen templates, first definition of a drawer wins", () => {

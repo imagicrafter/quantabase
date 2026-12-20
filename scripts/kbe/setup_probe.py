@@ -7,7 +7,7 @@ person is not left looking at a failure that is not one.
 
 One plain GET of `https://<hostname>/mcp`, with no sign-in and no secret.
 Redirects are not followed: a redirect to the sign-in page is a good answer.
-It is the same test as `kbe verify --phases access_setup`.
+It is the same test as `qbe verify --phases access_setup`.
 """
 
 from __future__ import annotations
@@ -60,13 +60,13 @@ def wait_for_sign_in(
         if status not in (NOT_READY, 0):
             return Probe(False, (
                 f"{host} answered HTTP {status}, not a request to sign in. Run "
-                "`python -m kbe verify --phases access_setup` and look at "
-                "`python -m kbe deploy status`.",))
+                "`python -m qbe verify --phases access_setup` and look at "
+                "`python -m qbe deploy status`.",))
         if waited >= WAIT_SECONDS:
             said = "is not answering yet" if status == 0 else 'still answers "not found" (404)'
             return Probe(False, (
                 f"{host} {said} after {waited // 60} minutes. Setup itself is complete. "
-                "Wait a few more minutes and run `python -m kbe verify --phases access_setup`.",
+                "Wait a few more minutes and run `python -m qbe verify --phases access_setup`.",
                 "If it stays that way: in the DigitalOcean dashboard, open the app, Settings, "
                 f"Domains, and check that {host} is listed there.",))
         out(f"  Not ready yet ({'no answer' if status == 0 else 'HTTP 404'}, {waited} s). "

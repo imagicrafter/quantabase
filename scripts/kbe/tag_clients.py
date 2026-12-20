@@ -1,4 +1,4 @@
-"""Google clients for `kbe tags apply --write`, and the one-time sign-in.
+"""Google clients for `qbe tags apply --write`, and the one-time sign-in.
 
 These use a credential the owner authorises on their own machine, kept in its
 own token file with a scope that allows the one write needed:
@@ -75,7 +75,7 @@ def _service(source: str, token_path: Path) -> Any:
     path = Path(token_path)
     if not path.is_file():
         raise TagClientError(
-            f"token file not found: {path}. Create it with `kbe tags authorize --source {source}`."
+            f"token file not found: {path}. Create it with `qbe tags authorize --source {source}`."
         )
     try:
         from google.oauth2.credentials import Credentials

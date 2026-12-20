@@ -4,10 +4,146 @@ All notable changes to Quantabase are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-To update a running Engine, open **Staff & settings > Updates**: it shows
+To update a running Engine, open **Settings > Updates**: it shows
 the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
+
+## 1.0.0 - 2026-12-20
+
+The first full release. It was tried as `1.0.0-rc.15` on `development`; that
+trial build was never put on `stable`, so this entry is the whole change since
+`1.0.0-rc.14`.
+
+This release makes the app easier to read, adds your own shelves, links Drive
+files instead of copying them, and adds tools to fix what the writer got
+wrong. The pages themselves are not changed.
+
+**Updating:** Force Rebuild and Deploy. This release has sixteen database
+updates (migrations 0094 to 0109). When automatic database updates are on, the
+deploy applies them; otherwise apply them on **Settings > Database**. The app
+keeps working before they are applied. These features wait for them:
+the "Not checked yet" filter (0102), search inside page text (0103), the budget
+pause choice (0104), Drive file links (0105), Layouts and the house style
+(0106, 0107), the support views (0108), the Agents screen and last used
+(0109), and the repair tools (0094 to 0100) and agent logins (0101). Then update the
+plugin to **0.7.0** (Claude: Plugins > Manage marketplaces > Check for
+updates), and reconnect the Claude connector once, because tools were added.
+If you want software agents to log in (see "Agents" below), run the Cloudflare
+step of **Settings > Sign-in** once more, so your Engine gets the new agents
+rule. Nobody else needs to.
+
+### Reading room
+
+- **One list per shelf.** A shelf is one list. Click a row and the page opens
+  on its own, with a Back link. Pinned pages and recently changed pages are on
+  the front page; empty shelves come last.
+- **One search that looks inside pages.** The box on Home and in the Reading
+  room finds words in the title, other names, the description and the text,
+  with title matches first. Before database update 0103 it finds titles only.
+  The old "Find a page" screen and the "Recent" list in the menu are gone.
+- **Checked, not status.** A page says "Checked 3 Dec 2026.", "Checked 3 Dec
+  2026, changed since." or "Not checked yet.". Only a person makes a page
+  Checked, with **Mark as checked**. A shelf has a "Not checked yet" filter
+  (needs 0102). The edit form no longer has a Status field.
+- **Plain words.** Shelf and page everywhere, plain field names, plain dates,
+  and "Other names" for aliases. **Details** is a closed block at the bottom of
+  a page. Page, edit and save results all carry a Back link.
+- **Projects.** Start date and Due date are gone. Projects have Stage, Next
+  step and Follow up on. Old dates stay on the page under Details. The
+  projects list "active" is now "By stage". This also changes what the writer
+  is shown for projects on every Engine.
+- **Labels come from the templates.** A field or list can carry a plain label
+  (Follow up on, Last contact, Next step). Nothing stored changes.
+- **Claude can open any page search returns.** Opening a page by its id or
+  title now works for curated pages, not only for source documents.
+
+### Home, To do and the menu
+
+- **Home** answers "what needs me today": the search box, what needs you, the
+  week's follow-ups and what changed lately.
+- **To do** lists follow-ups first. A look-alike pair is shown once and is not
+  counted in the headline ("7 things need you. 12 pairs of pages may be the
+  same.").
+- **In the menu,** Ledger is now **Costs** and Staff & settings is now
+  **Settings**. The addresses are the same.
+
+### Your own shelves
+
+- **Layouts** (Settings > Layouts, needs 0106 and 0107). The Engine owner can
+  add a shelf, add sections and fields to any shelf, change the names people
+  see, hide a field or section from new writing, and go back to the shipped
+  layout. Every change shows a preview in plain words first, every version is
+  kept and can be restored, and administrators who are not the owner can look.
+  The owner's Claude has the same steps. The nightly backup keeps your layout
+  in one file, and a restore brings back pages on your own shelves.
+- **House style.** One short note about tone and form (600 characters) that the
+  writer follows on every page. It changes only how pages are worded, never who
+  sees what.
+
+### Drive files as links
+
+- **Plugin 0.7.0 sends where a Drive file is, not what it says.** The `ingest`
+  skill never opens a Drive file, so a Drive run is quick and cheap and no file
+  text reaches your Engine. An older plugin keeps working.
+- **Pages link the files.** The Engine matches a file to your organisation,
+  project, deal and meeting pages without a model and adds one line to a
+  **Files** section: name, folder and the day it changed. A page that more
+  people can read than can read the file is never written to. A file that
+  matches no page, or two, is left unlinked, and the reason shows under "left
+  out". Until 0105 is applied, files wait and are linked later.
+
+### Running it safely
+
+- **A budget that can pause the writer.** On Costs, "Then" has a third choice,
+  **Pause the curator**. When the month's spend reaches your rule, nothing new
+  is read or written until the 1st, or until you raise the budget. Mail and
+  meetings that arrive wait. The light turns red and the Pipeline screen says
+  why. Before 0104 the two old choices work as before.
+- **A backup light, and a restore that was tried.** The owner sees on Home when
+  the nightly page backup is off, has failed or is over 48 hours old, and on
+  the Updates screen before updating. A test restores one person from a backup.
+  The manual now says what a backup holds and what it does not, and how to
+  leave or move to a new Engine.
+- **An Agents screen** (Settings > Agents, needs 0109). Every software agent
+  that can reach your Engine: what it may read, when it last called, who
+  answers for it, and a **Switch off** that stops it at once. Agents can only
+  read. They log in with a Cloudflare service token (see Updating).
+- **A support login for a helper** (needs 0108). A helper can see tickets,
+  health, version and cost, and add a note to a ticket. The four new views hold
+  ids, codes, counts and times only: no page title, name, topic, file name or
+  note, and a test fails if one shows. The older support inbox still shows
+  error messages, with addresses and link details removed. Runbook:
+  `docs/support-access.md`.
+- **Updates shows the running version's commit,** and says to reconnect the
+  connector after an update that adds tools.
+
+### Fixing what the writer got wrong
+
+- **Settings > Repair** (and an admin-only Repair button on each page): add a
+  page rule (for example "never make a page for bulk mail"), rebuild one item, fetch a
+  meeting again, delete or restore a page, and see why something was left out.
+  Every change shows a preview first and needs a confirm code. The owner's
+  Claude has the same tools.
+- **The writer follows your rules.** Each rebuild asks what was wrong, and can
+  keep the answer as a rule for one shelf or all pages (up to 25). The first
+  change under a new rule waits for your yes, once. A rebuild replaces what the
+  item wrote; it no longer stacks a second copy on the page.
+
+### Meetings
+
+- **Every Fireflies meeting gets a page, in one fixed shape:** summary,
+  overview, notes, topics, action items, keywords, attendees, transcript and
+  source, keyed by the meeting, so a recap mail finds it and does not make a
+  second page.
+
+### A guide for new users
+
+- **Guide** (a quiet link under the menu) opens `docs/guide.md`: find, read,
+  check and change a page, what needs you, and one short part each for Costs,
+  the backup light, Layouts, Agents and the support login.
+- **Command line:** the command is now `python -m qbe` (`python -m kbe` still
+  works and says it was renamed).
 
 ## 1.0.0-rc.14 - 2026-12-02
 
@@ -205,8 +341,8 @@ updates (below) and let the next deploy apply it.
   helper checks your Quantabase connector before it reads any mail.
 - **One connector, not two:** the docs now give one path for the Claude app
   (your custom connector; the plugin brings the skills).
-- **Sign-in tools:** `kbe access close` ends a reopened setup without changing
-  settings; `kbe access add-bypass` adds a missing bypass (the curator timer,
+- **Sign-in tools:** `qbe access close` ends a reopened setup without changing
+  settings; `qbe access add-bypass` adds a missing bypass (the curator timer,
   the Fireflies webhook) to an Engine that is already set up.
 - **Plugin 0.6.1.**
 
@@ -214,7 +350,7 @@ updates (below) and let the next deploy apply it.
 
 **Updating needs two extra steps:** after Force Rebuild and Deploy, open the
 Database screen and apply the pending update (migration 0081). Then run the
-sign-in setup once more (the Sign-in screen, or `kbe access setup`) so
+sign-in setup once more (the Sign-in screen, or `qbe access setup`) so
 Fireflies can reach the new webhook address; see `docs/operations.md`,
 "After 0081".
 
@@ -251,7 +387,7 @@ Database screen and apply the pending update (migration 0080).
 **Updating needs one extra step:** after Force Rebuild and Deploy, open the
 Database screen and apply the pending update (migration 0079).
 
-- **Long pages are kept whole on import.** `kbe pages import` no longer cuts
+- **Long pages are kept whole on import.** `qbe pages import` no longer cuts
   a page over the 200,000-character limit. It splits it into linked parts
   ("<title> (part 2)", ...), each pointing to the next and the previous. The
   dry run says "Split into linked parts, nothing cut".

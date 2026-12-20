@@ -9,9 +9,9 @@ import { MARK_ADMIN, MARK_TREE, MARK_TREE_END, MARK_USER } from "./chrome.js";
  * main column. Server-rendered, no script, no inline style; one same-origin
  * stylesheet. Addresses are written so the edge's email obfuscation cannot
  * match them (email-guard.ts); the email_off markers stay as a second line.
- * The sidebar is the same everywhere: Home, the Library (Reading room, Find
- * a page, To do, Sources), and for administrators and on /setup the
- * Engine (Pipeline, Ledger, Staff & settings > the setup screens).
+ * The sidebar is the same everywhere: Home, the Library (Reading room,
+ * To do, Sources), a quiet Guide link, and for administrators and on /setup
+ * the Engine (Pipeline, Costs, Settings > the setup screens).
  */
 
 export const PRODUCT_NAME = "Quantabase";
@@ -25,10 +25,11 @@ export type NavItem = {
   readonly group?: string;
 };
 
-/** The setup screens: the sub-items of "Staff & settings". */
+/** The setup screens: the sub-items of "Settings". */
 export const SETUP_NAV: readonly NavItem[] = [
   { href: "/setup/people", label: "People and topics", icon: "users", group: "Settings" },
   { href: "/setup/topics", label: "Topics", icon: "tag", group: "Settings" },
+  { href: "/setup/repair", label: "Repair", icon: "template", group: "Settings" },
   { href: "/setup", label: "Sign-in", icon: "lock", group: "Settings" },
   { href: "/setup/model", label: "Model key", icon: "key", group: "Settings" },
   { href: "/setup/backup", label: "Backups", icon: "archive", group: "Settings" },
@@ -36,8 +37,13 @@ export const SETUP_NAV: readonly NavItem[] = [
   { href: "/setup/updates", label: "Updates", icon: "upload", group: "Settings" },
   { href: "/setup/health", label: "Health", icon: "heart", group: "Settings" },
   { href: "/setup/template", label: "Template", icon: "template", group: "Settings" },
+  { href: "/setup/layouts", label: "Layouts", icon: "folder", group: "Settings" },
+  { href: "/setup/agents", label: "Agents", icon: "key", group: "Settings" },
   { href: "/setup/timer", label: "Timer", icon: "clock", group: "Settings" },
 ];
+
+/** The quiet link above who is signed in; it opens docs/guide.md. */
+export const GUIDE_ITEM: NavItem = { href: "/app/guide", label: "Guide", icon: "book" };
 
 export const PIPELINE_HREF = "/setup/pipeline";
 export const LEDGER_HREF = "/setup/ledger";
@@ -47,13 +53,13 @@ export const INDEXING_HREF = "/setup/indexing";
 export const APP_NAV: readonly NavItem[] = [
   { href: "/app", label: "Home", icon: "home" },
   { href: "/app/knowledge", label: "Reading room", icon: "book", group: "Library" },
-  { href: "/app/pages", label: "Find a page", icon: "search", group: "Library" },
   { href: "/app/todo", label: "To do", icon: "clipboard", group: "Library" },
   { href: "/app/sources", label: "Sources", icon: "rss", group: "Library" },
 ];
 
 /** Screens that belong to a menu item without being under its address. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
+  "/app/knowledge": ["/app/pages"],
   "/app/todo": ["/app/reviews", "/app/flagged", "/app/duplicates"],
   [PIPELINE_HREF]: [INDEXING_HREF],
 };
@@ -64,15 +70,16 @@ const ALSO: Readonly<Record<string, readonly string[]>> = {
  */
 const HELPERS: Readonly<Record<string, string>> = {
   "/app": "Your library at a glance: what is new and what needs you.",
-  "/app/knowledge": "The reading room: each shelf is a topic or kind of thing, each book is a page.",
-  "/app/pages": "Search every page you can read by its name or words in it.",
+  "/app/knowledge": "The reading room: every page you can read, sorted onto shelves.",
   "/app/todo": "Everything waiting for you in one list: changes to approve, held mail and look-alike pages.",
   "/app/reviews": "Changes the curator will not make without your yes.",
   "/app/flagged": "Mail that looked like it was giving orders. Nothing in it was acted on.",
   "/app/duplicates": "Pages that may be the same thing. Merge them or keep them apart.",
+  "/app/guide": "A short guide to the everyday jobs: find, read, trust and change a page, and what needs you.",
   "/app/sources": "Sources: your rules for which mail, meetings and Claude Code sessions the library keeps.",
-  "/setup": "Staff and settings: who can sign in and how the Engine is set up.",
+  "/setup": "Settings: who can sign in and how the Engine is set up.",
   "/setup/people": "Who can read the library, and which topics each person sees.",
+  "/setup/repair": "Fix what the curator got wrong: rebuild an item, fetch a meeting again, delete or restore a page, and the rules it follows.",
   "/setup/topics": "The topics the curator files pages under, by itself. Move pages, rename, merge or delete topics.",
   "/setup/model": "The key the curator uses to reach its AI models. It is stored, never shown.",
   "/setup/backup": "A copy of every page, saved to your own repository.",
@@ -80,6 +87,8 @@ const HELPERS: Readonly<Record<string, string>> = {
   "/setup/updates": "Which version this Engine runs, what is new, and how to update it.",
   "/setup/health": "A quick check that every part of the Engine answers.",
   "/setup/template": "Which kinds of pages (shelves) this library keeps.",
+  "/setup/layouts": "Your own shelves, fields and sections on top of the shipped ones. Preview first; every version is kept.",
+  "/setup/agents": "The software agents that can read your library, what each may read, when it last called, and a switch to stop one at once.",
   "/setup/timer": "The clock that wakes the curator to read new mail.",
   [PIPELINE_HREF]: "How new mail becomes pages, step by step, and the few safe choices you can make.",
   [INDEXING_HREF]: "How new mail becomes pages, step by step, and the few safe choices you can make.",
@@ -87,6 +96,8 @@ const HELPERS: Readonly<Record<string, string>> = {
 };
 
 export function helperFor(here: string): string {
+  // One page and its edit and history screens have no helper line.
+  if (here.startsWith("/app/pages/")) return "";
   const key = Object.keys(HELPERS)
     .filter((k) => here === k || here.startsWith(`${k}/`))
     .sort((a, b) => b.length - a.length)[0];
@@ -122,15 +133,15 @@ function navLink(item: NavItem, here: string, extra = ""): string {
 
 /**
  * The administrators' section, the same on every page that shows it:
- * Pipeline, Ledger, and "Staff & settings", which opens (details/summary,
+ * Pipeline, Costs, and "Settings", which opens (details/summary,
  * no script) to the setup screens. Open while one of them is the current screen.
  */
 export function engineNavHtml(here: string): string {
   const pipeline = navLink({ href: PIPELINE_HREF, label: "Pipeline", icon: "filter" }, here);
-  const ledger = navLink({ href: LEDGER_HREF, label: "Ledger", icon: "chart" }, here);
+  const ledger = navLink({ href: LEDGER_HREF, label: "Costs", icon: "chart" }, here);
   const inSettings = SETUP_NAV.some((i) => isHere(i, here));
   const subs = SETUP_NAV.map((i) => navLink(i, here, " nav-subitem")).join("");
-  return `<div class="menu-header">Engine</div>${pipeline}${ledger}<details class="nav-sub"${inSettings ? " open" : ""}><summary class="nav-item">${icon("users")}<span>Staff &amp; settings</span></summary>${subs}</details>`;
+  return `<div class="menu-header">Engine</div>${pipeline}${ledger}<details class="nav-sub"${inSettings ? " open" : ""}><summary class="nav-item">${icon("users")}<span>Settings</span></summary>${subs}</details>`;
 }
 
 /** The setup screens as a card of links: what /setup shows once sign-in is done. */
@@ -171,6 +182,7 @@ export function shell(area: Area, here: string, title: string, body: string, wit
 <a class="brand" href="${area === "setup" ? "/setup" : "/app"}"><span class="logo">${themed(asset, "quantabase-icon", "", "brand-mark")}</span><span class="brand-text">${themed(asset, "quantabase-logo", esc(PRODUCT_NAME), "wordmark")}<strong>${sub}</strong></span></a>
 ${withNav ? navHtml(APP_NAV, here) : ""}
 ${withNav ? (area === "setup" ? engineNavHtml(here) : MARK_ADMIN) : ""}
+${withNav ? navLink(GUIDE_ITEM, here) : ""}
 ${MARK_USER}
 </aside>
 <main class="content">

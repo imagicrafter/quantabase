@@ -6,7 +6,7 @@ is handled before a model sees it, and the rules for mail.
 
 Related pages: [architecture.md](architecture.md) (the parts and the database
 roles), [roles.md](roles.md) (who sees what), [build-manual.md](build-manual.md)
-chapter 13 (running setup, with `kbe access setup` or the page), and
+chapter 13 (running setup, with `qbe access setup` or the page), and
 [`../engine/deploy/cloudflare-access-setup.md`](../engine/deploy/cloudflare-access-setup.md)
 (doing the Cloudflare side by hand).
 
@@ -94,7 +94,7 @@ setup completes.
 
 Setup runs through three routes of the app: `GET /setup`, `POST
 /setup/preview` and `POST /setup/apply`. A person can use them in a browser
-(the setup page). `kbe access setup` uses the same two POST routes and asks
+(the setup page). `qbe access setup` uses the same two POST routes and asks
 for the answer as data. Everything in this section holds for both: there is
 one gate, one code check, one lockout and one validation.
 
@@ -104,7 +104,7 @@ its workings being unknown.** During the setup window the page is protected
 by four things:
 
 1. **The setup code.** A long random code (at least 32 characters), made by
-   `kbe access setup` for its own run or by `kbe access init` for a person
+   `qbe access setup` for its own run or by `qbe access init` for a person
    to type. Without it the page validates nothing, shows no
    preview and does nothing. It is checked twice: by the service, in constant
    time, against its `SETUP_CODE`; and by the database, against the SHA-256
@@ -148,12 +148,12 @@ runs at a time.
 | Use `/setup` after setup | It needs the admin-pages sign-in (second factor) **and** an active administrator, and shows no form unless setup was reopened |
 | Read a secret from the logs | See section 4 |
 | Ask for the answer as data to get round a check | There is no second set of routes. A request that asks for JSON passes the same gate, code check, lockout, same-origin and form checks, signature and validation; only the shape of the answer changes. Neither secret is in any answer |
-| Make `kbe access setup` send the code or the token somewhere else | It sends them only over HTTPS to the app's `ondigitalocean.app` address, which it reads from DigitalOcean. Any other address is refused before anything is changed. Redirects are not followed |
-| Read the code or the token off the owner's screen, shell history or disk | `kbe access setup` never prints either, takes neither as an argument, and writes neither to a file. Text that comes back from `doctl` or from the app has both removed before it is shown |
+| Make `qbe access setup` send the code or the token somewhere else | It sends them only over HTTPS to the app's `ondigitalocean.app` address, which it reads from DigitalOcean. Any other address is refused before anything is changed. Redirects are not followed |
+| Read the code or the token off the owner's screen, shell history or disk | `qbe access setup` never prints either, takes neither as an argument, and writes neither to a file. Text that comes back from `doctl` or from the app has both removed before it is shown |
 
 ### The command line: where the two secrets are
 
-`kbe access setup` exists so that the owner handles neither secret by hand.
+`qbe access setup` exists so that the owner handles neither secret by hand.
 
 - **The setup code** is made in the command's own memory. Its SHA-256 goes
   to the database. The code itself goes to the app inside the app spec, on
@@ -176,7 +176,7 @@ runs at a time.
 - **Only a new Engine.** Once the Engine has sign-in settings, the setup
   routes answer only behind the admin sign-in with its second factor. The
   command has no such sign-in and does not try to get one. To change
-  sign-in later, use `kbe access reopen` and the page.
+  sign-in later, use `qbe access reopen` and the page.
 
 ### What is left
 
@@ -192,7 +192,7 @@ runs at a time.
 - **Lockout as a nuisance.** Someone who finds a new Engine can keep setup
   locked by sending five wrong codes an hour. They gain nothing and cannot
   spoil a setup that is already running, but the owner cannot start one while
-  the lock holds. `kbe access reopen` gives a new code and clears the lock,
+  the lock holds. `qbe access reopen` gives a new code and clears the lock,
   but the same person can lock it again. The count is for the whole page, not
   per visitor, because the visitor's address cannot be trusted here. With a
   32-character random code the lockout adds little against guessing; whether
@@ -212,7 +212,7 @@ runs at a time.
   as the service's database roles, reopen setup with a code of their own and
   complete it. That is the same trust as a database administrator.
 - **`api.cloudflare.com` stays allowed for outbound calls** as long as
-  `SETUP_CODE` is set. `kbe access setup` blanks it when it ends. After the
+  `SETUP_CODE` is set. `qbe access setup` blanks it when it ends. After the
   page, remove `SETUP_CODE` from the app by hand.
 - **Browsers may offer to save the token.** On the page, the token box is a
   password field. Say no, and delete the token in Cloudflare afterwards.
@@ -221,7 +221,7 @@ runs at a time.
 
 ### Permissions
 
-The token needs exactly these four permissions. `kbe access setup` prints,
+The token needs exactly these four permissions. `qbe access setup` prints,
 and the setup page shows (on the form and again next to the token box), a
 link that opens Cloudflare's "create token" screen with them filled in.
 Cloudflare's current screen groups them into **Policies** cards ("Account
@@ -272,7 +272,7 @@ reach more than one zone.
 
 - In the app, it exists only as a function argument for the life of the
   apply request.
-- In `kbe access setup`, it exists only in the command's memory, from the
+- In `qbe access setup`, it exists only in the command's memory, from the
   moment it is read from the clipboard (or from `--token-file`) until the
   command ends. It is sent once, in the body of the apply request, over
   HTTPS, to the app's own address.
@@ -374,7 +374,7 @@ applications once more and looks at three settings: Managed OAuth on the
 hostname application, Claude's two redirect addresses on its allowed list,
 and a second factor on the admin-pages application. For each one that is
 not in place it gives one line with where to click, on the result page and
-in `kbe access setup`. This is one read, with the token the run already
+in `qbe access setup`. This is one read, with the token the run already
 holds. It writes nothing, and it cannot turn a finished setup into a failed
 one: a read that fails is reported as "could not be checked". It reports
 what the application holds, not that Cloudflare enforces it (section 7,
@@ -458,7 +458,7 @@ Each item matches what the setup page sends and expects.
   addresses are enough; no wildcard is needed.
 - **Timing.** Right after the records are created the edge answers 404 on
   every path for a short while. About 90 seconds later everything behaved
-  as above. The result page says so, and `kbe verify` asks again for up to
+  as above. The result page says so, and `qbe verify` asks again for up to
   three minutes before it calls a 404 a failure.
 
 ### Not yet verified
@@ -519,7 +519,7 @@ section has always used, so older notes still point at the right item.
     selects Zone "DNS", each at Edit. The link's form is from Cloudflare's
     documentation; it has not been opened against a live account. If a
     permission is missing on the screen, add it by hand.
-22. What `kbe access setup` expects of the hosting platform: that the
+22. What `qbe access setup` expects of the hosting platform: that the
     answer to an app update names the deployment it started, and that a
     declared secret sent back with no value is blanked. Without the first,
     the command falls back to watching for a new active deployment. If the
@@ -589,9 +589,9 @@ These do not depend on the model behaving:
   document. Read the document itself when accuracy matters.
 - **A document that hides itself.** A document may persuade the model to
   narrow its topics, so fewer people see it. It cannot widen them.
-- **Tag proposals are a model's suggestion.** `python -m kbe tags suggest`
+- **Tag proposals are a model's suggestion.** `python -m qbe tags suggest`
   asks a model to propose a topic for untagged items. A proposal changes
-  nothing until a person reads it and runs `kbe tags apply`; that person is
+  nothing until a person reads it and runs `qbe tags apply`; that person is
   the check. Read each proposal as you would read a stranger's advice.
 - **Your own assistant reads this text too.** The step above protects the
   summarising model only. Document text, summaries and issue titles are
@@ -737,7 +737,7 @@ just before a backup. It is sent to `api.github.com` in the Authorization
 header and nowhere else (that host is allowed only for a claimed backup run);
 the stored error and the log carry the step and HTTP status only. The run
 checks the repository is private before every write. `page_import` (the
-`kbe pages import` command) is granted to no API role. Only it can set a
+`qbe pages import` command) is granted to no API role. Only it can set a
 page's created and updated dates (migration 0074, from the old wiki's
 frontmatter); every other save dates the page now.
 
@@ -801,11 +801,11 @@ source, so it has rules the other sources do not.
 
 ### The sign-in
 
-`python -m kbe sources gmail auth` opens a browser sign-in and produces one
+`python -m qbe sources gmail auth` opens a browser sign-in and produces one
 secret, `GMAIL_TOKEN_JSON_B64`. It goes to the clipboard or into a new file
 only its owner can read, and is never printed. It is stored as an encrypted
 value on the `puller-gmail` job and in the local env file, nowhere else.
-`python -m kbe sources gmail check` proves the sign-in works and is for the
+`python -m qbe sources gmail check` proves the sign-in works and is for the
 mailbox the config names; if it is for another address, the job stops before
 it lists anything. The check lists no thread and reads no mail.
 
@@ -885,14 +885,14 @@ Cloudflare sign-in apart from the curator timer: `POST
 
 ## 11. Smaller rules worth knowing
 
-- **`kbe access setup` hands no secret to anyone.** It makes the setup
+- **`qbe access setup` hands no secret to anyone.** It makes the setup
   code and uses it itself. It has no flag that shows the code or takes the
   token as a value.
-- **A new secret is never printed by default.** `kbe access init`,
-  `kbe access reopen` and `kbe support enable` hand their secret to the
+- **A new secret is never printed by default.** `qbe access init`,
+  `qbe access reopen` and `qbe support enable` hand their secret to the
   clipboard (`--clipboard`) or to a new owner-only file (`--out FILE`).
   `--show` prints it, and is refused when the output is not a terminal, so
-  a program or an assistant cannot use it. `kbe tokens mint` has no way to
+  a program or an assistant cannot use it. `qbe tokens mint` has no way to
   print at all. With no flag, each command refuses before it changes
   anything.
 - **A reactivated person does not get an old token back.** Reactivating
@@ -901,6 +901,6 @@ Cloudflare sign-in apart from the curator timer: `POST
   (`sources.drive.trust_tags_from: owner`, the default). This does not
   cover an editor changing the description of an item you own; see
   [tagging.md](tagging.md#google-drive).
-- **Issue text is other people's words.** `kbe issues` removes control
+- **Issue text is other people's words.** `qbe issues` removes control
   characters before it prints a title or a detail, so text in an issue
   cannot drive the terminal.

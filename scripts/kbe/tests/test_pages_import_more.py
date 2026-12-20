@@ -1,4 +1,4 @@
-"""`kbe pages import`: dates, attendees, the --map file, long files, one meeting in two files."""
+"""`qbe pages import`: dates, attendees, the --map file, long files, one meeting in two files."""
 
 from __future__ import annotations
 

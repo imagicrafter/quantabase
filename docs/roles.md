@@ -38,7 +38,7 @@ separate values of the role column.
 | See non-sensitive topics without a grant | no | no | yes | yes |
 | See a sensitive topic | with a grant | with a grant | with a grant | with a grant |
 | See `unclassified` | no | no | no | yes |
-| Admin tools on the connector, `kbe people` | no | no | yes | yes |
+| Admin tools on the connector, `qbe people` | no | no | yes | yes |
 | Open `/status` | no | no | see note | yes |
 
 Note on `/status`: the database admits any active administrator. The
@@ -54,7 +54,7 @@ only, so another administrator needs that rule changed first.
   administrator is refused. A config file cannot hand the Engine to someone
   else.
 - The owner is granted `unclassified` each time the config is applied.
-- `kbe people` acts as the owner unless `--as EMAIL` names another
+- `qbe people` acts as the owner unless `--as EMAIL` names another
   administrator.
 
 ### The account holder
@@ -71,7 +71,7 @@ Commands run from the repo root with `PYTHONPATH=scripts:.`.
 1. **An administrator adds the person.** A new person starts with no topics.
 
    ```
-   python -m kbe people add reader@example.com --name "Pat Reader" --role reader
+   python -m qbe people add reader@example.com --name "Pat Reader" --role reader
    ```
 
    `--role` is `reader` (the default), `reviewer` or `administrator`. Adding
@@ -86,14 +86,14 @@ Commands run from the repo root with `PYTHONPATH=scripts:.`.
 3. **An administrator grants topics.**
 
    ```
-   python -m kbe people grant reader@example.com consulting
+   python -m qbe people grant reader@example.com consulting
    ```
 
 4. **The person signs in.** On the first sign-in the Engine matches the
    verified email to the person's record and stores the sign-in identity on
    it. From then on the person is recognised by that identity.
 
-`python -m kbe people list` shows everyone, their roles and their grants.
+`python -m qbe people list` shows everyone, their roles and their grants.
 
 The same actions exist as connector tools for administrators:
 `admin_list_people`, `admin_add_person`, `admin_grant_topic`,
@@ -104,8 +104,8 @@ database checks the caller again on every call.
 ### Removing access
 
 ```
-python -m kbe people revoke reader@example.com consulting
-python -m kbe people deactivate reader@example.com
+python -m qbe people revoke reader@example.com consulting
+python -m qbe people deactivate reader@example.com
 ```
 
 - `revoke` removes one topic. If the person is an administrator and the topic
@@ -115,19 +115,19 @@ python -m kbe people deactivate reader@example.com
 - Deactivating a person does not remove them from the Cloudflare rule. Remove
   them there as well.
 - A deactivated person can be given their access back with
-  `python -m kbe people reactivate <email>` or the connector tool
+  `python -m qbe people reactivate <email>` or the connector tool
   `admin_reactivate_person`. They return with the role and the topics they
   had; the preview lists both. Only an active administrator can do it, and a
   deactivated person cannot bring themselves back.
 - A token the person held before they were deactivated does not come back.
   Reactivating clears it, so a lost or leaked token never starts working
-  again. Mint a new one (`python -m kbe tokens mint`) if they need one.
+  again. Mint a new one (`python -m qbe tokens mint`) if they need one.
 - Changing a person's role is not available yet.
 
 ### Every change has two steps
 
 Add, grant, revoke, deactivate and reactivate all work the same way, on the connector and
-in `kbe people`:
+in `qbe people`:
 
 1. **Preview.** The database checks the request and returns a description of
    exactly what will change, with a one-time confirmation code. Nothing has
@@ -136,8 +136,66 @@ in `kbe people`:
    made and recorded in the event log.
 
 A code works once, for 10 minutes, for the administrator it was issued to and
-the exact arguments it was issued for. `kbe people` shows the preview, asks
+the exact arguments it was issued for. `qbe people` shows the preview, asks
 for a yes, and sends the code itself. `--dry-run` stops after the preview.
+
+## The support login
+
+One more kind of login is not a person and not an agent: the **support login**
+(`kb_support`). It reads health, tickets, version and cost as numbers and codes
+and never any content. How to switch it on and off, and what it can see:
+[support-access.md](support-access.md).
+
+## Agent logins
+
+A software agent (a support bot, a build agent) can use the Engine through
+Claude's tools without a person's sign-in. It reaches `/mcp` with a
+**Cloudflare Access service token** and is always a reader:
+
+- it searches and reads only the topics you grant it, starting with none;
+- it gets the read tools only (search, documents, pages); never
+  `save_page`, `update_page`, `record_source_item` or any admin tool;
+- the database refuses any page or source item it would own, whatever
+  calls it;
+- it can never be made a reviewer or an administrator.
+
+Every agent has its own identity, a named person answers for it, and it can
+be stopped at once. The **Agents** screen (**Settings > Agents**,
+administrators only) is where you see and do that:
+
+- one row per agent: its name and handle, the topics it can read (or "nothing
+  yet"), when it last called, who added it ("answers for it"), whether it is
+  on, and the last 6 characters of its token's client id (never more, and the
+  Engine holds no secret);
+- **Switch off** stops an agent at once: its very next call is refused and
+  returns nothing. **Switch on** brings it back with exactly the topics it
+  had. One click each; both are logged. An agent is never deleted, so its
+  history stays readable;
+- an agent not used for 90 days shows a quiet "not used for 90 days";
+- **Add an agent** is on the same screen (a preview first, then a yes), with
+  the steps below. Topics are given on **People and topics**.
+
+To add one:
+
+1. In Cloudflare Zero Trust, **Access > Service credentials > Service
+   Tokens**, create a token. Keep the client secret for the agent only.
+2. On **Settings > Agents**, add it: a name, a handle and the token's client
+   id (ends in `.access`). Never the secret. (Claude can do the same:
+   `admin_add_agent`, two steps.)
+3. Give it topics on **People and topics**, using `craft@agent.invalid` for an
+   agent whose handle is `craft` (or `admin_grant_topic`).
+4. The agent calls `https://<your host>/mcp` with the headers
+   `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
+
+Setup's Cloudflare step attaches an "agents" rule to the Engine's
+application that lets any service token of your account past Cloudflare; the
+Engine then refuses every token that is not an active agent login here. An
+Engine set up before this rule existed gets it by running the Cloudflare step
+again (**Settings > Sign-in**). To stop an agent, switch it off on the
+Agents screen; to end it for good, also delete its token in Cloudflare. (The
+older way, deactivating `<handle>@agent.invalid`, still works.) Before the
+database update that brings the Agents screen (migration 0109) the screen says
+an update is needed and agents work as before.
 
 ## Topics and grants
 
@@ -165,14 +223,14 @@ administrators included.
 
 - Administrators do not see it unless it is granted to them.
 - Granting it needs an explicit acknowledgement on both steps:
-  `--sensitive-ack` in `kbe people grant`, `sensitive_ack` on the connector
+  `--sensitive-ack` in `qbe people grant`, `sensitive_ack` on the connector
   tool.
 - A config can mark an existing topic sensitive. A config cannot remove the
   mark: that would show the topic to every administrator at once, so the
   database refuses it.
 - The connector's text for Claude names the non-sensitive topics and only
   counts the sensitive ones.
-- `kbe tags suggest` never proposes a sensitive topic.
+- `qbe tags suggest` never proposes a sensitive topic.
 
 ## `unclassified`
 
@@ -187,4 +245,4 @@ administrators included.
   open them.
 - To show an unclassified item to other people, tag it at the source with a
   declared topic. The change takes effect the next time that source is pulled.
-  `python -m kbe tags audit` lists the untagged items.
+  `python -m qbe tags audit` lists the untagged items.

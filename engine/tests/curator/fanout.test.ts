@@ -45,7 +45,7 @@ describe("curator fan-out: the Northwind email", () => {
     expect(person["body"]).toMatch(/## Timeline\n- 2026-11-20: /);
     expect(person["related"]).toEqual(["northwind-test.com", "project:northwind-pilot", "deal:northwind-test.com-pilot"]);
     expect(byKey.get("northwind-test.com")!["related"]).toContain("pat.rivera@northwind-test.com");
-    expect(byKey.get("project:northwind-pilot")!["fields"]).toMatchObject({ organisation: "northwind-test.com", start_date: "2026-12-01" });
+    expect(byKey.get("project:northwind-pilot")!["fields"]).toMatchObject({ organisation: "northwind-test.com", next_date: "2026-11-25" });
 
     const deal = byKey.get("deal:northwind-test.com-pilot")!;
     expect(deal["fields"]).toMatchObject({ stage: "lead", value: 12000, organisation: "northwind-test.com" });

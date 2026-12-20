@@ -1,4 +1,4 @@
-"""`kbe sources list`: enabled sources from the applied config, last runs from
+"""`qbe sources list`: enabled sources from the applied config, last runs from
 connector state, and never a stored error message."""
 
 from __future__ import annotations
@@ -120,7 +120,7 @@ def test_list_needs_an_applied_config(tmp_path, monkeypatch, capsys):
     _wire(monkeypatch, Table([]), Store(config=None))
     ctx, _lines = _ctx(tmp_path)
     assert cli.main(["sources", "list"], ctx) == 1
-    assert "kbe config apply" in capsys.readouterr().err
+    assert "qbe config apply" in capsys.readouterr().err
 
 
 def test_a_read_failure_names_only_the_error_type(tmp_path, monkeypatch, capsys):

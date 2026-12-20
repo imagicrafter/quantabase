@@ -8,6 +8,9 @@ file is a business template that adds drawers. An Engine uses base plus the
 templates chosen on **Settings > Template**; when two define the same drawer,
 the first one wins.
 
+In the app these are called shelves. The YAML, the tools and the database keep
+the word `drawer`, so this page uses it for the schema.
+
 ## File
 
 ```yaml
@@ -26,9 +29,10 @@ drawers:
         field: organisation      # consensus compares pages by this field, not by the slug
         single_open: { field: stage, closed: [won, lost] }   # one open page per anchor: update it, never duplicate
     fields:
-      - { name: stage, kind: enum, values: [lead, won, lost] }   # text|date|number|enum|key|email|url
+      - { name: stage, kind: enum, values: [lead, won, lost], label: Stage }   # text|date|number|enum|key|email|url
       - { name: value, kind: number }
-    sections: [Summary, Need, Proposal, Timeline, Notes]
+      - { name: next_date, kind: date, label: Follow up on }   # label: what a person sees (1-40 characters), optional
+    sections: [Summary, Need, Proposal, Timeline, Files, Notes]
     signals:                     # when the curator should make a page here ("make one when")
       - A request for a price, a proposal or a scope of work
     update_rules:
@@ -48,8 +52,25 @@ drawers:
       notes:                     # extra one-line rules shown to the curator for this drawer
         - A project page does not replace the deal page; make both when both apply
     list_views:
-      - { name: pipeline, filter: stage, sort: value, desc: true }
+      - { name: pipeline, label: Pipeline, filter: stage, sort: value, desc: true }   # label: the tab's name, optional
 ```
+
+## Labels
+
+A field and a list view may carry a `label` (1 to 40 characters). It is for
+people only: the app shows it as a column heading, a row name on a page, a
+form label and a tab name, and `get_entity_schema` returns it. Names,
+view names and stored data never change. Without a `label` the name is shown
+in plain words (`next_step` is "Next step"). The shipped templates name
+`next_date` "Follow up on", `last_contact` "Last contact" and `next_step`
+"Next step" everywhere.
+
+The base drawers: **projects** have the fields `organisation`, `status`
+(shown as "Stage"), `next_step` and `next_date` ("Follow up on", set by the
+curator), and one list view, `by_stage`. They used to have `start_date`,
+`due_date` and a view `active`; a page made before that keeps its two
+dates, which show under Details on the page, and `list_entities` with the
+view `active` on projects is refused with the names the drawer has now.
 
 ## List views
 
@@ -57,9 +78,9 @@ drawers:
 optional `sort` field (with `desc`) and an optional `filter` field. They run
 in two places:
 
-- **The app.** A drawer screen shows them as tabs after "All pages" (the
+- **The app.** A shelf screen shows them as tabs after "All pages" (the
   name in plain words: `follow_up` is "Follow up"). They list the person's
-  own pages, like the drawer list, up to 500. The database returns at most
+  own pages, like the shelf list, up to 500. The database returns at most
   2000 pages per list; a due list (Follow up) and the To do card ask only
   for pages that hold the date, oldest first, so the most overdue are never
   the ones cut. When the cap is hit the list says so.
@@ -79,7 +100,9 @@ The rules, the same in both:
 - A view with a `filter` field groups by it: an enum in its value order,
   other values next, pages with no value after them, and the values that
   close a page (`key_rule.anchor.single_open.closed`, such as `won` and
-  `lost` on deals) at the end, collapsed in the app.
+  `lost` on deals) at the end, collapsed in the app. The group with no value
+  is also collapsed in the app, and is named "No <field label> set" ("No
+  stage set").
 - A view with no `filter` that sorts a date field oldest first (base
   `people.follow_up`) is a due list: only pages with that date are listed,
   and a date before today is flagged overdue.
@@ -424,7 +447,7 @@ drawers:
   `match_threshold`, gets the update instead and the new name as an alias
   (the score is logged); (d) the nightly look-alike list, merged only by the
   owner (`/app/duplicates`; the merged page keeps both histories, the old key
-  leads to the kept page); (e) `kbe pages import` uses the same matching and
+  leads to the kept page); (e) `qbe pages import` uses the same matching and
   reports a match instead of making a page.
 - **A/B harness.** `scripts/eval/curator_ab.ts` runs the curator on a folder
   of items against a page snapshot and writes the proposed changes as
@@ -448,3 +471,80 @@ with the database's safety rules, and corrected by the owner on the Topics
 screen. [manual.md, 4.5](manual.md#45-topics-how-pages-are-filed) has the
 rules: how topics are chosen, what keeps them safe and how the curator
 learns from the owner.
+
+## The owner's layout (overlay)
+
+The shipped templates are the defaults for every Engine. On top of them the
+Engine owner can keep a **layout**: their own shelves, extra sections and
+fields on any shelf, new names on screen, and fields or sections hidden from
+new writing. It is stored by migration 0106 as one JSON document per saved
+version (`engine_layout_versions`, append only), and holds **only what the
+owner changed**, never a copy of the templates. `effectiveLayout(shipped,
+overlay)` (`engine/src/entities/layout.ts`) merges the two; every reader of
+templates (the tools, the app screens, the curator, the backup) takes its
+schema from that one function, so a new release's template changes still
+arrive for everything the owner did not touch. With no layout saved nothing
+changes anywhere.
+
+What a layout may do: add a shelf (a lower-case id of letters and hyphens, a
+name, an icon from the app's set, fields, sections, list views, one plain
+sentence saying when to make a page); on any shelf add a section or field,
+change the name shown for a field, list view or the shelf, reorder sections,
+add a list view, hide a field or section from new writing (old values stay on
+pages and show under Details).
+
+What it may never do: change a shelf's id or key rule once it exists; change a
+field's name or kind once any page holds a value for it; remove a shelf that
+holds pages; touch the page shape of a shelf whose key comes from a source id
+(meetings); change the key rule of a shipped shelf. An owner's shelf always
+has a `slug` key (`<id>:<name>`), made by code; a shelf id may not be a
+shipped shelf, a key prefix any template uses, or a word the app uses in its
+addresses. Every name and sentence is plain text (no markup) because some of
+it reaches the writer prompt.
+
+The merged result is checked by the same schema as the YAML files plus those
+rules; any problem refuses the whole save with one reason per line
+(`engine/src/entities/layout-check.ts`). Only the Engine owner can save a
+layout or restore a version, checked in the database; administrators can read
+it. The Engine reads the layout with one call (`engine_layout_get`), cached for
+30 seconds per process and dropped when this process saves one, so a second
+running Engine catches up within 30 seconds. A stale Engine can, for those
+seconds, accept a page on a shelf that was just removed or a value for a field
+that was just hidden; the page stays and the value shows under Details.
+Before migration 0106 the Engine runs on the shipped templates exactly as
+before.
+
+The nightly backup keeps the layout as one file, `engine-layout.json`, in the
+vault, and `pages import --from-backup` reads the shelves named in it (see the
+restore steps in the operations guide). A plain wiki import still reads only
+the shipped templates folder.
+
+The owner changes the layout on **Settings > Layouts** (one job per page: the
+shelves, one shelf, Add a shelf, Preview, History) or through the four tools
+`admin_layout_get`, `admin_layout_preview`, `admin_layout_apply` and
+`admin_layout_restore`. Every change shows a preview in plain words first, and
+Apply carries exactly the previewed content and the version it was made
+against; a newer version is refused with a reload message. Administrators who
+are not the owner can look, not change.
+
+## House style
+
+On **Settings > Layouts**, the card **House style** holds one short note, up
+to 600 characters of plain words (no markup, no line breaks), about tone and
+form. The page writer reads it on every page it writes, in its system prompt,
+after the core rules, in a fenced block labelled as the owner's guidance and
+followed by one fixed line. Only the Engine owner changes it (preview first,
+then Apply; every change is a version in the history, with the layout); the
+owner's Claude can do the same with `admin_layout_preview` and
+`admin_layout_apply` (send only `house_style`). An empty note adds nothing.
+
+Two good notes:
+
+- `Short sentences. Plain words. Put the date first on every timeline line.`
+- `Write for a busy reader: one clear sentence at the top of each page, then details. Use "we" for our own team.`
+
+What it cannot do: it is guidance on wording, tone and layout only. It cannot
+change who may see a page, what counts as a source, or how facts are checked
+(those are code, not prompt), and it never lets the writer add a fact the
+source does not support. The triage step, the fact check, the rule check, the
+topic filer and the summaries never receive it.

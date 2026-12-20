@@ -3,7 +3,7 @@
 
     ../.venv/bin/python -m knowledge.mint_token --handle owner --write-env
 
-`python -m kbe tokens mint` is the command a setup uses: it needs only the
+`python -m qbe tokens mint` is the command a setup uses: it needs only the
 database URL, and can also put the token on the clipboard or in a file. This
 script is the older form, which needs the service-role key.
 

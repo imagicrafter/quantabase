@@ -9,7 +9,9 @@ It is off until you turn it on, and you can turn it off at any time.
 
 ## What support can see
 
-One view, `v_support_inbox`. For each issue it shows:
+Five read-only views: the issue inbox and four more for health, tickets,
+version and cost. [support-access.md](support-access.md) lists them and
+what each leaves out. The inbox, `v_support_inbox`, shows for each issue:
 
 - a category (for example `source_failure`, `config_invalid`)
 - the source name (`wiki`, `drive`, ...)
@@ -27,10 +29,11 @@ written, and the database removes it again.
 - `issue_set_card(id, card_id)`: note which support card tracks an issue
 - `issue_set_status(id, status, pr_url, proof)`: mark it in progress, fixed
   or closed
+- `support_ticket_note(ref, text)`: add a note to a ticket (it cannot read notes back)
 
 Nothing else in the Engine's schema. The support role cannot read documents,
-people, topic grants, settings or the issue table itself, and cannot run any
-other function. A test proves this on every build
+people, topic grants, settings, tickets' text or the issue table itself, and
+cannot run any other function. A test proves this on every build
 (`supabase/tests/access_support_test.sql`).
 
 One limit to know about: this covers the Engine's own schema. If the same
@@ -41,8 +44,8 @@ open to every role before you enable support. The header of
 ## Turn it on
 
 ```
-python -m kbe db migrate          # once; creates the kb_support role (no login)
-python -m kbe support enable --clipboard
+python -m qbe db migrate          # once; creates the kb_support role (no login)
+python -m qbe support enable --clipboard
 ```
 
 `enable` creates a database login that is a member of `kb_support`, with a
@@ -67,8 +70,8 @@ to get a new one.
 ## Check it, turn it off
 
 ```
-python -m kbe support status
-python -m kbe support disable     # ends its sessions and drops the login
+python -m qbe support status
+python -m qbe support disable     # ends its sessions and drops the login
 ```
 
 The status page shows the same thing on its Support menu, on the line

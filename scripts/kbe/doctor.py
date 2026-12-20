@@ -1,6 +1,6 @@
-"""`kbe doctor` -- are the tools a setup needs installed and logged in?
+"""`qbe doctor` -- are the tools a setup needs installed and logged in?
 
-    kbe doctor [--json]
+    qbe doctor [--json]
 
 Only pass or fail is reported. Output from the login checks (which can name
 an account) is never shown.
@@ -90,14 +90,14 @@ def _database_clients(runner: proc.Runner) -> tuple[Finding, Finding]:
     return (
         Finding(
             "psql", psql, True,
-            "found" if psql else "not installed (needed by `kbe db migrate`, `kbe verify`, "
-            "`kbe tokens mint` and `kbe support`)",
+            "found" if psql else "not installed (needed by `qbe db migrate`, `qbe verify`, "
+            "`qbe tokens mint` and `qbe support`)",
             "" if psql else "Install the Postgres client (macOS: brew install libpq; "
             "Debian/Ubuntu: apt install postgresql-client).",
         ),
         Finding(
             "supabase", supabase, True,
-            "found" if supabase else "not installed (needed by `kbe db deploy-functions`, "
+            "found" if supabase else "not installed (needed by `qbe db deploy-functions`, "
             "which deploys the embed function)",
             "" if supabase else "Install the Supabase CLI: https://supabase.com/docs/guides/cli",
         ),
@@ -163,8 +163,8 @@ def register(groups: argparse._SubParsersAction) -> None:
         "doctor",
         help="check that the tools a setup needs are installed and logged in",
         description="Checks git, gh (and its login), doctl (and its login), "
-        f"node {MIN_NODE}+, python, psql (for `kbe db migrate` and the database checks) "
-        "and supabase (for `kbe db deploy-functions`). Exits non-zero if a required one "
+        f"node {MIN_NODE}+, python, psql (for `qbe db migrate` and the database checks) "
+        "and supabase (for `qbe db deploy-functions`). Exits non-zero if a required one "
         "fails. Docker is optional.",
     )
     parser.add_argument("--json", action="store_true", help="print the results as JSON")

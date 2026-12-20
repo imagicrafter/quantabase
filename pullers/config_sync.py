@@ -6,9 +6,9 @@ The wiki puller has that repo checked out, so on each run it:
   1. reads the file (no file: nothing to do; a file that is not what the
      repo's main branch holds -- an unpushed edit in a local checkout -- is
      left alone);
-  2. validates it -- the same validator `kbe config validate` uses;
+  2. validates it -- the same validator `qbe config validate` uses;
   3. compares its hash with the config the database has applied
-     (`knowledge.config_hash`, the one implementation `kbe config apply` uses);
+     (`knowledge.config_hash`, the one implementation `qbe config apply` uses);
   4. if they differ, applies it through `engine_config_apply`, before any
      page is ingested.
 
@@ -119,7 +119,7 @@ def apply_from_checkout(root: Path, sb: Any) -> str:
         _open_issue(
             sb, "ConfigurationError",
             f"{count} problem(s) found. The previous config stays in force. "
-            "Check the file with kbe config validate.",
+            "Check the file with qbe config validate.",
         )
         return INVALID
     try:
@@ -133,7 +133,7 @@ def apply_from_checkout(root: Path, sb: Any) -> str:
         _open_issue(
             sb, name,
             "The database did not accept the config. The previous config stays in "
-            "force. Apply it by hand with kbe config apply to see why.",
+            "force. Apply it by hand with qbe config apply to see why.",
         )
         return REFUSED
     _log(f"applied {CONFIG_PATH} from the knowledge repo")

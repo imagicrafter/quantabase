@@ -1,4 +1,4 @@
-"""Write a tag back to its source. Called only by `kbe tags apply --write`.
+"""Write a tag back to its source. Called only by `qbe tags apply --write`.
 
   wiki   the frontmatter key in a page of a LOCAL clone. Everything else in
          the file is kept byte for byte. Nothing is committed.

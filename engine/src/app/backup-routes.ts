@@ -62,7 +62,7 @@ async function screen(c: Parameters<Handler>[0], me: Parameters<Handler>[1], dep
   const enabled = typed.enabled ?? b["enabled"] === true;
   const body =
     top +
-    card(`<p>Each night the Engine writes every page to one <strong>private</strong> GitHub repository as Markdown that opens as an Obsidian vault: a file per page named by its title, a folder per drawer, the header as frontmatter, <code>[[Title]]</code> links, and a generated <code>index.md</code> and <code>log.md</code>.</p>
+    card(`<p>Each night the Engine writes every page to one <strong>private</strong> GitHub repository as Markdown that opens as an Obsidian vault: a file per page named by its title, a folder per shelf, the header as frontmatter, <code>[[Title]]</code> links, and a generated <code>index.md</code> and <code>log.md</code>.</p>
 <p>It is one way: the database always wins. Anything edited in the repository is overwritten on the next run, and nothing is ever read back. The repository holds every person's pages with no sharing rules, so it is for you, the Engine owner, alone.</p>
 <table><tbody>
 <tr><td>Repository</td><td>${b["repo"] ? esc(b["repo"]) : "not set"}</td></tr>

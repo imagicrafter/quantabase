@@ -4,6 +4,7 @@ Start with the page that matches what you are doing.
 
 | I want to | Read |
 |---|---|
+| Learn to use the app: find, read, check and change a page | [guide.md](guide.md) |
 | Understand what the Engine is and how it behaves | [manual.md](manual.md) |
 | Skim what a setup involves before starting | [../SETUP.md](../SETUP.md) |
 | Set one up, with every step explained | [build-manual.md](build-manual.md) |
@@ -21,6 +22,7 @@ Start with the page that matches what you are doing.
 
 | Page | What it covers |
 |---|---|
+| [guide.md](guide.md) | Using your Quantabase, for a person with no training: find, read, check and change a page, what needs you, and a short part for the owner |
 | [manual.md](manual.md) | What the Engine is, how knowledge flows in and out, the layers, review and approval, what it guarantees, known limits, glossary |
 | [build-manual.md](build-manual.md) | The setup in long form: one chapter per phase of `setup/manifest.yaml` |
 | [architecture.md](architecture.md) | Components, what runs where, data flow, the database roles, where each setting lives |
@@ -43,8 +45,8 @@ Start with the page that matches what you are doing.
 | [`../README.md`](../README.md) | What the product is, a quick start, the feature list |
 | [`../CLAUDE.md`](../CLAUDE.md) | The rules a Claude Code session follows here |
 | `../.claude/skills/` | The guided setup, administration and tagging skills |
-| [`../scripts/kbe/README.md`](../scripts/kbe/README.md) | The `kbe` command line, command by command |
-| [`../setup/manifest.yaml`](../setup/manifest.yaml) | The setup phases and the checks `kbe verify` runs |
+| [`../scripts/kbe/README.md`](../scripts/kbe/README.md) | The `qbe` command line, command by command |
+| [`../setup/manifest.yaml`](../setup/manifest.yaml) | The setup phases and the checks `qbe verify` runs |
 | [`../config/engine.example.yaml`](../config/engine.example.yaml) | An example config |
 | [`../engine/deploy/cloudflare-access-setup.md`](../engine/deploy/cloudflare-access-setup.md) | Setting up the Cloudflare side by hand |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | What changed in each release |
@@ -59,5 +61,5 @@ Two tests keep these pages from drifting:
 - `scripts/kbe/tests/test_docs_configuration.py`: the config keys and
   environment variables in `configuration.md` match the schema and the
   example files.
-- `scripts/kbe/tests/test_docs_commands.py`: every `kbe` command and flag
+- `scripts/kbe/tests/test_docs_commands.py`: every `qbe` command and flag
   named in the manifest, the skills and these pages exists in the tool.

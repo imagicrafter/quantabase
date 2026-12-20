@@ -1,4 +1,4 @@
-"""`kbe env check`: the shape of each line of the local env file, never a value."""
+"""`qbe env check`: the shape of each line of the local env file, never a value."""
 
 from __future__ import annotations
 

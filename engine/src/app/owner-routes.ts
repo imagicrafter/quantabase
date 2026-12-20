@@ -3,12 +3,12 @@ import { applyPatches, type Patch } from "../entities/sections.js";
 import { markHandSet } from "../entities/hand-set.js";
 import { logger } from "../log/logger.js";
 import { diffHtml, lineDiff } from "./diff.js";
-import { readForm, requirePerson, storeFailure, UUID, type Allowed, type ScreenDeps } from "./guard.js";
+import { readForm, requirePerson, safeBack, storeFailure, UUID, type Allowed, type ScreenDeps } from "./guard.js";
 import { appLayout, card, esc, hidden, notice, postForm, sendMessage, sendPage, when } from "./html.js";
 import { buildTree, roleLabel, setChrome } from "./chrome.js";
-import { chosenDrawers } from "./knowledge.js";
+import { appDrawers } from "./knowledge.js";
 import {
-  drawerFor, knowledgeDrawer, knowledgeHome, markReviewed, openByKey, pageAlone, pageEdit, pinPage,
+  drawerFor, knowledgeDrawer, knowledgeHome, markReviewed, openByKey, pageAddress, pageAlone, pageEdit, pinPage,
 } from "./knowledge-routes.js";
 import { editedProperties, MAX_BODY } from "./page-view.js";
 import { sharePage } from "./share-view.js";
@@ -16,18 +16,21 @@ import { unlinkSource } from "./unlink-view.js";
 import type { Row } from "./store.js";
 import { addSourceRoutes } from "./sources-routes.js";
 import { addDuplicateRoutes } from "./duplicates-routes.js";
+import { addGuideRoutes } from "./guide-routes.js";
+import { fieldLabel } from "./labels.js";
+import { addHomeRoutes } from "./home-routes.js";
 import { addTodoRoutes } from "./todo-routes.js";
 import { addTicketRoutes } from "./tickets-routes.js";
 
 /**
  * The owner screens, under /app, for any active person on this Engine:
  *
- *   /app                       counts and links
+ *   /app                       Home: what needs you today (home-routes.ts)
  *   /app/reviews               curator changes waiting for your yes
  *   /app/reviews/:id           one change with its diff; approve or reject
  *   /app/flagged               items held by the steering screen; release or discard
  *   /app/knowledge...          the Knowledge screens (knowledge-routes.ts)
- *   /app/pages                 find one of your pages
+ *   /app/pages                 old Find screen: redirects to the Reading room search
  *   /app/pages/:id             one page (properties, text, links)
  *   /app/pages/:id/edit        its properties form and Markdown text
  *   POST /app/pages/:id/share  share via tag (share-view.ts)
@@ -63,8 +66,9 @@ function signedIn(deps: ScreenDeps, handler: Handler) {
 async function recordChrome(c: Context, me: Allowed, deps: ScreenDeps): Promise<void> {
   const base = { email: me.email, role: roleLabel(me.who), isAdmin: me.who?.["role"] === "administrator" };
   try {
-    const [chosen, row] = await Promise.all([deps.store.templates(), deps.store.knowledgeTree(me.email)]);
-    setChrome(c, { ...base, tree: buildTree(row, chosenDrawers(chosen)) });
+    // The layout is read before the menu is drawn: owner shelves get their icons on the first request.
+    const [drawers, row] = await Promise.all([appDrawers(deps.store), deps.store.knowledgeTree(me.email)]);
+    setChrome(c, { ...base, tree: buildTree(row, drawers) });
   } catch {
     setChrome(c, base);
   }
@@ -81,21 +85,6 @@ function idParam(c: Context): string | null {
   const id = c.req.param("id") ?? "";
   return UUID.test(id) ? id : null;
 }
-
-// ── home ────────────────────────────────────────────────────────────────────
-
-const home: Handler = async (c, me) => {
-  const who = me.who ?? {};
-  const body = card(`<p>Signed in as ${esc(me.email)}.</p>
-<ul>
-<li><a href="/app/reviews">Waiting for your yes</a>: ${esc(who["pending_reviews"] ?? 0)}</li>
-<li><a href="/app/flagged">Flagged items</a>: ${esc(who["flagged"] ?? 0)}</li>
-<li><a href="/app/knowledge">Knowledge</a>: ${esc(who["pages"] ?? 0)} pages in drawers</li>
-<li><a href="/app/duplicates">Possible duplicates</a>: pages that look like the same thing</li>
-<li><a href="/app/sources">Sources</a>: your accounts and the rules that decide what is kept</li>
-</ul>`);
-  return page(c, "/app", "Your Engine", body);
-};
 
 // ── reviews ─────────────────────────────────────────────────────────────────
 
@@ -114,13 +103,19 @@ const reviews: Handler = async (c, me, deps) => {
   return page(c, "/app/reviews", "Waiting for your yes", body);
 };
 
+/** A page's own state, in the words the page shows: only a person marking it makes it Checked. */
+const shown = (key: string, value: unknown): unknown =>
+  key === "status" ? (value === "current" ? "Checked" : value === undefined || value === null ? "" : "Not checked") : (value ?? "");
+
+const DECIDED: Readonly<Record<string, string>> = { approved: "yes", applied: "yes, and the change was made", rejected: "no", stale: "the page changed first, so it was dropped" };
+
 function fieldsTable(before: Row, after: Row): string {
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
     (k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null),
   );
   if (keys.length === 0) return "";
   const rows = keys
-    .map((k) => `<tr><td>${esc(k)}</td><td>${esc(before[k] ?? "")}</td><td>${esc(after[k] ?? "")}</td></tr>`)
+    .map((k) => `<tr><td>${esc(fieldLabel(k))}</td><td>${esc(shown(k, before[k]))}</td><td>${esc(shown(k, after[k]))}</td></tr>`)
     .join("");
   return `<h2>Header fields</h2><table><thead><tr><th>Field</th><th>Now</th><th>After</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -130,7 +125,7 @@ export function reviewDiff(review: Row): string {
   const proposal = object(review["proposal"]);
   if (review["kind"] === "new_page") {
     const p = object(proposal["page"]);
-    return `<p>A new page <strong>${esc(p["title"])}</strong> in ${esc(p["drawer"])} (key ${esc(p["key"])}).</p>${fieldsTable({}, object(p["fields"]))}<h2>Text</h2>${diffHtml(lineDiff("", str(p["body"])))}`;
+    return `<p>A new page <strong>${esc(p["title"])}</strong> on the shelf ${esc(p["drawer"])} (key ${esc(p["key"])}).</p>${fieldsTable({}, object(p["fields"]))}<h2>Text</h2>${diffHtml(lineDiff("", str(p["body"])))}`;
   }
   const current = review["page"] ? object(review["page"]) : null;
   if (!current) return "<p>The page this change was for is gone. Reject it.</p>";
@@ -159,7 +154,7 @@ const reviewOne: Handler = async (c, me, deps) => {
   const csrf = deps.csrf.token(me.email, `review:${id}`);
   const decide = review["status"] === "pending"
     ? `<div class="card">${postForm(`/app/reviews/${id}/decide`, csrf, hidden("decision", "yes"), "Yes, make this change")}${postForm(`/app/reviews/${id}/decide`, csrf, hidden("decision", "no"), "No, drop it")}<p class="hint">A yes is carried out on the curator's next run.</p></div>`
-    : card(`<p>Decided: ${esc(review["status"])}.</p>`);
+    : card(`<p>Decided: ${esc(DECIDED[str(review["status"])] ?? review["status"])}.</p>`);
   const body = card(`<p>From <strong>${esc(item["title"] ?? "an item")}</strong> (${esc(item["source"])}, ${esc(when(item["received_at"]))}).</p>
 <p>Why it waits: ${esc(list(review["reasons"]).join("; ") || "a person's yes is needed")}.</p>
 <p class="hint">Text from mail, meetings and files is quoted source data. Check it says what the source says.</p>`) +
@@ -216,14 +211,10 @@ function flagAction(kind: "release" | "discard"): Handler {
 
 // ── pages ───────────────────────────────────────────────────────────────────
 
-const pages: Handler = async (c, me, deps) => {
+/** The old Find screen: search lives on the Reading room front page now. */
+const pages: Handler = async (c) => {
   const q = (c.req.query("q") ?? "").trim().slice(0, 100);
-  const rows = await deps.store.pages(me.email, q || null);
-  const items = rows
-    .map((r) => `<li><a href="/app/pages/${esc(r["id"])}">${esc(r["title"])}</a> <span class="hint">${esc(r["drawer"])} · ${esc(r["key"])} · ${esc(when(r["updated_at"]))}</span></li>`)
-    .join("");
-  const search = `<form method="get" action="/app/pages"><label for="q">Find</label><input type="search" id="q" name="q" value="${esc(q)}" maxlength="100"><p><button type="submit">Find</button></p></form>`;
-  return page(c, "/app/pages", "Your pages", card(search) + card(rows.length === 0 ? "<p>No pages.</p>" : `<ul>${items}</ul>`));
+  return c.redirect(q ? `/app/knowledge?q=${encodeURIComponent(q)}` : "/app/knowledge", 302);
 };
 
 /** The stored page with the three edited fields replaced. */
@@ -248,25 +239,26 @@ const savePage: Handler = async (c, me, deps) => {
   if (!/^[0-9a-f]{64}$/.test(expected)) return sendMessage(c, "app", 400, "Not accepted", "Open the page again and redo the edit.");
   const current = await deps.store.page(me.email, id);
   if (!current) return sendMessage(c, "app", 404, "Not found", "You have no such page.");
+  const self = pageAddress(id, safeBack(sent.form["back"], `/app/knowledge/${str(current["drawer"])}`));
+  const toPage = card(`<p><a href="${esc(self)}">Back to the page</a></p>`);
   let next = editedPage(current, sent.form);
-  if (typeof next === "string") return page(c, "/app/pages", "Not saved", notice("error", next), 400);
+  if (typeof next === "string") return page(c, "/app/pages", "Not saved", notice("error", next) + toPage, 400);
   if (sent.form["props"] === "1") {
     const { def } = await drawerFor(deps, str(current["drawer"]));
     const props = editedProperties(current, sent.form, def);
     if (typeof props === "string") {
-      return page(c, "/app/pages", "Not saved", notice("error", props) + card(`<pre>${esc(next["body"])}</pre>`), 400);
+      return page(c, "/app/pages", "Not saved", notice("error", props) + card(`<pre>${esc(next["body"])}</pre>`) + toPage, 400);
     }
     // Fields the person changed are marked hand-set: the curator asks before overwriting them.
     const verified = markHandSet(Array.isArray(current["verified"]) ? current["verified"] : [], object(current["fields"]), object(props["fields"]), new Date().toISOString());
     next = { ...next, ...props, verified };
   }
   if (current["content_hash"] !== expected) {
-    return page(c, "/app/pages", "Not saved", notice("error", "The page changed since you opened it. Open it again; your text is below so you can copy it.") + card(`<pre>${esc(next["body"])}</pre>`), 409);
+    return page(c, "/app/pages", "Not saved", notice("error", "The page changed since you opened it. Open it again; your text is below so you can copy it.") + card(`<pre>${esc(next["body"])}</pre>`) + toPage, 409);
   }
   const result = await deps.store.savePage(me.email, next, expected);
   logger.info({ page: id, changed: result.changed }, "app: page saved");
-  const back = card(`<p><a href="/app/pages/${esc(id)}">Back to the page</a></p>`);
-  return page(c, "/app/pages", result.changed ? "Saved" : "No change", notice("ok", result.changed ? "A new version was saved; its summary is queued again." : "Nothing was different, so nothing was written.") + back);
+  return page(c, "/app/pages", result.changed ? "Saved" : "No change", notice("ok", result.changed ? "A new version was saved; its summary is queued again." : "Nothing was different, so nothing was written.") + toPage);
 };
 
 const history: Handler = async (c, me, deps) => {
@@ -310,7 +302,7 @@ const restore: Handler = async (c, me, deps) => {
 export function makeOwnerRoutes(use: () => ScreenDeps): Hono {
   const app = new Hono();
   const h = (handler: Handler) => (c: Context) => signedIn(use(), handler)(c);
-  app.get("/", h(home));
+  addHomeRoutes(app, h);
   app.get("/reviews", h(reviews));
   app.get("/reviews/:id", h(reviewOne));
   app.post("/reviews/:id/decide", h(decide));
@@ -335,5 +327,6 @@ export function makeOwnerRoutes(use: () => ScreenDeps): Hono {
   addDuplicateRoutes(app, h);
   addTodoRoutes(app, h);
   addTicketRoutes(app, h);
+  addGuideRoutes(app, h);
   return app;
 }

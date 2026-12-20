@@ -9,7 +9,7 @@ import { heldClaim } from "../setup/db.js";
  * The process-wide first-run code (see boot-code.ts).
  *
  * Made at boot only when the Engine is not set up AND no SETUP_CODE was
- * deployed (an operator who ran `kbe access init` keeps that route). It is
+ * deployed (an operator who ran `qbe access init` keeps that route). It is
  * written to stdout once, as the only line that may ever hold it; the logger
  * scrubs it from every other line.
  */

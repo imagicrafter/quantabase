@@ -1,4 +1,4 @@
-"""`kbe sources gmail auth` and `check`: read-only, and no secret is shown."""
+"""`qbe sources gmail auth` and `check`: read-only, and no secret is shown."""
 
 from __future__ import annotations
 

@@ -11,13 +11,17 @@ import { isEmail } from "../setup/inputs.js";
 import { readForm, requireAdmin, storeFailure, type Allowed, type ScreenDeps } from "./guard.js";
 import { appLayout, card, esc, hidden, notice, postForm, sendMessage, sendPage, when } from "./html.js";
 import { AppMissingFunctionError, type Row } from "./store.js";
+import { healthBackupRow, readBackupLight } from "./backup-light.js";
 import { roleLabel, setChrome } from "./chrome.js";
 import { adminMigrationState, autoUpdateStatus, TURN_ON_LINK, updateBanner, type DatabaseDeps } from "./db-update.js";
 import type { UpdatesDeps } from "./updates-routes.js";
 import { sessionSentence } from "../setup/inputs.js";
 import { curatorHealthCard, timerBrokenBanner } from "./curator-health.js";
 import { lastRunText, runStop, runStopBanner, shortReason } from "./run-error-view.js";
+import { addRepairRoutes } from "./repair-routes.js";
 import { addTopicRoutes } from "./topics-routes.js";
+import { addLayoutRoutes } from "./layouts-routes.js";
+import { addAgentRoutes } from "./agents-routes.js";
 import { cleanDisplayName, cleanPageName, defaultPageName, DISPLAY_NAME_MAX, PAGE_NAME_MAX } from "./page-name.js";
 
 /**
@@ -274,7 +278,7 @@ const template: Handler = async (c, me, deps) => {
     return `<label><input type="checkbox" name="template" value="${esc(name)}"${chosen.has(name) ? " checked" : ""}> <strong>${esc(t?.label ?? name)}</strong>: ${esc(t?.description ?? "")} <span class="hint">${adds}</span></label>`;
   }).join("");
   const base = (all.get("base")?.drawers ?? []).map((d) => d.label).join(", ");
-  const body = card(`<p>Every Engine files pages in the basic drawers: ${esc(base)}. Pick the kinds of business this Engine is for; each adds its own drawers. The curator, get_entity_schema and save_page all use this choice.</p>
+  const body = card(`<p>Every Engine files pages on the basic shelves: ${esc(base)}. Pick the kinds of business this Engine is for; each adds its own shelves. The curator, get_entity_schema and save_page all use this choice.</p>
 ${postForm("/setup/template", deps.csrf.token(me.email, "template"), boxes, "Save")}`);
   return page(c, "/setup/template", "Template", body);
 };
@@ -292,7 +296,7 @@ const saveTemplate: Handler = async (c, me, deps) => {
   if (bad.length > 0 || names.length > 10) return page(c, "/setup/template", "Not saved", notice("error", "Choose from the templates listed."), 400);
   const saved = await deps.store.setTemplates(me.email, names);
   logger.info({ templates: saved }, "app: templates chosen");
-  return sendMessage(c, "setup", 200, "Saved", saved.length ? `This Engine uses: base, ${saved.join(", ")}.` : "This Engine uses the basic drawers only.");
+  return sendMessage(c, "setup", 200, "Saved", saved.length ? `This Engine uses: base, ${saved.join(", ")}.` : "This Engine uses the basic shelves only.");
 };
 
 // ── model key ───────────────────────────────────────────────────────────────
@@ -411,6 +415,7 @@ const health: Handler = async (c, me, deps) => {
   const state = await adminMigrationState(deps.database, async () => h);
   const behind = state.known && state.pending.length > 0;
   const auto = autoUpdateStatus(deps.database, state);
+  const backupRow = healthBackupRow(await readBackupLight(deps.store, me.email, deps.now(), deps.timeZone));
   const checks: Array<[string, boolean, string]> = [
     ["Database tables", Number(migrations["count"] ?? 0) > 0 && !behind, `${esc(migrations["count"] ?? 0)} migrations, latest ${esc(migrations["latest"] ?? "none")}${behind ? ` · <a href="/setup/database">${esc(state.pending.length)} pending</a>` : ""}`],
     ["Automatic database updates", auto.ok, `${esc(auto.text)}${auto.on ? "" : ` · ${TURN_ON_LINK}`}`],
@@ -425,6 +430,7 @@ const health: Handler = async (c, me, deps) => {
       ? ["Time zone", false, `${esc(timeZoneWarning({ zone: "UTC", rejected: deps.timeZoneRejected }))}. Set ENGINE_TIME_ZONE on the app to a name such as America/Chicago.`]
       : ["Time zone", true, `${esc(deps.timeZone ?? "UTC")}: today for follow-up and overdue dates. Set ENGINE_TIME_ZONE on the app to change it.`],
     ["Timer", !!object(timer["job"])["schedule"] && timer["enabled"] === true && stop === null, timerText(timer, stop ? shortReason(stop) : null)],
+    ...(backupRow ? [backupRow] : []),
   ];
   const rows = checks.map(([name, ok, text]) => `<tr><td>${ok ? "OK" : "Needs work"}</td><td>${esc(name)}</td><td>${text}</td></tr>`).join("");
   const curatorHealth = await deps.store.curatorHealth(me.email).catch(() => null);
@@ -451,5 +457,8 @@ export function makeSettingsRoutes(use: () => SettingsDeps): Hono {
   app.post("/timer/test", admin(use, testTimer));
   app.get("/health", admin(use, health));
   addTopicRoutes(app, (h) => admin(use, h));
+  addRepairRoutes(app, (h) => admin(use, h));
+  addLayoutRoutes(app, (h) => admin(use, h));
+  addAgentRoutes(app, (h) => admin(use, h));
   return app;
 }

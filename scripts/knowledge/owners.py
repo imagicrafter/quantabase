@@ -47,7 +47,7 @@ def owner_ids(sb: Any, documents: Iterable[Any]) -> dict[str, str]:
         raise OwnerError(
             f"{', '.join(missing)} is not an active person on this Engine, so their "
             "mail cannot be given an owner. Add the person first "
-            "(python -m kbe people add). Nothing was written."
+            "(python -m qbe people add). Nothing was written."
         )
     return {email: found for email, found in ids.items() if found is not None}
 

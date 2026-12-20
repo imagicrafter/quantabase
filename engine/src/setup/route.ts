@@ -45,7 +45,7 @@ import { previewBody, refusalBody, resultBody, wantsJson } from "./reply.js";
  *
  * Every request goes through gate.ts first.
  *
- * `kbe access setup` uses the same two POST routes. It sends the same form
+ * `qbe access setup` uses the same two POST routes. It sends the same form
  * fields and asks for JSON (reply.ts); nothing else differs.
  *
  * THE TOKEN is read from the form in applyRoute, handed to the Cloudflare

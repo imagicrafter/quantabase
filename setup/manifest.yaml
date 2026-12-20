@@ -317,7 +317,7 @@ phases:
     command: "python -m kbe deploy render --host <engine.example.com> --server-mode && python -m kbe deploy apply"
     verify:
       - id: app-spec-valid
-        description: The app spec written by `kbe deploy render` validates
+        description: The app spec written by `qbe deploy render` validates
         kind: shell
         # The file argument is positional; `validate --spec <file>` is not accepted.
         run: "doctl apps spec validate --schema-only .kb-engine-local/do-app-spec.yaml"
@@ -337,7 +337,7 @@ phases:
     verify:
       # The app's own address, not the Engine's hostname: the hostname sits
       # behind Cloudflare Access, which answers /health with a sign-in page.
-      # `kbe deploy apply` and `kbe deploy status` record the address.
+      # `qbe deploy apply` and `qbe deploy status` record the address.
       - id: health
         description: The engine process is up (asked on the app's own address)
         kind: shell
@@ -357,10 +357,10 @@ phases:
     chapter: 13
     depends_on: [mcp_engine]
     actor: human
-    # `kbe access setup` makes the setup code, sets it on the app, has the
+    # `qbe access setup` makes the setup code, sets it on the app, has the
     # app make the Cloudflare side, and takes the code off again. A person
     # makes the one Cloudflare token and copies it. The service must be up
-    # (mcp_engine). The fallback is `kbe access init --clipboard` and the
+    # (mcp_engine). The fallback is `qbe access init --clipboard` and the
     # page at https://<the app's own address>/setup.
     command: "python -m kbe access setup"
     verify:
@@ -437,7 +437,7 @@ phases:
     verify:
       # Reads the local clone named by KNOWLEDGE_WIKI_ROOT in the local env
       # file. Drive is left out: it needs a network call and its own token,
-      # which `kbe sources drive check` covers in the sources phase.
+      # which `qbe sources drive check` covers in the sources phase.
       - id: connector-contract
         description: The wiki connector passes the contract test on the local clone
         kind: shell
@@ -552,12 +552,12 @@ human_gates:
       GitHub, and one per source), log in to `gh` and `doctl`, and fill in the
       local env file. The agent never opens that file.
     value_to_bring_back: >-
-      "Done". No value is read back; `kbe doctor` and the first commands show
+      "Done". No value is read back; `qbe doctor` and the first commands show
       whether it worked.
   - phase: deployment
     what_the_human_must_do: >-
       Enter the real value of each type: SECRET env var in the DigitalOcean
-      dashboard (`kbe deploy apply` lists them by name): the service's, and
+      dashboard (`qbe deploy apply` lists them by name): the service's, and
       on each job the database, embed and model values. A source's own
       credential may wait for the sources phase. Confirm the billing
       estimate before the first real deploy completes.
@@ -575,16 +575,16 @@ human_gates:
       `python -m kbe access init --clipboard`.
     value_to_bring_back: >-
       "Setup finished". The setup code and the Cloudflare token are never
-      given to the agent; `kbe access status` shows the result.
+      given to the agent; `qbe access status` shows the result.
   - phase: sources
     what_the_human_must_do: >-
       Make the source credentials (a fine-grained GitHub token for the
       knowledge repo, the Fireflies API key, the Google sign-in through
-      `kbe sources drive auth`, and `kbe sources gmail auth` when the
+      `qbe sources drive auth`, and `qbe sources gmail auth` when the
       optional mail source is on), put them in the local env file and in
       the DigitalOcean dashboard.
     value_to_bring_back: >-
-      "Done". `kbe sources <name> check` shows whether each one works.
+      "Done". `qbe sources <name> check` shows whether each one works.
   - phase: authentication
     what_the_human_must_do: >-
       Add a custom connector in Claude with the address https://<host>/mcp

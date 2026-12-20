@@ -53,30 +53,30 @@ DigitalOcean region and how your name is written in meeting notes.)
 
 | # | Step | Who |
 |---|---|---|
-| 1 | Check the tools (`kbe doctor`) | Claude |
+| 1 | Check the tools (`qbe doctor`) | Claude |
 | 2 | Put your Supabase values into a local file, `.env` | **You** |
-| 3 | Build the database (`kbe db migrate`) | Claude |
-| 4 | Deploy the embed function (`kbe db deploy-functions`) | Claude |
-| 5 | Create the knowledge repository (`kbe repo init`) | Claude |
-| 6 | Apply the config (`kbe config apply`) | Claude |
+| 3 | Build the database (`qbe db migrate`) | Claude |
+| 4 | Deploy the embed function (`qbe db deploy-functions`) | Claude |
+| 5 | Create the knowledge repository (`qbe repo init`) | Claude |
+| 6 | Apply the config (`qbe config apply`) | Claude |
 | 7 | Make the embed token | Claude; **you** copy one value |
-| 8 | Create the app (`kbe deploy render`, `kbe deploy apply`) | Claude; **you** check the billing estimate |
-| 9 | Set the app's secrets from your `.env` file (`kbe deploy secrets push`; the DigitalOcean dashboard is the fallback) | **Claude**, with your yes |
-| 10 | Set up sign-in (`kbe access setup`) | Claude runs it; **you** open one link, create the Cloudflare token and copy it, and say yes |
-| 11 | Connect each source and check it (`kbe sources ... check`) | **You** make the credentials; Claude checks |
-| 12 | Add people and grant topics (`kbe people`) | Claude, after your yes |
+| 8 | Create the app (`qbe deploy render`, `qbe deploy apply`) | Claude; **you** check the billing estimate |
+| 9 | Set the app's secrets from your `.env` file (`qbe deploy secrets push`; the DigitalOcean dashboard is the fallback) | **Claude**, with your yes |
+| 10 | Set up sign-in (`qbe access setup`) | Claude runs it; **you** open one link, create the Cloudflare token and copy it, and say yes |
+| 11 | Connect each source and check it (`qbe sources ... check`) | **You** make the credentials; Claude checks |
+| 12 | Add people and grant topics (`qbe people`) | Claude, after your yes |
 | 13 | First run of the jobs | Claude |
 | 14 | Add the connector in Claude and sign in | **You** |
 | 15 | Tag your material | Claude proposes; **you** approve |
-| 16 | Optional: support access (`kbe support enable`) | **You** |
-| 17 | Final check (`kbe verify`) | Claude |
+| 16 | Optional: support access (`qbe support enable`) | **You** |
+| 17 | Final check (`qbe verify`) | Claude |
 
 ## Rules that protect you
 
 - Nobody asks you for a secret in a chat. You type secrets into the local
   `.env` file or into your hosting dashboard. If you paste one into a chat
   by mistake, replace it at the provider.
-- The Cloudflare token goes from your clipboard into `kbe access setup` (or
+- The Cloudflare token goes from your clipboard into `qbe access setup` (or
   you type it into the setup page). It is never shown, is used once and is
   not kept. Delete it in Cloudflare when you are done.
 - Nothing is read from your sources until sign-in is set up.

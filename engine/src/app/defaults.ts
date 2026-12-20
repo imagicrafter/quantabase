@@ -92,6 +92,7 @@ const releaseCheck = createReleaseCheck({
 });
 const liveUpdates: UpdatesDeps = {
   running: ENGINE_VERSION,
+  commit: env.SOURCE_COMMIT,
   appId: env.APP_ID ?? null,
   check: () => releaseCheck(ENGINE_VERSION),
 };

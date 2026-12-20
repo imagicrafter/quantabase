@@ -1,12 +1,12 @@
-"""`kbe sources` -- connect the sources and check their credentials.
+"""`qbe sources` -- connect the sources and check their credentials.
 
-    kbe sources list [--json]
-    kbe sources wiki check [--repo OWNER/NAME]
-    kbe sources fireflies check
-    kbe sources drive check
-    kbe sources drive auth --client-secret FILE (--clipboard | --out FILE)
-    kbe sources gmail check
-    kbe sources gmail auth --client-secret FILE (--clipboard | --out FILE)
+    qbe sources list [--json]
+    qbe sources wiki check [--repo OWNER/NAME]
+    qbe sources fireflies check
+    qbe sources drive check
+    qbe sources drive auth --client-secret FILE (--clipboard | --out FILE)
+    qbe sources gmail check
+    qbe sources gmail auth --client-secret FILE (--clipboard | --out FILE)
 
 A check makes one cheap read with the credential in the local env file and
 says pass or fail. It never shows what the source returned.
@@ -213,7 +213,7 @@ def register(groups: argparse._SubParsersAction) -> None:
     wiki_commands = wiki.add_subparsers(dest="command", required=True, metavar="<command>")
     _add_check(wiki_commands, "GitHub", _cmd_wiki_check).add_argument(
         "--repo", metavar="OWNER/NAME",
-        help="the knowledge repo (default: the one recorded by `kbe repo init` or `kbe config apply`)",
+        help="the knowledge repo (default: the one recorded by `qbe repo init` or `qbe config apply`)",
     )
 
     fireflies = kinds.add_parser(

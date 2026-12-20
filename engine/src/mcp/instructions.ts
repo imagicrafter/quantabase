@@ -63,10 +63,10 @@ ${[...sourceLines(config), topicsLine(config)].join("\n")}
 
 ## Tools
 
-- **search(query, match_count?, require_approved?)**: Hybrid semantic + keyword search over all your granted domains. Returns evidence including title, distillation, and score. Default 10 results, max 50. Use \`require_approved: true\` for human-reviewed knowledge only.
-- **get_document(id)**: Fetch the full body of a document by its id. Use when a distillation is insufficient or when verbatim content is needed.
+- **search(query, match_count?, require_approved?)**: Hybrid semantic + keyword search over all your granted domains. Returns evidence including title, distillation, and score. Default 10 results, max 50. Use \`require_approved: true\` for human-reviewed knowledge only. The answer has two lists: \`results\` holds source documents (mail, meetings, files), and \`entities\` holds curated pages, one entry per entity key. \`results\` can be empty while \`entities\` is not.
+- **get_document(id)**: Fetch the full body of a document or a curated page by its id (an id from either \`results\` or \`entities\`). Use when a distillation is insufficient or when verbatim content is needed.
 - **who_knows(topic)**: Find people (authors and participants) associated with documents on a topic. Returns ranked by in-domain document count, with evidence. Results are derived from your access-filtered search — they reflect only documents you can see.
-- **get_wiki_page(title_or_path)**: Fuzzy-fetch wiki pages by title or path. Returns up to 5 matches, best-match first.
+- **get_wiki_page(title_or_path)**: Fuzzy-fetch wiki documents and curated pages by title or key path. Returns up to 5 matches, best-match first.
 
 ## Pages
 

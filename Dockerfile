@@ -9,6 +9,7 @@
 # What ships, under /app:
 #   engine/dist, engine/node_modules (production only), engine/package.json
 #   engine/public, engine/templates     read at run time
+#   docs/guide.md                       the Guide screen (/app/guide) renders it
 #   supabase/migrations                 applied by the Database screen
 #   supabase/functions/embed            deployed by the Database screen
 #
@@ -31,6 +32,7 @@ COPY --from=build --chown=node:node /app/engine/node_modules engine/node_modules
 COPY --chown=node:node engine/package.json engine/package.json
 COPY --chown=node:node engine/public engine/public
 COPY --chown=node:node engine/templates engine/templates
+COPY --chown=node:node docs/guide.md docs/guide.md
 COPY --chown=node:node supabase/migrations supabase/migrations
 COPY --chown=node:node supabase/functions/embed supabase/functions/embed
 USER node

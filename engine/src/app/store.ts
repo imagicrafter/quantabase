@@ -1,5 +1,6 @@
 import { db } from "../db.js";
 import { logger } from "../log/logger.js";
+import { dropLayoutCache, getLayout, type Layout } from "../entities/layout-store.js";
 import { runTwoStep, type TwoStepResult, type TwoStepSpec } from "../tools/admin/rpc.js";
 
 /**
@@ -37,6 +38,8 @@ export type DrawerQuery = {
   readonly desc: boolean;
   readonly offset: number;
   readonly limit: number;
+  /** Only pages nobody has checked yet (0102). */
+  readonly unchecked: boolean;
 };
 
 export type EntityRowsOptions = { readonly hasField?: string };
@@ -109,6 +112,8 @@ export type AppStore = {
   readonly rerunSummaries: (email: string) => Promise<number>;
   // settings (administrators)
   readonly templates: () => Promise<string[]>;
+  /** The effective layout (chosen templates + the owner's overlay), cached; absent in older fakes. */
+  readonly layout?: () => Promise<Layout>;
   readonly setTemplates: (email: string, names: readonly string[]) => Promise<string[]>;
   readonly topics: (email: string) => Promise<Row[]>;
   /** Make a topic (administrators only, checked in the database). True when new. */
@@ -207,11 +212,14 @@ export const liveStore: AppStore = {
   restore: async (email, historyId, expectedHash) =>
     saved(await rpc("app_page_restore", { p_email: email, p_history_id: historyId, p_expected_hash: expectedHash })),
   knowledgeTree: async (email) => obj(await rpc("app_knowledge_tree", { p_email: email })) ?? {},
+  // p_unchecked (0102) is sent only when the filter is on, so a database that has
+  // not been updated yet still answers the plain list.
   drawerPages: async (email, q) =>
     obj(
       await rpc("app_drawer_pages", {
         p_email: email, p_drawer: q.drawer, p_query: q.query, p_topic: q.topic,
         p_sort: q.sort, p_desc: q.desc, p_offset: q.offset, p_limit: q.limit,
+        ...(q.unchecked ? { p_unchecked: true } : {}),
       }),
     ) ?? {},
   entityRows: async (email, drawers, opts) => {
@@ -267,8 +275,10 @@ export const liveStore: AppStore = {
     const data = await rpc("engine_templates_get", {});
     return Array.isArray(data) ? data.map(String) : [];
   },
+  layout: getLayout,
   setTemplates: async (email, names) => {
     const data = await rpc("app_templates_set", { p_email: email, p_names: names });
+    dropLayoutCache();
     return Array.isArray(data) ? data.map(String) : [];
   },
   topics: async (email) => list(await rpc("app_topics_list", { p_email: email })),

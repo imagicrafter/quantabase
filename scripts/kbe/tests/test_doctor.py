@@ -1,4 +1,4 @@
-"""`kbe doctor` with every tool mocked."""
+"""`qbe doctor` with every tool mocked."""
 
 from __future__ import annotations
 
@@ -88,11 +88,11 @@ def test_python_version_check(monkeypatch):
 def test_both_database_clients_are_required_and_each_says_why():
     only_supabase = {f.name: f for f in _findings({"psql --version": MISSING})}
     assert not only_supabase["psql"].ok and only_supabase["supabase"].ok
-    assert "kbe db migrate" in only_supabase["psql"].detail
+    assert "qbe db migrate" in only_supabase["psql"].detail
     assert not doctor.healthy(list(only_supabase.values()))
     only_psql = {f.name: f for f in _findings({"supabase --version": MISSING})}
     assert only_psql["psql"].ok and not only_psql["supabase"].ok
-    assert "kbe db deploy-functions" in only_psql["supabase"].detail
+    assert "qbe db deploy-functions" in only_psql["supabase"].detail
     assert only_psql["supabase"].fix and not doctor.healthy(list(only_psql.values()))
 
 

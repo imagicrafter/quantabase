@@ -13,6 +13,8 @@ import { LARGE_REMOVAL_SHARE } from "./policy.js";
  *                  BIG_CHANGE_SHARE or more of a page (the built-in
  *                  LARGE_REMOVAL_SHARE check is always on)
  *   paused         the run does nothing until the pause ends
+ *   pausedReason   why: "budget" (the budget rule, 0104) or "owner" (the
+ *                  24-hour pause); absent on a database before 0104
  *   summaryLength  the Cataloguer's summary: short (1 or 2 sentences) or
  *                  standard (2 to 4); 0075
  */
@@ -27,6 +29,7 @@ export type Tuning = {
   readonly archivistBar: ArchivistBar;
   readonly publisherAsk: PublisherAsk;
   readonly paused: boolean;
+  readonly pausedReason?: "budget" | "owner";
   readonly summaryLength: SummaryLength;
 };
 
@@ -47,6 +50,7 @@ export function parseTuning(r: Record<string, unknown> | null | undefined): Tuni
     archivistBar: pick(r?.["archivist_bar"], ["rarely_new", "normal"] as const, DEFAULT_TUNING.archivistBar),
     publisherAsk: pick(r?.["publisher_ask"], ["never", "big_changes"] as const, DEFAULT_TUNING.publisherAsk),
     paused: r?.["paused"] === true,
+    ...(r?.["paused_reason"] === "budget" || r?.["paused_reason"] === "owner" ? { pausedReason: r["paused_reason"] } : {}),
     summaryLength: pick(r?.["summary_length"], ["short", "standard"] as const, DEFAULT_TUNING.summaryLength),
   };
 }

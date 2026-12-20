@@ -1,4 +1,4 @@
-"""`kbe repo status`, and `init` end to end with real git on a local remote."""
+"""`qbe repo status`, and `init` end to end with real git on a local remote."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def test_status_uses_the_recorded_path(tmp_path):
 def test_status_needs_a_path_from_somewhere(tmp_path, capsys):
     ctx, _seen, _runner = _setup(tmp_path)
     assert cli.main(["repo", "status"], ctx=ctx) == 2
-    assert "kbe repo init" in capsys.readouterr().err
+    assert "qbe repo init" in capsys.readouterr().err
 
 
 def test_status_fails_when_there_is_no_clone(tmp_path):

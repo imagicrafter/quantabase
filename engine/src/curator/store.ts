@@ -3,6 +3,10 @@ import { DEFAULT_TUNING, parseTuning, type Tuning } from "./tuning.js";
 import { logger } from "../log/logger.js";
 import type { Candidate } from "./output.js";
 import type { IndexRow } from "./page-index.js";
+import { parseRules, type OwnerRule } from "./owner-rules.js";
+import type { DrivePage } from "./drive-match.js";
+import type { Overlay } from "../entities/layout-schema.js";
+import { parseLayoutRow } from "../entities/layout-store.js";
 
 /**
  * The curator's only way into the database: the 0053 functions, granted to
@@ -288,6 +292,16 @@ export const store = {
   },
 
 
+  /** The item owner's page rules (0100). */
+  async pageRules(itemId: string): Promise<readonly OwnerRule[]> {
+    return parseRules(await call("curator_page_rules", { p_item_id: itemId }));
+  },
+
+  /** True the first time only: the first change under a new rule waits for the owner (0100). */
+  async holdRuleOnce(itemId: string, ruleId: string): Promise<boolean> {
+    return (await call("curator_rule_hold_once", { p_item_id: itemId, p_rule_id: ruleId })) === true;
+  },
+
   async flag(itemId: string, reason: string): Promise<void> {
     await call("curator_flag", { p_item_id: itemId, p_reason: reason });
   },
@@ -307,6 +321,20 @@ export const store = {
       return typeof n === "number" ? n : 0;
     } catch (err) {
       if (err instanceof StoreError && err.code === MISSING_FUNCTION) return 0;
+      throw err;
+    }
+  },
+
+  /**
+   * What the curator left out of, or repaired in, this item's reply (0096):
+   * replaces the item's earlier lines, so only the latest run's show. Read
+   * by the owner through admin_item_left_out. No-op before 0096 is applied.
+   */
+  async leftOut(itemId: string, leftOut: readonly string[], repaired: readonly string[]): Promise<void> {
+    try {
+      await call("curator_left_out_record", { p_item_id: itemId, p_left_out: leftOut, p_repaired: repaired });
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return;
       throw err;
     }
   },
@@ -363,6 +391,36 @@ export const store = {
       }));
     } catch (err) {
       if (err instanceof StoreError && err.code === MISSING_FUNCTION) return [];
+      throw err;
+    }
+  },
+
+  /**
+   * The owner's layout overlay and house style note (0106), read once per
+   * run. Null before 0106 is applied: the shipped templates alone.
+   */
+  async layout(): Promise<{ readonly overlay: Overlay; readonly houseStyle: string } | null> {
+    try {
+      const row = parseLayoutRow(await call("engine_layout_get"));
+      return { overlay: row.overlay, houseStyle: row.houseStyle };
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return null;
+      throw err;
+    }
+  },
+
+  /**
+   * The owner's pages a Drive file card may belong to (0105): what matching
+   * needs, no page text. Null before 0105 is applied.
+   */
+  async drivePages(itemId: string, emails: readonly string[], day: string | null): Promise<readonly DrivePage[] | null> {
+    try {
+      return rows(await call("curator_drive_pages", { p_item_id: itemId, p_emails: emails, p_day: day })).map((r) => ({
+        id: str(r["id"]), key: str(r["key"]), drawer: str(r["drawer"]), title: str(r["title"]), aliases: list(r["aliases"]),
+        organisation: strOrNull(r["organisation"]), topics: list(r["topics"]), day: strOrNull(r["day"]), reachable: r["reachable"] === true,
+      }));
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return null;
       throw err;
     }
   },

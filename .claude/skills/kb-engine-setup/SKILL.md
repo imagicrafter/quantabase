@@ -14,10 +14,10 @@ matter most:
 
 - You never ask for, see or repeat a secret. The person types secrets into
   the local env file or the hosting dashboard. The one Cloudflare token goes
-  from their clipboard straight into `kbe access setup`.
+  from their clipboard straight into `qbe access setup`.
 - You never open the env file (`.env`).
-- A command that makes a secret (`kbe access init`, `kbe access reopen`,
-  `kbe support enable`, `kbe tokens mint`) is always run with `--clipboard`
+- A command that makes a secret (`qbe access init`, `qbe access reopen`,
+  `qbe support enable`, `qbe tokens mint`) is always run with `--clipboard`
   or `--out FILE`. The secret goes to the person's clipboard or to a file
   only they can read, and never onto the screen. You never use `--show`
   (the command refuses it when no person is at the terminal), and you never
@@ -26,7 +26,7 @@ matter most:
 
 ## How to run commands
 
-Run everything from the root of this repository. The command line is `kbe`:
+Run everything from the root of this repository. The command line is `qbe`:
 
 ```
 PYTHONPATH=scripts:. python -m kbe <group> <command>
@@ -44,7 +44,7 @@ stops and tells you to pass `--yes`. So for every such command:
 2. Ask for a yes.
 3. Run it again with `--yes`.
 
-The `kbe db` commands (`migrate`, `deploy-functions`, `expose-schema`) have
+The `qbe db` commands (`migrate`, `deploy-functions`, `expose-schema`) have
 no `--yes` and do not ask. They act as soon as they are run without
 `--dry-run`. Get the person's yes in the chat first.
 
@@ -111,7 +111,7 @@ exists.
 
 Tools on this machine: `git`, `gh` (logged in), `doctl` (logged in), Node.js
 22 or newer, Python 3.10 or newer, `psql`, and the `supabase` command line.
-`kbe doctor` checks them in step 1 and prints how to install or log in to
+`qbe doctor` checks them in step 1 and prints how to install or log in to
 each one that fails. It accepts `psql` *or* `supabase`, but a full setup
 needs both: `psql` for the database steps and `supabase` to deploy the embed
 function. On macOS with Homebrew: `brew install libpq` for `psql`, and
@@ -156,7 +156,7 @@ as a short summary and get a yes on the summary.
    their Cloudflare account and must not be in use.
 10. Who may sign in: **owner only**, **named people** (a list of emails), or
     **company domain** (anyone with an email at domains they list). They
-    You pass this to `kbe access setup` in step 10, so they are not asked
+    You pass this to `qbe access setup` in step 10, so they are not asked
     again.
 11. The knowledge repository: create a new private one (give `owner/name`),
     or use one that exists. An existing one that already has pages is kept as
@@ -191,7 +191,7 @@ Check: `python -m kbe verify --phases prereqs`.
 
 If a line says FAIL, it also says how to fix it. `gh auth login` and
 `doctl auth init` need the person: ask them to run those in their own
-terminal, then run `kbe doctor` again. Also confirm `psql --version` and
+terminal, then run `qbe doctor` again. Also confirm `psql --version` and
 `supabase --version` both work.
 
 ### 2. The local env file (the person)
@@ -416,7 +416,7 @@ Check: `python -m kbe verify --phases deployment`.
 
 ### 9. The secrets (both)
 
-The setup code is not part of this step any more. `kbe access setup` in
+The setup code is not part of this step any more. `qbe access setup` in
 step 10 makes it, puts it on the app and uses it itself. Nobody handles it.
 
 **The inference key (the person).** The jobs need a key for the model that
@@ -461,7 +461,7 @@ What it sets, and from where:
 |---|---|---|
 | `kb-engine` (the service) | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET` | The same names in `.env` |
 | `kb-engine` | `EMBED_TOKEN` | `KNOWLEDGE_EMBED_TOKEN` in `.env` (step 7) |
-| `kb-engine` | `SETUP_CODE` | Step 10 (`kbe access setup`), not this command |
+| `kb-engine` | `SETUP_CODE` | Step 10 (`qbe access setup`), not this command |
 | every `puller-<source>` job | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET`, `KNOWLEDGE_EMBED_URL`, `KNOWLEDGE_EMBED_TOKEN` | The same names in `.env` |
 | every `puller-<source>` job | `DO_INFERENCE_KEY` (or `ANTHROPIC_API_KEY`) | The same name in `.env` |
 | `puller-wiki` | `GITHUB_TOKEN` | Step 11 |
@@ -497,7 +497,7 @@ it is`, put it in `.env` and push again.
 
 Check: `python -m kbe verify --phases mcp_engine`.
 
-### 10. Sign-in (`kbe access setup`; the person makes one token)
+### 10. Sign-in (`qbe access setup`; the person makes one token)
 
 This is where sign-in is created. One command does it. What is left for the
 person: open one link, click Create in Cloudflare and copy the token, and
@@ -554,7 +554,7 @@ you can read its output while it runs (in the background). It does this:
 4. Asks the app for its list of every change in Cloudflare, prints it, and
    has the app make the changes.
 5. Takes `SETUP_CODE` off the app again, clears the clipboard, and prints
-   the same lines as `kbe access status`.
+   the same lines as `qbe access status`.
 
 It must say `Setup is complete.` Tell the person the token can now be
 deleted in Cloudflare (My Profile, API Tokens); with an end date it also
@@ -877,19 +877,19 @@ missing (a different machine), the commands still work with explicit flags:
 | What you see | Cause | What to do |
 |---|---|---|
 | `kbe: Missing in your local env file: ...` | A value is not filled in | The person adds it to `.env`. Never read the file to check |
-| `kbe access setup` says the deployment did not go live, or was not live in time | The build failed, or is slow | `python -m kbe deploy status` and the app's logs. When the app is `ACTIVE`, run `kbe access setup` again |
-| `kbe access setup` keeps saying the clipboard does not hold a Cloudflare API token | The person has not copied the token yet, or copied something else | They copy the token from Cloudflare's "token created" screen. Nothing else is needed: the command picks it up |
-| `kbe access setup` says the app did not answer with data | The app runs a version from before this command | `python -m kbe deploy redeploy --yes`, wait for `ACTIVE`, run it again |
-| `kbe access setup` says the Cloudflare account has never opened Zero Trust | The account has no team name yet. Nothing was created | The person goes to `https://one.dash.cloudflare.com`, chooses the account, picks a team name and the free plan. Run the same line again; the token is still on the clipboard |
-| `kbe access setup` prints `Needs a click in Cloudflare: ...` | The app read the setting back and it is not in place | The line ends with where to click. The person does that; nothing is run again |
-| `kbe access setup` shows a step as Failed | The step's note says why (often: the token lacks a permission, or the domain is not on that Cloudflare account) | Fix what the note says, run the same line again. A new token is needed only if the note is about the token |
+| `qbe access setup` says the deployment did not go live, or was not live in time | The build failed, or is slow | `python -m kbe deploy status` and the app's logs. When the app is `ACTIVE`, run `qbe access setup` again |
+| `qbe access setup` keeps saying the clipboard does not hold a Cloudflare API token | The person has not copied the token yet, or copied something else | They copy the token from Cloudflare's "token created" screen. Nothing else is needed: the command picks it up |
+| `qbe access setup` says the app did not answer with data | The app runs a version from before this command | `python -m kbe deploy redeploy --yes`, wait for `ACTIVE`, run it again |
+| `qbe access setup` says the Cloudflare account has never opened Zero Trust | The account has no team name yet. Nothing was created | The person goes to `https://one.dash.cloudflare.com`, chooses the account, picks a team name and the free plan. Run the same line again; the token is still on the clipboard |
+| `qbe access setup` prints `Needs a click in Cloudflare: ...` | The app read the setting back and it is not in place | The line ends with where to click. The person does that; nothing is run again |
+| `qbe access setup` shows a step as Failed | The step's note says why (often: the token lacks a permission, or the domain is not on that Cloudflare account) | Fix what the note says, run the same line again. A new token is needed only if the note is about the token |
 | `/setup` says "This app has no setup code" | `SETUP_CODE` is not set on the service | The person sets it in the dashboard and lets the app redeploy |
 | `/setup` says "Wrong setup code" | The code typed is not the one on the app | Check for a stray space. Five wrong codes in 15 minutes lock the page for an hour |
 | `/setup` says it is locked | Five wrong codes | `python -m kbe access reopen --clipboard` (dry run, a yes, then `--yes`). It puts a new code on the person's clipboard and clears the lock. They set the new code as `SETUP_CODE` and redeploy |
-| `/setup` says the setup window is closed, or the code is not the one in the database | The app has an old code | Same: `kbe access reopen --clipboard`, set the new `SETUP_CODE`, redeploy |
+| `/setup` says the setup window is closed, or the code is not the one in the database | The app has an old code | Same: `qbe access reopen --clipboard`, set the new `SETUP_CODE`, redeploy |
 | A command says `--show` only works when a person is at the terminal | `--show` was used in a session like this one | Use `--clipboard` or `--out FILE`. Never `--show` |
-| `kbe deploy render` says the branch `stable` does not exist | No release has been published on that branch yet | Render with `--source github:<owner>/<repo>@<branch>` for a repository and branch that exist |
-| `kbe sources gmail check` says the sign-in is for another mailbox | The person signed in to Google as a different address | Run `kbe sources gmail auth` again, signed in as the mailbox the config names |
+| `qbe deploy render` says the branch `stable` does not exist | No release has been published on that branch yet | Render with `--source github:<owner>/<repo>@<branch>` for a repository and branch that exist |
+| `qbe sources gmail check` says the sign-in is for another mailbox | The person signed in to Google as a different address | Run `qbe sources gmail auth` again, signed in as the mailbox the config names |
 | The hostname answers 404 ("error code: 1043"), or Claude cannot reach it, straight after setup finished | Cloudflare needs a minute or two to start serving a new hostname and its sign-in. Seen on a live account: 404 on every path for the first minute or two | Wait two minutes and try again. Change nothing. `python -m kbe verify --phases access_setup` asks again by itself for up to three minutes. If it is still 404 after five minutes, check that the hostname is listed on the DigitalOcean app |
 | Any page answers `503 setup not complete` | Sign-in is not set up yet. Only `/health` and `/setup` answer before that | Finish step 10 |
 | Every page answers 503 "Settings unavailable" | The service cannot read its settings from the database | Check the three Supabase secrets on the service, and, with a custom schema, that it is exposed (next row) |
@@ -900,13 +900,13 @@ missing (a different machine), the commands still work with explicit flags:
 | "Invalid host" (421) | The request went to the app's own address after setup. Only the hostname answers | Use `https://<hostname>/...` |
 | An item is visible only to the owner | It is untagged, or its tag names a topic that does not exist (a typo). Both become `unclassified` | Use the `kb-engine-tagging` skill |
 | The config was changed in the knowledge repo but nothing changed | The file is invalid. An invalid file is rejected whole, an issue is logged and the last good config stays in force | `python -m kbe config validate <path>`, fix, commit, push, then `python -m kbe config apply <path>` |
-| `kbe config apply` refuses a change | It would unlock a sensitive topic or change the owner | Both are refused on purpose. See `docs/configuration.md` |
-| `kbe deploy apply` warns it would delete live components | A source was turned off in the config | Stop and ask. `--allow-remove` only after a yes |
+| `qbe config apply` refuses a change | It would unlock a sensitive topic or change the owner | Both are refused on purpose. See `docs/configuration.md` |
+| `qbe deploy apply` warns it would delete live components | A source was turned off in the config | Stop and ask. `--allow-remove` only after a yes |
 | The first deploy fails | Secrets are not set yet | Expected. Set them (step 9) |
-| `kbe access init` or `kbe access reopen` said the database "returned something unreadable" | An older `kbe` misread the empty answer of a call that had in fact worked. The new code was stored but never handed over | Update the checkout, then `python -m kbe access reopen --clipboard` (dry run, a yes, then `--yes`) for a fresh code |
+| `qbe access init` or `qbe access reopen` said the database "returned something unreadable" | An older `qbe` misread the empty answer of a call that had in fact worked. The new code was stored but never handed over | Update the checkout, then `python -m kbe access reopen --clipboard` (dry run, a yes, then `--yes`) for a fresh code |
 | A deployment still fails for a missing secret after a push | The secret had no value in `.env`, so the push left it as it was. The platform cannot say which secrets hold a value | `python -m kbe deploy secrets push` (no `--yes`): every needed secret must read `will set`. Fill in the ones that read `no local value, left as it is`, then push with `--yes` |
 | The build fails with "branch not found" | The repository the app builds from has no `stable` branch | Render again with `--source github:<owner>/<repo>@<branch>` for a repository and branch that exist |
-| `kbe repo status` fails after an edit | The clone has uncommitted or unpushed changes | Commit and push in the knowledge repository |
+| `qbe repo status` fails after an edit | The clone has uncommitted or unpushed changes | Commit and push in the knowledge repository |
 
 ## Limits to say out loud
 

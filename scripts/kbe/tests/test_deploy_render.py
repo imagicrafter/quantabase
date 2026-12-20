@@ -412,7 +412,7 @@ def test_db_auto_update_follows_a_github_source():
 
 
 def test_db_auto_update_is_refused_for_another_schema():
-    with pytest.raises(UsageError, match="kbe db migrate"):
+    with pytest.raises(UsageError, match="qbe db migrate"):
         dr.render(_inputs(db_auto_update=True, schema="kb_acme"))
 
 

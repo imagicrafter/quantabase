@@ -1,4 +1,6 @@
 import { entitySchema } from "../entities/templates.js";
+import { effectiveLayout } from "../entities/layout.js";
+import { EMPTY_OVERLAY } from "../entities/layout-schema.js";
 import { DEFAULT_TUNING, type SummaryLength } from "./tuning.js";
 import { logger } from "../log/logger.js";
 import { alreadyHas, updatedPage, type Generated, type SourceRef } from "./apply.js";
@@ -15,6 +17,7 @@ import type { Patch } from "../entities/sections.js";
 import { duplicateThresholds } from "./quality.js";
 import { DeadlineError, HARD_CAP_MS, HEARTBEAT_MS, HOLDER, LEASE_SECONDS, withDeadline } from "./lease.js";
 import { fileDueItems, makeFiler, type Filer } from "./topic-filing.js";
+import { driveCardOf } from "./drive-match.js";
 import { fileDuePages, fileRequest, gapPass } from "./topic-refile.js";
 
 /**
@@ -218,7 +221,8 @@ async function curateItems(
       try {
         // Automatic topics (0089): filed first, so every page lookup and
         // write below already uses the item's topics.
-        const filed = filer ? await filer(item) : null;
+        // A Drive file card is never read by a model, the topic filer included (drive-card.ts).
+        const filed = filer && !driveCardOf(item) ? await filer(item) : null;
         if (filed) {
           note(filed.usage);
           if (filed.filed) add("topics_filed");
@@ -242,6 +246,11 @@ async function curateItems(
         if (result.escalated) add("escalated");
         if (result.dropped) add("reply_parts_dropped", result.dropped.length);
         if (result.repaired) add("reply_parts_repaired", result.repaired.length);
+        // Kept per item for the owner (admin_item_left_out). Never fails the item.
+        await deps.store.leftOut(item.id, result.dropped ?? [], result.repaired ?? []).catch((err: unknown) => {
+          logger.warn({ item: item.id, err: err instanceof Error ? err.message : "error" }, "curator: left-out reasons not stored");
+          add("left_out_not_stored");
+        });
       } catch (err) {
         await deps.store.done(item.id, "failed", [], err instanceof Error ? err.message : "error").catch(() => undefined);
         add("items");
@@ -269,6 +278,7 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
   });
   if (tuning.paused) {
     stats["paused"] = true;
+    if (tuning.pausedReason) stats["paused_reason"] = tuning.pausedReason;
     return;
   }
   const consensus = await deps.store.consensus().catch(() => ({
@@ -279,7 +289,9 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
   const make = (name: string) =>
     (deps.makeModel ?? doInference)(name, key, { maxOutputTokens: outputLimit(name, consensus.maxOutputTokens ?? {}) });
   const model = make(settings.model);
-  const schema = entitySchema(settings.templates);
+  // The shipped templates plus the owner's layout (read once per run; null before 0106 or in a store without it).
+  const layout = await (deps.store.layout?.() ?? Promise.resolve(null));
+  const schema = effectiveLayout(entitySchema(settings.templates), layout?.overlay ?? EMPTY_OVERLAY);
   stats["consensus"] = consensus.enabled;
   const spend = { usage: emptyUsage() };
   const note = (u: Usage | undefined) => void (spend.usage = mergeUsage(spend.usage, u ?? emptyUsage()));
@@ -289,7 +301,7 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
     logger.warn({ error: err instanceof Error ? err.message : "error" }, "curator: account people not read");
     return [];
   });
-  const curate = { ...curateDeps(deps, settings.model, model, schema, consensus, make, stats), people, tuning };
+  const curate = { ...curateDeps(deps, settings.model, model, schema, consensus, make, stats), people, tuning, houseStyle: layout?.houseStyle ?? "" };
   const topics = topicFiling(deps.store, consensus, make);
   await curateItems(curate, mode, settings.batchSize, clock, add, note, (k, v) => void (stats[k] = v), topics?.filer);
   if (topics) await topics.pages(clock, add, note);

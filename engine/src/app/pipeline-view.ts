@@ -5,6 +5,7 @@ import { ticketHref } from "./tickets-routes.js";
 import { cataloguerState, indexClerkState, searchBoxHtml } from "./cataloguer-view.js";
 import { curatorIsOff, curatorOffBox } from "./curator-off-view.js";
 import { lastRunText, runStop, shortReason } from "./run-error-view.js";
+import { budgetPauseText } from "./ledger-view.js";
 
 /**
  * The Pipeline screen's HTML (pipeline-routes.ts): the curator drawn as a
@@ -162,12 +163,19 @@ export function settingHtml(def: SettingDef, current: string, changes: Row, csrf
   return `<div class="tune">${head}${setForm(csrf, def.id, `<div class="seg" role="group" aria-label="${esc(def.title)}">${buttons}</div>`)}${effect}</div>`;
 }
 
+/** The curator is paused by the budget rule (0104): the reason, and no switch that would pretend to lift it. */
+function budgetPauseHtml(p: Row, marker: string): string {
+  const text = esc(budgetPauseText(Number(p["budget_spent_usd"]) || 0, Number(p["budget_usd"]) || 0));
+  return `<div class="tune"><span class="tune-label">Curator</span><p class="tune-value"><strong>${text}</strong></p><p class="effect">Mail waits; nothing is lost. Change the rule on <a href="/setup/ledger">Costs</a>.</p>${marker}</div>`;
+}
+
 /** The pause switch, on the New mail alert card: a 24-hour pause, or resume. Off says Off. */
 export function pauseHtml(p: Row, csrf: string | null): string {
   if (curatorIsOff(p)) return curatorOffBox(csrf);
   const s = object(p["settings"]);
   const paused = typeof s["paused_until"] === "string";
   const marker = changedMarker(object(p["changes"]), "pause");
+  if (p["budget_paused"] === true) return budgetPauseHtml(p, marker);
   const stop = runStop(p);
   const state = paused
     ? `Paused until ${esc(when(s["paused_until"]))}.`
@@ -193,7 +201,8 @@ export function lineHtml(p: Row, csrf: string | null, tickets: readonly Row[] = 
     return def ? settingHtml(def, String(s[id] ?? ""), changes, csrf) : "";
   };
   const run = object(p["last_run"]);
-  const paused = typeof s["paused_until"] === "string";
+  const budgetPaused = p["budget_paused"] === true;
+  const paused = typeof s["paused_until"] === "string" || budgetPaused;
   const on = p["curator_on"] === true;
   const runLight: Light = paused || !on ? "off" : runStop(p) ? "bad" : "ok";
   const lastRun = lastRunText(run);
@@ -218,9 +227,11 @@ export function lineHtml(p: Row, csrf: string | null, tickets: readonly Row[] = 
     { id: "librarian", name: "Librarian", icon: "collection", does: "Each night looks for look-alike and out-of-date pages.", light: dups > 0 || stale > 0 ? "warn" : runLight, status: `${plural(dups, "look-alike pair")}; ${plural(stale, "page")} not updated in ${String(s["stale_days"] ?? 90)} days.`, href: "/app/duplicates", setting: tune("stale_days") },
     { id: "reading_room", name: "Reading room", icon: "book", does: "Where you and Claude read the finished pages.", light: "ok", status: `${plural(count(p["pages"]), "page")}.`, href: "/app/knowledge" },
   ];
-  const note = paused
-    ? `<div class="card warnings" role="status"><p><strong>Paused</strong> until ${esc(when(s["paused_until"]))}. Mail keeps arriving and waits in the Mailroom.</p></div>`
-    : "";
+  const note = budgetPaused
+    ? `<div class="card warnings" role="status"><p><strong>${esc(budgetPauseText(Number(p["budget_spent_usd"]) || 0, Number(p["budget_usd"]) || 0))}</strong> Mail keeps arriving and waits in the Mailroom.</p></div>`
+    : paused
+      ? `<div class="card warnings" role="status"><p><strong>Paused</strong> until ${esc(when(s["paused_until"]))}. Mail keeps arriving and waits in the Mailroom.</p></div>`
+      : "";
   const forStep = (id: string): Row[] => tickets.filter((t) => t["step"] === id && t["status"] !== "closed");
   return `${note}<ol class="line" aria-label="The publishing line, in order">${steps.map((x, i) => stepHtml(x, i + 1, lastRun, forStep(x.id))).join("")}</ol>`;
 }

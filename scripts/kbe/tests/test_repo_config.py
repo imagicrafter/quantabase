@@ -1,4 +1,4 @@
-"""The answers given to `kbe repo init` become a valid engine.yaml, or nothing."""
+"""The answers given to `qbe repo init` become a valid engine.yaml, or nothing."""
 
 from __future__ import annotations
 

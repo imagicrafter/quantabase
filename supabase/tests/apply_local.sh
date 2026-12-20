@@ -2,14 +2,14 @@
 # Apply every migration, in order, to a throwaway local Postgres that has the
 # Supabase roles, then run the SQL checks in this folder.
 # (0000_prelude.sql creates the schema, pgvector and the trigger function the
-# rest need. To test the `kbe` CLI doing the same job, see kbe_e2e.sh.)
+# rest need. To test the `qbe` CLI doing the same job, see kbe_e2e.sh.)
 #
 #   supabase/tests/apply_local.sh            # start, apply, test, remove
 #   KEEP=1 supabase/tests/apply_local.sh     # leave the container running
 #   KB_SCHEMA=kb_acme PYTHON=/path/to/python supabase/tests/apply_local.sh
 #
 # With the default schema every file goes to psql exactly as written. With
-# KB_SCHEMA set to another name each file is renamed first by `kbe db render`
+# KB_SCHEMA set to another name each file is renamed first by `qbe db render`
 # (that needs Python with pullers/requirements.txt installed).
 #
 # Needs Docker. Touches nothing but its own container.
@@ -58,7 +58,7 @@ render() {
   if [ "$SCHEMA" = "$DEFAULT_SCHEMA" ]; then
     cat "$1"
   else
-    (cd "$ROOT" && PYTHONPATH="$ROOT/scripts:$ROOT" "$PYTHON" -m kbe db render "$1" --schema "$SCHEMA")
+    (cd "$ROOT" && PYTHONPATH="$ROOT/scripts:$ROOT" "$PYTHON" -m qbe db render "$1" --schema "$SCHEMA")
   fi
 }
 

@@ -87,10 +87,20 @@ function participantsLine(t: Transcript, emails: readonly string[]): string {
   return `Participants: ${all.length > 0 ? all.join(", ") : "(none listed)"}`;
 }
 
+/**
+ * The Fireflies summary, one labelled block each. The labels are read back by
+ * curator/meeting-page.ts, which builds the meeting page from them: keep the
+ * two in step. "Notes:" stays the topic bullets (shorthand_bullet), as in
+ * items stored before the detailed notes were kept ("Meeting notes:").
+ */
 function summaryBlock(t: Transcript): string {
   const s = t.summary ?? {};
+  const short = text(s["short_summary"]);
+  const overview = text(s["overview"]);
   const sections: Array<[string, string]> = [
-    ["Summary", text(s["overview"]) || text(s["short_summary"])],
+    ["Summary", short || overview],
+    ["Overview", short && overview !== short ? overview : ""],
+    ["Meeting notes", text(s["notes"])],
     ["Notes", text(s["shorthand_bullet"])],
     ["Action items", text(s["action_items"])],
     ["Keywords", Array.isArray(s["keywords"]) ? (s["keywords"] as unknown[]).map(String).join(", ") : text(s["keywords"])],
@@ -101,15 +111,32 @@ function summaryBlock(t: Transcript): string {
     .join("\n\n");
 }
 
+/** Fireflies start_time is in seconds: mm:ss, or h:mm:ss past the hour. */
+export function stamp(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${two(m)}:${two(sec)}`;
+}
+
+function transcriptLine(s: NonNullable<Transcript["sentences"]>[number]): string {
+  const who = String(s.speaker_name ?? "").trim() || "Unknown";
+  const at = typeof s.start_time === "number" && Number.isFinite(s.start_time) ? ` [${stamp(s.start_time)}]` : "";
+  return `${who}${at}: ${String(s.text ?? "")}`;
+}
+
 /** The whole body, exactly as read. */
 export function meetingBody(t: Transcript): string {
   const emails = participantEmails(t);
   const sentences = t.sentences ?? [];
   const summary = summaryBlock(t);
+  const minutes = typeof t.duration === "number" && Number.isFinite(t.duration) && t.duration > 0 ? `Duration: ${Math.round(t.duration)} min` : "";
   const transcript = sentences.length > 0
-    ? `Transcript:\n${sentences.map((s) => `${String(s.speaker_name ?? "").trim() || "Unknown"}: ${String(s.text ?? "")}`).join("\n")}`
+    ? `Transcript:\n${sentences.map(transcriptLine).join("\n")}`
     : "Transcript: none yet (Fireflies has no transcript for this meeting).";
-  return [participantsLine(t, emails), summary, transcript].filter((b) => b !== "").join("\n\n");
+  return [[participantsLine(t, emails), minutes].filter(Boolean).join("\n"), summary, transcript].filter((b) => b !== "").join("\n\n");
 }
 
 /** Cut at most `max` UTF-16 units, never between the two halves of a surrogate pair. */

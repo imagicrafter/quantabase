@@ -1,11 +1,15 @@
 import type { EntitySchema } from "../entities/templates.js";
+import { applyDriveCard } from "./drive-card.js";
+import { driveCardOf } from "./drive-match.js";
+import { withMeetingPage } from "./meeting-page.js";
 import { alreadyHas, newPage, sourceRef, updatedPage, withUpdateLine, type Generated } from "./apply.js";
 import { inline, screen } from "./guard.js";
 import { itemKeys, sourceKeyRules } from "./keys.js";
 import { MAX_OUTPUT_TOKENS, OUTPUT_TOKENS_CEILING, type ModelBackend } from "./model.js";
 import { checkReply, eventsRule, type CheckResult, type Plan, type PlannedNewPage, type PlannedUpdate } from "./output.js";
 import { planKeyLinks, planTitleLinks } from "./links.js";
-import { judgeNewPage, judgeUpdate } from "./policy.js";
+import { judgeNewPage, judgeUpdate, type Verdict } from "./policy.js";
+import { fixNote, planChanges, ruleCheck, ruleHolds, rulesBlock, type Broken, type OwnerRule } from "./owner-rules.js";
 import { removalShare, type Tuning } from "./tuning.js";
 import { dropRepeats } from "./dedupe.js";
 import { normKey, resolveCreates } from "./resolve.js";
@@ -13,13 +17,13 @@ import { twinUpdate } from "./topic-twin.js";
 import { consult, type ConsultLabel } from "./consult.js";
 import { preferOpen } from "./consensus.js";
 import { logger } from "../log/logger.js";
-import { SYSTEM_PROMPT, buildPrompt, itemDate, requiredHint } from "./prompt.js";
+import { SYSTEM_PROMPT, buildPrompt, houseStyleBlock, itemDate, requiredHint } from "./prompt.js";
 import { StoreError, type ClaimedItem, type PageRow, type Store } from "./store.js";
 import { INDEX_ROWS, type IndexRow } from "./page-index.js";
 import { rulesOf, strongRouting } from "./quality.js";
 import { acceptedIdentities } from "./identity.js";
 import { fileByName } from "./namematch.js";
-import { writeItem } from "./writer.js";
+import { writeItem, type Written } from "./writer.js";
 import { touchContacts, withoutFutureContacts } from "./contacts.js";
 import { fieldsOnlyPlan } from "./crm.js";
 import { accountPeople, dropAccountPages, ownerPerson, type AccountPerson } from "./accounts.js";
@@ -68,6 +72,8 @@ export type CurateDeps = {
   readonly people?: readonly AccountPerson[];
   /** The owner's safe choices from the Pipeline screen (tuning.ts, 0071). Absent: the defaults. */
   readonly tuning?: Tuning;
+  /** The owner's house style note (Layouts, 0106): only the page writer's system prompt carries it. Absent or empty: nothing. */
+  readonly houseStyle?: string;
 };
 
 export type ItemOutcome = "flagged" | "applied" | "queued" | "mixed" | "no_change" | "failed";
@@ -163,11 +169,37 @@ function shaped(page: Record<string, unknown>, line: string | undefined, item: C
   return { ...page, body: withUpdateLine(page["body"], { heading: shape.updatesHeading, max: shape.updatesMax, date: itemDate(item), text: line }) };
 }
 
+/** A verdict that also waits for the owner for these reasons (owner page rules). */
+function withHeld(verdict: Verdict, held: readonly string[] = []): Verdict {
+  if (held.length === 0) return verdict;
+  return { apply: false, reasons: [...(verdict.apply ? [] : verdict.reasons), ...held] };
+}
+
+/** Why each change waits for the owner under their page rules; the hold-once is used up in the database. */
+async function holdsFor(
+  item: ClaimedItem, deps: CurateDeps, plan: Plan, d: Decided, drawerOf: (key: string) => string | undefined,
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  const rules = d.rules ?? [];
+  if (rules.length === 0) return new Map();
+  const hold = (deps.store as Partial<Store>).holdRuleOnce;
+  const once = async (ruleId: string): Promise<boolean> => {
+    if (typeof hold !== "function") return false;
+    try {
+      return await hold.call(deps.store, item.id, ruleId);
+    } catch (err) {
+      logger.warn({ item: item.id, error: err instanceof Error ? err.message.slice(0, 200) : "error" }, "curator: rule hold not recorded");
+      return false;
+    }
+  };
+  return ruleHolds(planChanges(plan, drawerOf), rules, d.broken ?? [], once);
+}
+
 async function handleUpdate(
   item: ClaimedItem, u: PlannedUpdate, page: PageRow, deps: CurateDeps, gen: Generated, identity?: Identity, labels: readonly string[] = [],
+  held: readonly string[] = [],
 ): Promise<Step> {
   const ref = sourceRef(item);
-  const verdict = judgeUpdate(u, page, deps.schema, item.released, removalShare(deps.tuning?.publisherAsk));
+  const verdict = withHeld(judgeUpdate(u, page, deps.schema, item.released, removalShare(deps.tuning?.publisherAsk)), held);
   let reasons: readonly string[] = verdict.apply ? [] : verdict.reasons;
   if (verdict.apply) {
     try {
@@ -267,12 +299,11 @@ async function handleTopicTwin(
   }
 }
 
-async function handleNewPage(item: ClaimedItem, n: PlannedNewPage, deps: CurateDeps, gen: Generated): Promise<Step> {
+async function handleNewPage(item: ClaimedItem, n: PlannedNewPage, deps: CurateDeps, gen: Generated, held: readonly string[] = []): Promise<Step> {
   const drawer = deps.schema.drawers.find((d) => d.id === n.drawer);
   const page = shaped(withPageTopics(newPage(n, drawer?.sections ?? [], item.topics, sourceRef(item), gen), item), n.update_line, item, deps);
-  const judged = judgeNewPage(n, deps.schema, item.released);
-  // A page a fields-only (CRM) item proposes always waits for the owner (crm.ts).
-  const verdict = (n.review ?? []).length > 0 ? { apply: false, reasons: [...(judged.apply ? [] : judged.reasons), ...(n.review ?? [])] } : judged;
+  // A page a fields-only (CRM) item proposes always waits for the owner (crm.ts), as does one under a page rule.
+  const verdict = withHeld(judgeNewPage(n, deps.schema, item.released), [...(n.review ?? []), ...held]);
   if (verdict.apply) {
     try {
       const saved = await saveNew(item, page, deps);
@@ -301,7 +332,10 @@ async function handleNewPage(item: ClaimedItem, n: PlannedNewPage, deps: CurateD
 async function ask(item: ClaimedItem, shortlist: readonly PageRow[], index: readonly IndexRow[], deps: CurateDeps, note = "") {
   const prompt = buildPrompt(item, shortlist, deps.schema, undefined, index, accountPeople(deps.people ?? [], item.owner_email));
   const user = note ? `${prompt}\n\n${note}` : prompt;
-  let reply = await deps.model.complete(SYSTEM_PROMPT, user);
+  // The consensus runs write pages too: they get the owner's house style note the same way (system prompt only).
+  const style = houseStyleBlock(deps.houseStyle);
+  const system = style ? `${SYSTEM_PROMPT}\n\n${style}` : SYSTEM_PROMPT;
+  let reply = await deps.model.complete(system, user);
   let usage = addUsage(emptyUsage(), deps.modelName, reply);
   // A reply cut off at the output limit (finish_reason=length) is never
   // parsed: its JSON is incomplete. Ask once more with twice the room.
@@ -309,7 +343,7 @@ async function ask(item: ClaimedItem, shortlist: readonly PageRow[], index: read
     const first = deps.model.maxOutputTokens ?? MAX_OUTPUT_TOKENS;
     const more = Math.min(first * 2, OUTPUT_TOKENS_CEILING);
     logger.warn({ item: item.id, model: deps.modelName, max_tokens: first, retry_with: more }, "curator: model reply cut off; asking once more");
-    reply = await deps.model.complete(SYSTEM_PROMPT, user, more);
+    reply = await deps.model.complete(system, user, more);
     usage = addUsage(usage, deps.modelName, reply);
     if (reply.finish === "length") {
       return { ok: false as const, reason: `the model reply was cut off at ${more} output tokens (finish_reason=length)`, tokens: totalTokens(usage), usage };
@@ -358,7 +392,80 @@ type Decided = {
   readonly escalated: boolean;
   /** Fields-only mode (crm.ts): triage found only a CRM change. */
   readonly crmOnly?: boolean;
+  /** The item owner's page rules (owner-rules.ts). */
+  readonly rules?: readonly OwnerRule[];
+  /** Rules the Publisher found still broken after the one rewrite. */
+  readonly broken?: readonly Broken[];
 };
+
+/** The item owner's page rules; none when they cannot be read (a database before 0100). */
+async function loadRules(item: ClaimedItem, deps: CurateDeps): Promise<readonly OwnerRule[]> {
+  const read = (deps.store as Partial<Store>).pageRules;
+  if (typeof read !== "function") return [];
+  try {
+    return await read.call(deps.store, item.id);
+  } catch (err) {
+    logger.warn({ item: item.id, error: err instanceof Error ? err.message.slice(0, 200) : "error" }, "curator: page rules not read; going on without them");
+    return [];
+  }
+}
+
+type FactChecked =
+  | { readonly stop: true; readonly w: Written & { readonly stop: true } }
+  | { readonly stop: false; readonly w: Written & { readonly stop: false }; readonly checked: CheckResult; readonly usage: Usage; readonly routing: string };
+
+/**
+ * The writer, then the fact check (the triage model): sentences the source
+ * does not support are cut. For a session note the source is its labelled
+ * exact quotes.
+ */
+async function writeFactChecked(
+  item: ClaimedItem, shortlist: readonly PageRow[], index: readonly IndexRow[], deps: CurateDeps, extra: string,
+): Promise<FactChecked> {
+  const w = await writeItem(item, shortlist, index, deps, lookupFor(item, deps), extra);
+  if (w.stop) return { stop: true, w };
+  const t = deps.writer?.triage;
+  const fc = t && w.checked.ok ? await factCheck(w.checked.plan, factSource(item), t, item.id, ownerPerson(deps.people ?? [], item.owner_email)) : null;
+  const checked: CheckResult = fc && w.checked.ok ? { ok: true, plan: fc.plan } : w.checked;
+  return { stop: false, w, checked, usage: fc ? mergeUsage(w.usage, fc.usage) : w.usage, routing: fc ? `${w.note}; fact checked` : w.note };
+}
+
+type Ruled = {
+  readonly checked: CheckResult; readonly pages: readonly PageRow[]; readonly usage: Usage; readonly routing: string;
+  readonly crmOnly?: boolean; readonly broken: readonly Broken[];
+};
+
+const drawerIn = (pages: readonly PageRow[], index: readonly IndexRow[]) => (key: string): string | undefined =>
+  [...pages, ...index].find((p) => p.key === key)?.drawer;
+
+/**
+ * The Publisher's rule check (the triage model). A broken rule gets one
+ * rewrite that names it; what is still broken after it waits for the owner
+ * (applyPlan). An unusable rewrite keeps the first plan, its broken rules
+ * waiting for the owner.
+ */
+async function checkRules(
+  item: ClaimedItem, first: FactChecked & { readonly stop: false }, rules: readonly OwnerRule[],
+  shortlist: readonly PageRow[], index: readonly IndexRow[], deps: CurateDeps,
+): Promise<Ruled> {
+  const base: Ruled = { checked: first.checked, pages: first.w.pages, usage: first.usage, routing: first.routing, crmOnly: first.w.crmOnly, broken: [] };
+  const t = deps.writer?.triage;
+  if (!t || !first.checked.ok || rules.length === 0) return base;
+  const rc = await ruleCheck(first.checked.plan, rules, drawerIn(first.w.pages, index), t, item.id);
+  const usage = mergeUsage(first.usage, rc.usage);
+  if (!rc.ran) return { ...base, usage };
+  if (rc.broken.length === 0) return { ...base, usage, routing: `${first.routing}; rules checked` };
+  const again = await writeFactChecked(item, shortlist, index, deps, `${rulesBlock(rules)}\n\n${fixNote(rc.broken)}`);
+  if (again.stop || !again.checked.ok) {
+    const spentAgain = again.stop ? again.w.usage : again.usage;
+    return { ...base, usage: mergeUsage(usage, spentAgain), routing: `${first.routing}; rules checked; rewrite unusable`, broken: rc.broken };
+  }
+  const rc2 = await ruleCheck(again.checked.plan, rules, drawerIn(again.w.pages, index), t, item.id);
+  return {
+    checked: again.checked, pages: again.w.pages, usage: mergeUsage(mergeUsage(usage, again.usage), rc2.usage),
+    routing: `${again.routing}; rules checked; rewrote once for ${rc.broken.length} broken`, crmOnly: again.w.crmOnly, broken: rc2.broken,
+  };
+}
 
 /** Consensus on: two runs, a tiebreak when they disagree, and the strong model where judgement matters. */
 async function viaConsensus(item: ClaimedItem, shortlist: readonly PageRow[], index: readonly IndexRow[], deps: CurateDeps): Promise<Decided> {
@@ -473,7 +580,11 @@ async function applyPlan(
     const sorted = withoutBulkPages(named.plan, item, deps, pagesShown, index);
     // Fields-only (CRM): a create that became an update of an existing page is cut to fields again.
     const cut = d.crmOnly ? fieldsOnlyPlan(sorted, deps.schema, (key) => pagesShown.find((p) => p.key === key)?.drawer) : sorted;
-    const linkedPlan = await linkedByTitle(item, deps, dropRepeats(cut, pagesShown), pagesShown, index);
+    // A Fireflies meeting's page is keyed by its meeting id and, from the webhook, built
+    // from the item in a fixed shape (meeting-page.ts); before the title links and the
+    // shared-twin check, so both see its final key and title.
+    const meetingPlan = await withMeetingPage(dropRepeats(cut, pagesShown), item, deps.schema, lookupFor(item, deps));
+    const linkedPlan = await linkedByTitle(item, deps, meetingPlan, pagesShown, index);
     // A private item never makes a private twin of a shared page (twins.ts, 0091).
     const twinned = await withoutSharedTwins(linkedPlan, item, deps.store, deps.schema);
     twins = twinned.twins;
@@ -481,15 +592,17 @@ async function applyPlan(
     const plan = twinned.plan;
     // The only labels a new dated list line may carry: exact titles the item knows.
     const labels = [item.title ?? "", ...pagesShown.map((p) => p.title), ...index.map((r) => r.title)].filter((t) => t.trim() !== "");
+    // Owner page rules (owner-rules.ts): a rule still broken, or the first change under a new rule, waits for the owner.
+    const holds = await holdsFor(item, deps, plan, d, drawerIn(pagesShown, index));
     for (const u of plan.updates) {
       const page = pagesShown.find((p) => p.key === u.key);
       if (!page) continue;
       const identity = identityFor(item, u, page, deps);
       const empty = u.patches.length === 0 && Object.keys(u.fields).length === 0 && u.related.length === 0
         && (u.aliases ?? []).length === 0 && !identity;
-      if (!empty) steps.push(await handleUpdate(item, u, page, deps, gen, identity, labels));
+      if (!empty) steps.push(await handleUpdate(item, u, page, deps, gen, identity, labels, holds.get(u.key)));
     }
-    for (const n of plan.newPages) steps.push(await handleNewPage(item, n, deps, gen));
+    for (const n of plan.newPages) steps.push(await handleNewPage(item, n, deps, gen, holds.get(n.key)));
   } catch (err) {
     const written = [...touched, ...steps.flatMap((s) => s.applied)];
     const queuedSoFar = steps.reduce((n, s) => n + s.queued, 0);
@@ -532,6 +645,9 @@ export async function curateItem(item: ClaimedItem, deps: CurateDeps): Promise<I
 }
 
 async function decideItem(item: ClaimedItem, deps: CurateDeps): Promise<ItemResult> {
+  // A Drive file card is linked by code, before anything reads it: no model, no search on its text (drive-card.ts).
+  const card = driveCardOf(item);
+  if (card) return applyDriveCard(item, card, deps);
   if (!item.released) {
     const held = screen(item.title, item.body);
     if (held.flagged) {
@@ -549,26 +665,24 @@ async function decideItem(item: ClaimedItem, deps: CurateDeps): Promise<ItemResu
   const done = found.filter((p) => alreadyHas(p, item.id)).map((p) => p.id);
   const shortlist = found.filter((p) => !alreadyHas(p, item.id) && drawers.has(p.drawer));
 
+  // The owner's page rules (owner-rules.ts): the writer follows them, the Publisher checks them.
+  const rules = await loadRules(item, deps);
   let decided: Decided;
   if (deps.writer && !deps.consensus) {
-    const w = await writeItem(item, shortlist, index, deps, lookupFor(item, deps));
-    if (w.stop) {
+    const first = await writeFactChecked(item, shortlist, index, deps, rulesBlock(rules));
+    if (first.stop) {
+      const w = first.w;
       await deps.store.done(item.id, "no_change", done);
       logger.info({ item: item.id, tokens: totalTokens(w.usage), usd: spent(w.usage).usd }, "curator: triage found nothing durable");
       return { outcome: "no_change", pages: done, queued: 0, reason: w.reason, consensus: "single", triaged: true, routing: "triage: no change", ...spent(w.usage) };
     }
-    // Fact check (the triage model): sentences the source does not support are
-    // cut. For a session note the source is its labelled exact quotes.
-    const t = deps.writer.triage;
-    const fc = t && w.checked.ok ? await factCheck(w.checked.plan, factSource(item), t, item.id, ownerPerson(deps.people ?? [], item.owner_email)) : null;
-    const checked: CheckResult = fc && w.checked.ok ? { ok: true, plan: fc.plan } : w.checked;
-    const usage = fc ? mergeUsage(w.usage, fc.usage) : w.usage;
+    const ruled = await checkRules(item, first, rules, shortlist, index, deps);
     decided = {
-      checked, shortlist: w.pages, label: "single", usage, modelName: deps.modelName, routing: fc ? `${w.note}; fact checked` : w.note,
-      agreed: {}, escalated: false, ...(w.crmOnly ? { crmOnly: true } : {}),
+      checked: ruled.checked, shortlist: ruled.pages, label: "single", usage: ruled.usage, modelName: deps.modelName, routing: ruled.routing,
+      agreed: {}, escalated: false, ...(ruled.crmOnly ? { crmOnly: true } : {}), rules, broken: ruled.broken,
     };
   } else {
-    decided = await viaConsensus(item, shortlist, index, deps);
+    decided = { ...(await viaConsensus(item, shortlist, index, deps)), rules };
   }
   logger.info({ item: item.id, consensus: decided.label, tokens: totalTokens(decided.usage), usd: spent(decided.usage).usd }, "curator: item decided");
   const checked = decided.checked;

@@ -291,7 +291,7 @@ describe("health", () => {
     const html = await (await client(app).get("/setup/health", ASSERT.owner)).text();
     expect(html).toContain("Sign-in is set up for a different address");
     expect(html).toContain("kb.example.org");
-    expect(html).toContain("kbe access reopen --clipboard");
+    expect(html).toContain("qbe access reopen --clipboard");
 
     const quiet = createScreens({ renamedHost: async () => null });
     const qApp = new Hono();

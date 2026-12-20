@@ -67,7 +67,7 @@ describe("the review queue", () => {
     const html = await res.text();
     expect(html).toContain("+ - second &lt;script&gt;");
     expect(html).not.toContain("<script>");
-    expect(html).toMatch(/<td>stage<\/td><td>lead<\/td><td>won<\/td>/);
+    expect(html).toMatch(/<td>Stage<\/td><td>lead<\/td><td>won<\/td>/);
     expect(html).toContain(`action="/app/reviews/${REVIEW_ID}/decide"`);
     expect(csrfIn(html)).not.toBe("");
   });
@@ -140,11 +140,35 @@ describe("flagged items", () => {
 describe("pages and the edit box", () => {
   it("lists and opens the person's page with an edit form carrying its hash", async () => {
     const w = world();
-    expect(await (await w.http.get("/app/pages?q=acme", ASSERT.reader)).text()).toContain(`/app/pages/${PAGE_ID}`);
+    const found = await w.http.get("/app/pages?q=acme", ASSERT.reader);
+    expect(found.status).toBe(302);
+    expect(found.headers.get("location")).toBe("/app/knowledge?q=acme");
+    const plain = await w.http.get("/app/pages", ASSERT.reader);
+    expect(plain.status).toBe(302);
+    expect(plain.headers.get("location")).toBe("/app/knowledge");
+    const odd = await w.http.get(`/app/pages?q=${encodeURIComponent("a&b c")}`, ASSERT.reader);
+    expect(odd.headers.get("location")).toBe("/app/knowledge?q=a%26b%20c");
     const html = await (await w.http.get(`/app/pages/${PAGE_ID}/edit`, ASSERT.reader)).text();
     expect(html).toContain("Acme &lt;Corp&gt;");
     expect(html).toContain(`name="expected_hash" value="${H64("a")}"`);
     expect(html).toContain("<textarea");
+  });
+
+  it("carries back through the edit form, save, a refused save and Cancel", async () => {
+    const w = world();
+    const back = "/app/knowledge/organisations?q=acme&p=2";
+    const edit = await (await w.http.get(`/app/pages/${PAGE_ID}/edit?back=${encodeURIComponent(back)}`, ASSERT.reader)).text();
+    const self = `/app/pages/${PAGE_ID}?back=${encodeURIComponent(back)}`;
+    expect(edit).toContain(`href="${self}"`);
+    expect(edit).toContain('name="back" value="/app/knowledge/organisations?q=acme&amp;p=2"');
+    const csrf = csrfIn(edit);
+    const ok = await w.http.post(`/app/pages/${PAGE_ID}`, { csrf, back, expected_hash: H64("a"), title: "Acme", description: "", body: "x" }, ASSERT.reader);
+    expect(await ok.text()).toContain(`href="${self}"`);
+    const refused = await w.http.post(`/app/pages/${PAGE_ID}`, { csrf, back, expected_hash: H64("9"), title: "Acme", body: "x" }, ASSERT.reader);
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain(`href="${self}"`);
+    const bad = await (await w.http.get(`/app/pages/${PAGE_ID}/edit?back=${encodeURIComponent("https://evil.example/")}`, ASSERT.reader)).text();
+    expect(bad).not.toContain("evil.example");
   });
 
   it("saves through the same write path with the hash, keeping the header", async () => {

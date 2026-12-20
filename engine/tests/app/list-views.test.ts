@@ -65,7 +65,7 @@ describe("drawer list views", () => {
     expect(increasing(order(html, ["Wren &lt;Ashby&gt;", "Tamsin Vale", "Lysa Crane"]))).toBe(true);
     expect(html).toMatch(/<tr class="overdue">.*Wren &lt;Ashby&gt;.*<span class="badge warn">overdue<\/span>/s);
     expect((html.match(/>overdue</g) ?? []).length).toBe(1);
-    expect(html).toContain(`href="/app/knowledge/people?lv=follow_up&amp;page=${ID(1)}"`);
+    expect(html).toContain(`href="/app/pages/${ID(1)}?back=${encodeURIComponent("/app/knowledge/people?lv=follow_up").replace(/&/g, "&amp;")}"`);
     expect(shown(html)).toContain("3 pages");
   });
 
@@ -78,8 +78,8 @@ describe("drawer list views", () => {
     const { html } = await get(world(), "/app/knowledge/deals?lv=pipeline");
     expect(increasing(order(html, [">Lead<", ">Proposal<", ">Won<", ">Lost<"]))).toBe(true);
     expect(html).not.toContain(">Qualified<");
-    expect(html).toMatch(/<th>value<\/th>/);
-    expect(html).toMatch(/<th>next_date<\/th>/);
+    expect(html).toMatch(/<th>Value<\/th>/);
+    expect(html).toMatch(/<th>Follow up on<\/th>/);
     expect(html).toContain("12000");
     expect(html).toMatch(/<details class="view-group" open><summary>.*Lead/s);
     expect(html).toMatch(/<details class="view-group"><summary><span>Won<\/span>/);
@@ -117,6 +117,30 @@ describe("drawer list views", () => {
   });
 });
 
+describe("projects: by stage", () => {
+  const PROJECTS: Row[] = [
+    page(31, "projects", "Cedar fit-out", { status: "active", next_date: "2027-02-01", next_step: "Order doors" }),
+    page(32, "projects", "Alder survey", { status: "proposed" }),
+    page(33, "projects", "Birch handover", { next_step: "Sign off" }),
+    page(34, "projects", "Elm closeout", { status: "done" }),
+  ];
+
+  it("the tab, the column labels and the empty group read in plain words", async () => {
+    const w = world([...PROJECTS]);
+    const shelf = (await get(w, "/app/knowledge/projects")).html;
+    expect(shelf).toContain('href="/app/knowledge/projects?lv=by_stage"');
+    expect(shelf).toContain(">By stage<");
+    const { html } = await get(w, "/app/knowledge/projects?lv=by_stage");
+    expect(html).toMatch(/<th>Follow up on<\/th>/);
+    expect(html).toContain("<summary><span>No stage set</span>");
+    expect(html).toMatch(/<details class="view-group"><summary><span>No stage set<\/span>/);
+    expect(html).toMatch(/<details class="view-group" open><summary><span>Active<\/span>/);
+    // The group with no stage comes last among the open groups.
+    expect(increasing(order(html, [">Proposed<", ">Active<", ">Done<", "No stage set"]))).toBe(true);
+    expect(html).not.toContain("due_date");
+  });
+});
+
 describe("the Follow up card on To do", () => {
   it("lists people, organisation and deal pages due within 7 days, soonest first, overdue flagged", async () => {
     const w = world();
@@ -129,6 +153,15 @@ describe("the Follow up card on To do", () => {
     expect(html).not.toContain("Lysa Crane");
     expect(html).toContain(`href="/app/pages/${ID(12)}"`);
     expect((html.match(/>overdue</g) ?? []).length).toBe(2);
+  });
+
+  it("also lists projects with a follow-up date (it picks every shelf that has that field)", async () => {
+    const w = world([...PEOPLE, ...DEALS, page(21, "projects", "Harbour rollout", { status: "active", next_date: "2027-01-12", next_step: "Book the crew" })]);
+    const { html } = await get(w, "/app/todo");
+    expect(w.fake.calls.find((c) => c.fn === "entityRows")?.args[1]).toEqual(expect.arrayContaining(["projects"]));
+    expect(html).toContain("Harbour rollout");
+    expect(html).toContain("Book the crew");
+    expect(html).toContain(`href="/app/pages/${ID(21)}"`);
   });
 
   it("shows at most 10", async () => {

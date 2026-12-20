@@ -1,4 +1,4 @@
-"""`kbe db expose-schema`: add the schema to the REST API, never remove one."""
+"""`qbe db expose-schema`: add the schema to the REST API, never remove one."""
 
 from __future__ import annotations
 
@@ -187,7 +187,7 @@ def test_check_fails_when_the_schema_is_not_exposed(tmp_path, monkeypatch, capsy
     ctx, _ = _ctx(tmp_path, monkeypatch, None, API_LINES + ACME_LINE)
     assert cli.main(["db", "expose-schema", "--check"], ctx) == 1
     err = capsys.readouterr().err
-    assert "kbe db expose-schema" in err and "must be one of" in err
+    assert "qbe db expose-schema" in err and "must be one of" in err
 
 
 def test_check_needs_the_api_keys(tmp_path, monkeypatch, capsys):

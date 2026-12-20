@@ -4,7 +4,7 @@ Read-only: the stored sign-in carries the `drive.readonly` scope and nothing
 here creates, changes or deletes anything.
 
 The sign-in is two values in the local settings file, both made by
-`python -m kbe sources drive auth`:
+`python -m qbe sources drive auth`:
 
     DRIVE_TOKEN_JSON_B64          base64 of the token JSON
     DRIVE_TOKEN_CLIENT_JSON_B64   base64 of the OAuth client JSON
@@ -84,7 +84,7 @@ def token_from_settings(values: Mapping[str, Any]) -> Mapping[str, Any]:
     if not _is_set(values.get(TOKEN_KEY)):
         raise DriveClientError(
             f"No Drive sign-in is stored: set {TOKEN_KEY} "
-            "(python -m kbe sources drive auth)."
+            "(python -m qbe sources drive auth)."
         )
     token = _decode(values, TOKEN_KEY)
     if not token.get("refresh_token"):

@@ -2,7 +2,7 @@
 
 `read(path)` returns the file's values as a plain mapping and exports nothing
 into the process. One rule is applied here so every reader agrees with the
-`kbe` command line (scripts/kbe/secrets.py):
+`qbe` command line (scripts/kbe/secrets.py):
 
     a line still holding its example placeholder, `NAME=<what goes here>`,
     is not set. Its value reads as empty.

@@ -1,4 +1,4 @@
-"""`kbe deploy status` and `kbe deploy redeploy` -- doctl is a fake."""
+"""`qbe deploy status` and `qbe deploy redeploy` -- doctl is a fake."""
 
 from __future__ import annotations
 

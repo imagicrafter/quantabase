@@ -1,4 +1,4 @@
-"""`kbe access setup`: one command, and no secret anywhere it can be seen.
+"""`qbe access setup`: one command, and no secret anywhere it can be seen.
 
 doctl, the clipboard, the database and the app are all fakes. The fake app
 follows the real one's rules: it accepts only the setup code that was last
@@ -207,7 +207,7 @@ class FakeClock:
 
 @pytest.fixture
 def run(tmp_path, monkeypatch, capsys):
-    """Run `kbe access setup ...` against a World. Returns (code, text, world, ctx)."""
+    """Run `qbe access setup ...` against a World. Returns (code, text, world, ctx)."""
     def go(*flags, store=None, world=None, confirm=None, terminal=False, env=ENV):
         store = store or Store()
         world = world or World(store)
@@ -252,7 +252,7 @@ def test_one_command_sets_up_sign_in(run):
         assert step["title"] in text
         assert all(line in text for line in step["lines"])
     assert "setup:            complete" in text
-    assert "python -m kbe verify --phases access_setup" in text
+    assert "python -m qbe verify --phases access_setup" in text
     saved = state.load(ctx.state_file)
     assert state.phase_done(saved, "access_setup")
     assert state.answer(saved, "engine_host") == HOST
@@ -370,7 +370,7 @@ def test_replace_cannot_redo_a_finished_setup_from_here(run):
     store = Store({"setup_state": "complete", "setup_code_set": False, "access": ACCESS})
     code, text, world, _ctx = run("--yes", "--replace", store=store)
     assert code == 0
-    assert "kbe access reopen" in text and f"https://{HOST}/setup" in text
+    assert "qbe access reopen" in text and f"https://{HOST}/setup" in text
     assert "second factor" in text
     assert store.hashes == [] and world.runner.calls == [] and world.posts == []
 
@@ -379,7 +379,7 @@ def test_a_reopened_engine_is_sent_to_the_page(run):
     store = Store({"setup_state": "open", "setup_code_set": True, "access": ACCESS})
     code, text, world, _ctx = run("--yes", store=store)
     assert code == 0
-    assert "setup has been reopened" in text and "kbe access reopen" in text
+    assert "setup has been reopened" in text and "qbe access reopen" in text
     assert store.hashes == [] and world.posts == []
 
 
@@ -585,7 +585,7 @@ def test_an_app_from_before_this_command_is_named_as_such(run):
     world.app_says["preview"] = (200, "<!doctype html><html>the setup page</html>")
     code, text, world, _ctx = run("--yes", store=store, world=world)
     assert code == 1
-    assert "did not answer with data" in text and "kbe deploy redeploy" in text
+    assert "did not answer with data" in text and "qbe deploy redeploy" in text
 
 
 @pytest.mark.parametrize("ADDRESS", ["https://evil.example.net", ""])
@@ -644,7 +644,7 @@ def test_a_mistake_is_caught_before_a_deployment_is_spent(run, flags, said):
 
 def test_it_needs_an_applied_config_and_an_app(run, tmp_path):
     code, text, _world, _ctx = run("--yes", store=Store(config=None))
-    assert code == 1 and "kbe config apply" in text
+    assert code == 1 and "qbe config apply" in text
     state.save(tmp_path / ".kb-engine-local" / "state.json", state.empty())
     code, text, _world, _ctx = run("--yes")
     assert code == 1 and "No app yet" in text

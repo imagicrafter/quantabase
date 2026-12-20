@@ -23,7 +23,7 @@ drawers:
       auto: [organisation, service, frequency, last_visit, next_visit]
       needs_yes: []
     list_views:
-      - { name: due, sort: next_visit, desc: false }
+      - { name: due, label: Visits due, sort: next_visit, desc: false }
 
   - id: vendors
     label: Vendors
@@ -41,4 +41,4 @@ drawers:
       auto: [supplies, last_order]
       needs_yes: []
     list_views:
-      - { name: recent, sort: last_order, desc: true }
+      - { name: recent, label: Recent, sort: last_order, desc: true }

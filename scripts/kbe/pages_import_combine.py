@@ -1,4 +1,4 @@
-"""Steps of `kbe pages import` that work on planned pages, not files.
+"""Steps of `qbe pages import` that work on planned pages, not files.
 
     combine      two pages become one: the kept page's body and the other's
                  under its own heading (a --map merge_into, or two files for

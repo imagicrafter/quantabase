@@ -72,6 +72,8 @@ export type PlannedUpdate = Omit<z.infer<typeof Update>, "related" | "identities
 export type PlannedNewPage = Omit<z.infer<typeof NewPage>, "related"> & Linked & {
   /** Why this new page waits for the owner's yes whatever the drawer's rules say (crm.ts). */
   readonly review?: readonly string[];
+  /** Sections stay in the order given, not the drawer's (a Fireflies meeting page, meeting-page.ts). */
+  readonly fixed?: boolean;
 };
 
 export type Plan = {

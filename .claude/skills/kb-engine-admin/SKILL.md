@@ -18,12 +18,12 @@ PYTHONPATH=scripts:. python -m kbe <group> <command>
 The blocks below leave the `PYTHONPATH=scripts:.` prefix out; use the
 virtual environment's Python (`.venv/bin/python`). A command cannot prompt
 when you run it, so always: `--dry-run`, show the result, get a yes, then
-`--yes`. The `kbe db` commands have no `--yes` and act at once without
+`--yes`. The `qbe db` commands have no `--yes` and act at once without
 `--dry-run`; get the yes in the chat first.
 
 If the local state file (`.kb-engine-local/state.json`) is missing, the
-commands need explicit flags: `--as <owner email>` for `kbe people`,
-`--app-id` for `kbe deploy`, `--path` for `kbe repo status`.
+commands need explicit flags: `--as <owner email>` for `qbe people`,
+`--app-id` for `qbe deploy`, `--path` for `qbe repo status`.
 
 ## Check health
 
@@ -102,7 +102,7 @@ A deactivated person is refused by the Engine even if Cloudflare still lets
 them through. Tell the owner to also remove the email from the Cloudflare
 rule. There is no command to delete a person, and adding the same email again
 is refused ("a person with that email already exists"). A deactivated person
-is switched back on with `kbe people reactivate`, or by an administrator
+is switched back on with `qbe people reactivate`, or by an administrator
 with the connector tool `admin_reactivate_person`:
 
 ```
@@ -220,7 +220,7 @@ indexed stay until removed from the source.
 
 ## Reopen setup (change the hostname, the level, or the sign-in list)
 
-`kbe access setup` is for an Engine that has no sign-in yet. Here sign-in
+`qbe access setup` is for an Engine that has no sign-in yet. Here sign-in
 exists, so the setup routes are behind the admin sign-in with its second
 factor, and the person uses the page.
 
@@ -356,14 +356,14 @@ starts a new deployment. The fallback is the DigitalOcean dashboard.
 |---|---|---|---|
 | `GITHUB_TOKEN` | GitHub: a new fine-grained token for the knowledge repository (Contents: read and write); delete the old one | `puller-wiki`, `puller-fireflies` | `python -m kbe sources wiki check` |
 | `FIREFLIES_API_KEY` | Fireflies, Settings > MCP & API > Developer Settings > API Key (never regenerate) | `puller-fireflies` | `python -m kbe sources fireflies check` |
-| `DRIVE_TOKEN_JSON_B64`, `DRIVE_TOKEN_CLIENT_JSON_B64` | The person runs `kbe sources drive auth` again | `puller-drive` | `python -m kbe sources drive check` |
+| `DRIVE_TOKEN_JSON_B64`, `DRIVE_TOKEN_CLIENT_JSON_B64` | The person runs `qbe sources drive auth` again | `puller-drive` | `python -m kbe sources drive check` |
 | `DO_INFERENCE_KEY` | DigitalOcean, serverless inference | every job | The next job run |
-| `GMAIL_TOKEN_JSON_B64` | The person runs `kbe sources gmail auth` again, signed in as the mailbox the config names | `puller-gmail` | `python -m kbe sources gmail check` |
+| `GMAIL_TOKEN_JSON_B64` | The person runs `qbe sources gmail auth` again, signed in as the mailbox the config names | `puller-gmail` | `python -m kbe sources gmail check` |
 | Embed token (`EMBED_TOKEN`, `KNOWLEDGE_EMBED_TOKEN`) | `python -m kbe tokens mint --embed --write-env --clipboard` (dry run, a yes, then `--yes`). The new value is in `.env` and on the person's clipboard for the dashboard. The old token stops working at once | the service and every job | `python -m kbe verify --phases distill_embed` |
 | `SUPABASE_JWT_SECRET`, `SUPABASE_ANON_KEY` | Supabase dashboard. Rotating the JWT secret changes the anon and service-role keys too | the service, every job, `.env` | `python -m kbe access status` |
 | Database password (`KBE_DATABASE_URL`) | Supabase dashboard | `.env` only | `python -m kbe db migrate --dry-run` |
-| Setup code | `kbe access reopen --clipboard` | the service, only while setup is open | `python -m kbe access status` |
-| Support connection string | `kbe support disable`, then `kbe support enable` (the person runs it) | the support person | `python -m kbe support status` |
+| Setup code | `qbe access reopen --clipboard` | the service, only while setup is open | `python -m kbe access status` |
+| Support connection string | `qbe support disable`, then `qbe support enable` (the person runs it) | the support person | `python -m kbe support status` |
 
 After changing values in the dashboard instead:
 

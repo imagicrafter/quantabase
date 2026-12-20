@@ -1,4 +1,4 @@
-"""`kbe sources ... check`: one read, pass or fail, and never any data."""
+"""`qbe sources ... check`: one read, pass or fail, and never any data."""
 
 from __future__ import annotations
 

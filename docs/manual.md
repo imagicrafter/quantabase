@@ -12,6 +12,10 @@ Related pages: [architecture.md](architecture.md) (the parts),
 
 Commands in this manual run from the repo root with `PYTHONPATH=scripts:.`.
 
+Words: the screens say "shelf" for where a page is kept; the tools and the
+database say "drawer" (a `drawer` argument, `app_drawer_pages`). They are the
+same thing. New to the app? Read [guide.md](guide.md) first.
+
 ## 1. What the Engine is
 
 The Engine is a private, searchable index of one owner's knowledge, with a
@@ -31,7 +35,7 @@ It has four parts:
 - **The service.** A small web service that answers on one hostname, for
   example `engine.example.com`. It serves the connector at `/mcp`, the status
   page at `/status` and the one-time setup at `/setup` (run for you by
-  `python -m kbe access setup`, or by hand as a page in a browser).
+  `python -m qbe access setup`, or by hand as a page in a browser).
 
 The sources stay authoritative. The documents table is a derived index: it can
 be rebuilt from the sources and the raw captures.
@@ -81,8 +85,8 @@ rules include it. Missed meetings show on the account page with a **Fetch
 again** button ([source-rules.md](source-rules.md#fireflies-by-webhook)).
 
 A source is on when `enabled: true` is set for it in the config.
-`python -m kbe deploy render --server-mode` writes one scheduled job per enabled source (server mode; without it the app is the service alone, see `docs/operations.md`, "Server mode").
-`python -m kbe sources list` shows the enabled sources and each one's last
+`python -m qbe deploy render --server-mode` writes one scheduled job per enabled source (server mode; without it the app is the service alone, see `docs/operations.md`, "Server mode").
+`python -m qbe sources list` shows the enabled sources and each one's last
 run.
 
 ### 2.2 What one pull does
@@ -269,7 +273,7 @@ For everyone:
 | `related` | `key`; optional `limit` (default 10) | Pages one link away (out-links and backlinks) with the reason |
 | `save_page` | `drawer`, `key`, `title`; optional header fields, `body`, `expected_hash` | Creates or replaces one of your own pages. Replacing needs `expected_hash` |
 | `update_page` | `key`, `patches`; optional header changes | Small edits to your own page: `append-bullet`, `append-paragraph`, `replace-line`, `new-section-after` |
-| `record_source_item` | `source` (`gmail`, `fireflies`, `drive`, `calendar`, `claude-code`), `source_id`, `body`; for Gmail and Fireflies `account` and `provider`; optional `title`, `cursor`, `metadata`, `tags` (Drive folders; the project for `claude-code`); for `claude-code` a `note` (the session note) instead of `body` | Stores one raw item as yours, untrusted, versioned by id and text hash, if your inclusion rules for that account include it ([source-rules.md](source-rules.md)); the Engine sets the topic. `topics` and `owner` are ignored. Otherwise `not_included` and nothing is stored |
+| `record_source_item` | `source` (`gmail`, `fireflies`, `drive`, `calendar`, `claude-code`), `source_id`, `body`; for Gmail and Fireflies `account` and `provider`; optional `title`, `cursor`, `metadata`, `tags` (Drive folders; the project for `claude-code`); for `claude-code` a `note` (the session note) instead of `body`; for `drive` a `card` (a file card: name, folders, date, link, Drive id, never the text; any `body` is ignored) | Stores one raw item as yours, untrusted, versioned by id and text hash, if your inclusion rules for that account include it ([source-rules.md](source-rules.md)); the Engine sets the topic. `topics` and `owner` are ignored. Otherwise `not_included` and nothing is stored |
 | `get_ingest_plan` | `source` (`gmail`, `drive`, `fireflies`, `calendar`); `account` for Gmail and Fireflies | Your cursor for that source account, `since`, `max_items`, and how to fill `record_source_item`; for Gmail and Fireflies your rules and a query narrowed by them. Stores no source text. Used by the plugin's `ingest` skill ([plugin.md](plugin.md)) |
 | `report_ingest_candidates` | `source`, `account`; optional `labels`/`channels` (+ `_complete`), `candidates` | Reports an account's labels or channels (the rule builder's picker; a label missing from a complete list makes its rules broken) and a metadata-only sample for the dry-run. No subject or text |
 | `report_mail_contacts` | `account`, `days`, `messages_read`, `addresses`, `domains` (each row optionally `chosen`); optional `dropped` | Counts per address and per domain (sent to, received from, threads, replied, last seen) from one of your own Gmail accounts' headers, with what you picked when Claude asked (`chosen`), sent by the plugin's `suggest-rules` skill. Your Sources screen shows them as rules with your picks ticked; you save them there. Replaces your last report for that account. Counts only: a name, subject, snippet or id is refused |
@@ -320,7 +324,7 @@ For each item not yet curated, oldest first:
    (Key Interactions, Timeline) starts with its date.
 4. **Check.** Anything outside that shape is refused and the item is tried
    again later (three tries by default): an unknown page or field, a value
-   not allowed by the drawer, an undated line in a dated list, a patch that
+   not allowed by the shelf, an undated line in a dated list, a patch that
    does not apply, text copied from another page, a cut-off reply. A patch
    that would turn a page into a log (a section with a date in its heading,
    dated entries in a prose section, a rewrite of text it is not changing) is
@@ -333,7 +337,7 @@ For each item not yet curated, oldest first:
    released; it would remove or replace 40% or more of an existing page's
    text, or a whole section; or it would overwrite, with a different value,
    a field a person set by hand in the app's edit form (recorded in the
-   page's `verified` list). A template may still opt a drawer in with
+   page's `verified` list). A template may still opt a shelf in with
    `update_rules.needs_yes` or `curator: { new_page: needs_yes }`; the
    shipped templates do not. Approved changes are applied on the next run.
 6. **Close.** The item is marked curated with the pages it touched. Each
@@ -358,7 +362,7 @@ For each item not yet curated, oldest first:
 
 **CRM fields.** People, organisation and deal pages keep CRM fields (role,
 stage, value, next step, next date, last contact) next to their story. The
-story keeps only durable facts; the fields follow the drawer's update rules.
+story keeps only durable facts; the fields follow the shelf's update rules.
 When triage finds nothing for the story but the item states a CRM change (a
 deal stage or value, a next step or date, a new role, a new client or
 prospect), the writer still runs, for fields only: it may set fields on
@@ -373,7 +377,7 @@ only a lasting decision it led to is.
 what. The curator calls the owner by their **name used on pages** ("Ann
 decided to ...", "Ann sent Pat the SOW"), never "the owner", and calls other
 people with an account by theirs. First-run setup asks for it ("What should
-your pages call you?"); change it under **Staff & settings > People**, card
+your pages call you?"); change it under **Settings > People and topics**, card
 **Your name** (`/setup/people`). Empty means your display name, unless that is
 an email; with no name at all the curator falls back to writing from the
 owner's side without naming them. A session note keeps "Owner:" on its
@@ -586,7 +590,7 @@ never proposes a theme that overlaps a topic already there.
 - Granting a topic (the People and topics screen, or `admin_grant_topic`)
   previews how many pages the topic holds that the person will see, how
   many private pages stay with their owner, and the latest ten titles (with
-  drawer) that the administrator asking can see themselves. Granting a
+  shelf) that the administrator asking can see themselves. Granting a
   personal topic adds "This is a personal topic: its N pages are personal."
   Nothing changes until the person confirms that preview.
 
@@ -654,7 +658,7 @@ at most once a day.
 - **Account holder**: holds the database, hosting, Cloudflare and repository
   accounts.
 
-People are added and granted topics with the `kbe people` commands or with the
+People are added and granted topics with the `qbe people` commands or with the
 admin tools on the connector. [roles.md](roles.md) has the details, including
 sensitive topics and `unclassified`.
 
@@ -765,7 +769,7 @@ An issue holds a category, a source name, an error class and a short message.
 Document text, titles, participant names and email addresses are removed
 before it is stored.
 
-With support access turned on (`python -m kbe support enable`), a support
+With support access turned on (`python -m qbe support enable`), a support
 person can read the log and mark items as handled, and can read nothing else.
 Support access is optional and off by default. See
 [care-plan.md](care-plan.md).
@@ -806,6 +810,16 @@ Librarian calls a page stale, how long the Cataloguer's summaries are, and a
 switch to pause the curator for 24 hours. One line under each choice says what it does to cost or quality.
 Only the Engine owner can change them; other administrators see them. None
 of them can switch a check off. Every change is logged.
+
+On **Costs** the owner also picks what happens when spending reaches the
+budget rule: *Warn me* (nothing changes), *Switch the Author to Budget*, or
+*Pause the curator*. A pause means nothing new is read or written, and no
+summaries are made, until next month or until you raise the budget (or the
+percent). Mail and meetings that arrive wait in the Mailroom; nothing is lost,
+and the curator picks them up when it starts again, by itself, on the 1st. While
+it is paused the Costs light is red and says so, and the Pipeline screen shows
+the same line instead of a Resume button. A pause you start yourself on the
+Pipeline screen is separate: it ends after 24 hours.
 
 Under **Details for experts** the Cataloguer and Index clerk card names the
 summary model, what summaries cost over the last 30 days, and the search
@@ -864,8 +878,8 @@ applied copy. `apply` validates the file, shows what differs from the applied
 config, asks, then applies it:
 
 ```
-python -m kbe config validate ~/knowledge-acme/.kb-engine/engine.yaml
-python -m kbe config apply ~/knowledge-acme/.kb-engine/engine.yaml
+python -m qbe config validate ~/knowledge-acme/.kb-engine/engine.yaml
+python -m qbe config apply ~/knowledge-acme/.kb-engine/engine.yaml
 ```
 
 The wiki job also applies the file on its own. On each run it compares the
@@ -932,7 +946,7 @@ Each of these is enforced by code or by the database. Most have a test in
 19. **Support sees the issue inbox only.** The support role can read one view
     and run two functions.
 
-`python -m kbe verify` runs the checks listed in `setup/manifest.yaml` against
+`python -m qbe verify` runs the checks listed in `setup/manifest.yaml` against
 your own database.
 
 ## 10. Known limits
@@ -980,7 +994,7 @@ your own database.
 **Status and issues**
 
 - The issue log is read-only everywhere it is shown: the Support menu of the
-  status page, `python -m kbe issues list`, and the administrators' connector tool
+  status page, `python -m qbe issues list`, and the administrators' connector tool
   `admin_list_issues`. An issue is closed by the run that fixes it or by a
   support person; there is no command for an administrator to close one.
 

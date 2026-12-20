@@ -8,7 +8,7 @@ body before ingest.
 
 **The stored sign-in** is two values in the local settings file,
 `DRIVE_TOKEN_JSON_B64` and `DRIVE_TOKEN_CLIENT_JSON_B64`, made by
-`python -m kbe sources drive auth`. `connectors/drive_client.py` decodes them
+`python -m qbe sources drive auth`. `connectors/drive_client.py` decodes them
 in memory; no token file is written. On a deployed job the start command has
 already copied both from the job's environment into the settings file (both
 names start with `DRIVE_TOKEN_`, which is what that copy keeps).

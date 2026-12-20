@@ -57,7 +57,25 @@ export type VaultInput = {
   readonly now: Date;
   /** Drawer id -> label for index.md headings; unknown drawers use the id. */
   readonly labels: Readonly<Record<string, string>>;
+  /** The owner's layout (migration 0106), when one was saved: it goes into the vault as one file. */
+  readonly layout?: VaultLayout | undefined;
 };
+
+/** What the vault keeps of the owner's layout: the changes and the house style, no names of people. */
+export type VaultLayout = { readonly version: number; readonly overlay: unknown; readonly houseStyle: string };
+
+/** The file the vault keeps the layout in (the restore reads it back; see scripts/kbe/pages_import_backup.py). */
+export const LAYOUT_FILE = "engine-layout.json";
+
+/**
+ * The layout as one JSON file. It holds what the owner typed into the Layouts
+ * screen (shelf, field and section names, choices, the "when to make a page"
+ * lines, the house style) and the version number. No email, secret, page text
+ * or history: who changed it stays in the Engine's own history.
+ */
+export function layoutFile(layout: VaultLayout): string {
+  return `${JSON.stringify({ format: "quantabase-layout", version: layout.version, layout: layout.overlay, house_style: layout.houseStyle }, null, 2)}\n`;
+}
 
 const MAX_NAME = 120;
 const HEADER_KEYS = new Set([
@@ -261,6 +279,7 @@ export function renderVault(input: VaultInput): ReadonlyMap<string, string> {
   const files = new Map<string, string>();
   for (const p of pages) files.set(`${fileName(p.drawer) || "pages"}/${names.get(p.id)}.md`, pageFile(p, resolve));
   files.set("index.md", indexFile(pages, names, input));
+  if (input.layout && input.layout.version > 0) files.set(LAYOUT_FILE, layoutFile(input.layout));
   files.set(
     "log.md",
     logFile(input, (e) => (e.key ? (byKeyOwner.get(`${e.by ?? ""}\u0000${e.key}`) ?? resolve(e.key, e.by ?? "")) : null)),

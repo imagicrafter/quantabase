@@ -1,4 +1,4 @@
-"""`kbe access`: the setup code is shown once and stored nowhere but as a hash."""
+"""`qbe access`: the setup code is shown once and stored nowhere but as a hash."""
 
 from __future__ import annotations
 
@@ -146,7 +146,7 @@ def test_an_unmigrated_database_says_to_migrate(env, capsys):
                      "ERROR:  function x.engine_access_status() does not exist")
     ctx, _seen = env(Store(error=error))
     assert cli.main(["access", "status"], ctx) == 1
-    assert "kbe db migrate" in capsys.readouterr().err
+    assert "qbe db migrate" in capsys.readouterr().err
 
 
 def test_other_database_errors_are_passed_on(env, capsys):
@@ -429,7 +429,7 @@ def test_close_refuses_without_stored_sign_in_settings(env, capsys):
     store = Store(OPEN)
     ctx, _seen = env(store)
     assert cli.main(["access", "close", "--yes"], ctx) == 1
-    assert "kbe access setup" in capsys.readouterr().err
+    assert "qbe access setup" in capsys.readouterr().err
     assert store.named("engine_access_close") == []
 
 
@@ -445,4 +445,4 @@ def test_close_says_to_migrate_when_the_database_is_too_old(env, capsys):
     store.call = call
     ctx, _seen = env(store)
     assert cli.main(["access", "close", "--yes"], ctx) == 1
-    assert "kbe db migrate" in capsys.readouterr().err
+    assert "qbe db migrate" in capsys.readouterr().err

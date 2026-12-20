@@ -409,7 +409,7 @@ def _page(rel: Path, fm: Mapping[str, Any], body: str, drawer: Drawer, topics: l
         "tags": [t.lstrip("#") for t in _list(fm.get("tags"))],
         "related": [_link_target(r) for r in _list(fm.get("related"))],
         "sources": _sources(rel, fm, drawer),
-        "generated": {"by": "kbe pages import", "at": date.today().isoformat()},
+        "generated": {"by": "qbe pages import", "at": date.today().isoformat()},
         "verified": [v for v in fm.get("verified") or [] if isinstance(v, (str, dict))]
         if isinstance(fm.get("verified"), list) else [],
         "fields": {**_fields(drawer, fm), **identities},
@@ -427,7 +427,7 @@ def _stub(item: import_map.Create, topics: list[str]) -> Planned:
         "aliases": [a for a in item.aliases if a != item.name], "description": None,
         "status": "unreviewed", "tags": [], "related": [],
         "sources": [{"source": "import", "source_id": "map"}],
-        "generated": {"by": "kbe pages import", "at": date.today().isoformat()},
+        "generated": {"by": "qbe pages import", "at": date.today().isoformat()},
         "verified": [], "fields": {}, "topics": list(topics), "body": "",
     }
     return Planned(f"(map) {item.name}", page, ("made from the map: no wiki file",))

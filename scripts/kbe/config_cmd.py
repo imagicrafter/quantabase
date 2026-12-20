@@ -1,7 +1,7 @@
-"""`kbe config` -- check an engine.yaml and apply it to the database.
+"""`qbe config` -- check an engine.yaml and apply it to the database.
 
-    kbe config validate <path>
-    kbe config apply <path> [--dry-run] [--yes] [--via auto|api|db]
+    qbe config validate <path>
+    qbe config apply <path> [--dry-run] [--yes] [--via auto|api|db]
 """
 
 from __future__ import annotations

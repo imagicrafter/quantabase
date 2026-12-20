@@ -15,10 +15,10 @@ drawers:
       - { name: organisation, kind: key }
       - { name: stage, kind: enum, values: [lead, engaged, site_visit, proposal, won, lost] }
       - { name: value, kind: number }
-      - { name: next_step, kind: text }
-      - { name: next_date, kind: date }
-      - { name: last_contact, kind: date }
-    sections: [Summary, Need, Incentives, Timeline, Notes]
+      - { name: next_step, kind: text, label: Next step }
+      - { name: next_date, kind: date, label: Follow up on }
+      - { name: last_contact, kind: date, label: Last contact }
+    sections: [Summary, Need, Incentives, Timeline, Files, Notes]
     signals:
       - A prospect looking at a location, expansion or membership
       - The item names money (a budget, price, fee or value) or asks for a price, a proposal, a quote or a scope of work
@@ -35,7 +35,7 @@ drawers:
         - Set "value" and "stage" on a new deal page when the item states them
         - A project page does not replace the deal page; make both when both apply
     list_views:
-      - { name: pipeline, filter: stage, sort: next_date, desc: false }
+      - { name: pipeline, label: Pipeline, filter: stage, sort: next_date, desc: false }
 
   - id: programs
     label: Programs
@@ -54,4 +54,4 @@ drawers:
       auto: [status, funder, next_report]
       needs_yes: []
     list_views:
-      - { name: reports_due, sort: next_report, desc: false }
+      - { name: reports_due, label: Reports due, sort: next_report, desc: false }

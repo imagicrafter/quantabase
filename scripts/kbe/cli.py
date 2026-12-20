@@ -1,4 +1,4 @@
-"""The `kbe` command: parse arguments and hand off to a command group.
+"""The `qbe` command: parse arguments and hand off to a command group.
 
 Each group is one module with a `register(groups)` function that adds its
 parser and sets `func=<handler(args, ctx) -> exit code>`. To add a group,
@@ -28,27 +28,27 @@ default) and are never printed. Setup progress and non-secret answers are kept
 in .kb-engine-local/state.json.
 
 Examples:
-  python -m kbe doctor
-  python -m kbe env check
-  python -m kbe db migrate --dry-run
-  python -m kbe config apply path/to/engine.yaml
-  python -m kbe verify --phases bronze,silver
-  python -m kbe repo init --create acme/knowledge --engine-id acme ...
-  python -m kbe deploy render --host engine.example.com
-  python -m kbe deploy secrets push
-  python -m kbe access status
-  python -m kbe tags audit
+  python -m qbe doctor
+  python -m qbe env check
+  python -m qbe db migrate --dry-run
+  python -m qbe config apply path/to/engine.yaml
+  python -m qbe verify --phases bronze,silver
+  python -m qbe repo init --create acme/knowledge --engine-id acme ...
+  python -m qbe deploy render --host engine.example.com
+  python -m qbe deploy secrets push
+  python -m qbe access status
+  python -m qbe tags audit
 """
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="kbe",
+        prog="qbe",
         description="Set up and look after an Engine.",
         epilog=_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version=f"kbe {__version__}")
+    parser.add_argument("--version", action="version", version=f"qbe {__version__}")
     parser.add_argument(
         "--env-file", metavar="PATH",
         help="local env file holding credentials (default: KBE_ENV_FILE, then <repo>/.env)",
@@ -66,8 +66,8 @@ def main(argv: Sequence[str] | None = None, ctx: context.Context | None = None) 
     try:
         return int(args.func(args, active))
     except KbeError as error:
-        print(f"kbe: {error}", file=sys.stderr)
+        print(f"qbe: {error}", file=sys.stderr)
         return error.exit_code
     except KeyboardInterrupt:
-        print("kbe: stopped.", file=sys.stderr)
+        print("qbe: stopped.", file=sys.stderr)
         return 130

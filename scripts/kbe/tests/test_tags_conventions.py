@@ -1,4 +1,4 @@
-"""`kbe tags` follows the CLI's conventions: the env file decides the database,
+"""`qbe tags` follows the CLI's conventions: the env file decides the database,
 and an expected failure is a `KbeError`."""
 
 from __future__ import annotations

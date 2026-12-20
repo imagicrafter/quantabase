@@ -15,7 +15,7 @@ __pycache__/
 .venv/
 venv/
 
-# Local setup state written by `kbe` (progress and non-secret answers)
+# Local setup state written by `qbe` (progress and non-secret answers)
 .kb-engine-local/
 
 # Local Supabase CLI scratch

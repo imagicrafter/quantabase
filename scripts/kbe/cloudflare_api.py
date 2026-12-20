@@ -1,4 +1,4 @@
-"""A small Cloudflare API client for `kbe access add-bypass`.
+"""A small Cloudflare API client for `qbe access add-bypass`.
 
     https://api.cloudflare.com/client/v4/<path>
 

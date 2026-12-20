@@ -1,4 +1,4 @@
-"""`kbe deploy secrets push`: app secrets from the local env file -- doctl is a fake."""
+"""`qbe deploy secrets push`: app secrets from the local env file -- doctl is a fake."""
 
 from __future__ import annotations
 

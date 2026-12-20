@@ -2,7 +2,7 @@
  * The Postgres schema that holds the knowledge index (KB_SCHEMA).
  *
  * The same rule lives in scripts/knowledge/kb_schema.py for the jobs and the
- * `kbe` CLI, and in the embed function. Keep them in step: a name one side accepts and the other
+ * `qbe` CLI, and in the embed function. Keep them in step: a name one side accepts and the other
  * refuses would leave half a deployment looking at the wrong place.
  */
 
