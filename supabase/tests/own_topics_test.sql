@@ -360,14 +360,19 @@ declare
     b uuid := pg_temp.pid('ot-bea');
     v jsonb;
 begin
-    -- Bea (who now holds the topic) files a page of her own in it. It is hers; the search-as shows only Ona's.
-    perform pg_temp.save('sub-ot-bea', 'ot-bea-page.example', jsonb_build_array(s));
+    -- Bea (who now holds the topic) cannot file a page of her own in it: the same answer as a topic she does not hold.
+    -- (Section 15 tests this in full.) Whatever the answer, the page does not carry the topic.
+    perform pg_temp.eng(format($q$select count(*) from workspace.page_save(%L,
+        jsonb_build_object('drawer', 'organisations', 'key', 'ot-bea-page.example', 'title', 'Bea page', 'topics', %L::jsonb, 'body', '# bea Zanzibarquill'), null)$q$,
+        'sub-ot-bea', jsonb_build_array(s)::text));
     v := pg_temp.engj(format('select workspace.app_my_topic_share_search(%L, %L, %L, %L)', 'ona@ot.example', s, pg_temp.pid('ot-dan'), 'zanzibarquill'));
     assert (v->>'total')::int = 1 and (v->'rows'->0->>'id')::uuid = pg_temp.page_id('ot-ok.example', 'ot-ona'), 'only the caller''s shareable page, never the private or other people''s: ' || v::text;
     assert pg_temp.engj(format('select workspace.app_my_topic_share_search(%L, %L, %L, %L)', 'ona@ot.example', s, pg_temp.pid('ot-dan'), 'nothingmatches')) ->> 'total' = '0', 'no match, no rows';
     assert pg_temp.engj(format('select workspace.app_my_topic_share_search(%L, %L, %L, %L)', 'ona@ot.example', s, pg_temp.pid('ot-dan'), '')) ->> 'total' = '0', 'an empty search returns nothing';
-    -- Held topics work both ways by the unchanged rule: Ona reads Bea's page in the topic they both hold.
-    assert pg_temp.finds('sub-ot-ona', 'ot-bea-page.example'), 'the owner reads a holder''s page filed in the shared topic (the unchanged page rule)';
+    -- Bea keeps a page of her own, filed nowhere.
+    perform pg_temp.save('sub-ot-bea', 'ot-bea-page.example', '[]'::jsonb);
+    -- An own topic carries only its owner's pages: the owner never reads a holder's page through it.
+    assert not pg_temp.finds('sub-ot-ona', 'ot-bea-page.example'), 'the owner does not read a holder''s page through the topic';
     assert not pg_temp.finds('sub-ot-dan', 'ot-bea-page.example'), 'nobody else does';
 end $$;
 
@@ -380,7 +385,7 @@ declare
 begin
     -- source rules: the held list is what the rules screen offers and checks
     assert s = any (workspace._src_held(pg_temp.pid('ot-ona'))), 'source rules: the owner holds it';
-    assert s = any (workspace._src_held(pg_temp.pid('ot-bea'))), 'and a person it is shared with';
+    assert not (s = any (workspace._src_held(pg_temp.pid('ot-bea')))), 'a person it is shared with is not offered it: the topic carries only the owner''s pages';
     assert not (s = any (workspace._src_held(pg_temp.pid('ot-dan')))), 'and nobody else';
     -- an administrator who makes a topic holds it too (sensitive, with a grant row)
     perform pg_temp.add_topic('adm@ot.example', 'Admin topic');
@@ -544,7 +549,7 @@ begin
     perform pg_temp.engj(format('select workspace.app_my_topic_share_apply(%L, %L, %L, %s)', 'ona@ot.example', s, pg_temp.pid('ot-dan'),
         (pg_temp.engj(format('select workspace.app_my_topic_share_preview(%L, %L, %L)', 'ona@ot.example', s, pg_temp.pid('ot-dan')))->>'readable_total')));
     v := pg_temp.engj(format('select workspace.app_my_topic_remove_preview(%L, %L)', 'ona@ot.example', s));
-    assert (v->>'shares')::int = 2 and (v->>'pages')::int >= 4 and (v->>'items')::int >= 1, 'the preview states the counts: ' || v::text;
+    assert (v->>'shares')::int = 2 and (v->>'pages')::int = 3 and (v->>'items')::int >= 1, 'the preview states the counts: ' || v::text;
     assert pg_temp.eng(format('select workspace.app_my_topic_remove_apply(%L, %L, false)', 'ona@ot.example', s)) like '22023:Confirm%', 'the apply needs the confirm';
     assert exists (select 1 from workspace.domains where domain = s), 'nothing happened without it';
     assert pg_temp.eng(format('select workspace.app_my_topic_remove_apply(%L, %L, true)', 'bea@ot.example', s)) = '22023:no such topic', 'only the owner removes';
@@ -595,6 +600,138 @@ begin
     assert n = 1, 'a stale row with the same txid does not hide a real grant; it is logged now';
     delete from workspace.access_grants where principal_id = p and domain = 'ot-team';
     assert (select count(*) from workspace.share_log l where l.topic = 'ot-team' and l.person_id = p and l.kind = 'stop' and l.at = transaction_timestamp()) = 1, 'and the stop too';
+end $$;
+
+-- 15. An own topic carries ONLY ITS OWNER'S pages (review fix 1) ---------------------------------------------------------
+create temp table ot15 (k text primary key, v text);
+do $$
+declare
+    r jsonb;
+    f text;
+    ona uuid := pg_temp.pid('ot-ona');
+    bea uuid := pg_temp.pid('ot-bea');
+    dan uuid := pg_temp.pid('ot-dan');
+    v_it uuid;
+    v jsonb;
+    a text;
+    b text;
+    ids_preview uuid[];
+    ids_dan uuid[];
+    pg_ona uuid;
+begin
+    -- A fresh topic, shared with Bea. Ona has two pages in it (one of them private).
+    r := pg_temp.add_topic('ona@ot.example', 'Fresh');
+    f := r->>'topic';
+    insert into ot15 values ('f', f);
+    perform pg_temp.save('sub-ot-ona', 'f-one.example', jsonb_build_array(f));
+    perform pg_temp.save('sub-ot-ona', 'f-two.example', jsonb_build_array(f));
+    perform pg_temp.engj(format('select workspace.app_my_topic_share_apply(%L, %L, %L, 2)', 'ona@ot.example', f, bea));
+    assert f = any (workspace._resolve_domains_for_principal((select p from workspace.principals p where p.id = bea))),
+        'Bea holds the topic (the read rule is unchanged)';
+
+    -- (1) source rules do not offer it to a holder; the owner is still offered it
+    assert not (f = any (workspace._src_held(bea))) and f = any (workspace._src_held(ona)), 'source rules: only the owner is offered it';
+
+    -- (2) hand topics: Bea's save and a topic she does not hold answer the same way (sqlstate), and nothing is stored with the slug
+    a := pg_temp.eng(format($q$select count(*) from workspace.page_save(%L,
+        jsonb_build_object('drawer', 'organisations', 'key', 'f-bea.example', 'title', 'Bea', 'topics', %L::jsonb, 'body', '# bea'), null)$q$,
+        'sub-ot-bea', jsonb_build_array(f)::text));
+    b := pg_temp.eng(format($q$select count(*) from workspace.page_save(%L,
+        jsonb_build_object('drawer', 'organisations', 'key', 'f-bea2.example', 'title', 'Bea', 'topics', %L::jsonb, 'body', '# bea'), null)$q$,
+        'sub-ot-bea', jsonb_build_array('ot-vault')::text));
+    assert left(a, 5) = left(b, 5), format('hand topics: the same answer as a topic she does not hold (%s / %s)', a, b);
+    assert not exists (select 1 from workspace.pages p where p.owner_principal_id = bea and f = any (p.topics)), 'and nothing carries the slug';
+    -- a page of Bea's own, with no topic, so the next steps have something to try
+    perform pg_temp.save('sub-ot-bea', 'f-bea-own.example', '[]'::jsonb);
+
+    -- (3) Share via tag: the same answer as for a topic she does not hold
+    a := pg_temp.eng(format('select workspace.app_page_share_via_tag(%L, %L, %L, array[]::uuid[])', 'bea@ot.example', pg_temp.page_id('f-bea-own.example', 'ot-bea'), f));
+    b := pg_temp.eng(format('select workspace.app_page_share_via_tag(%L, %L, %L, array[]::uuid[])', 'bea@ot.example', pg_temp.page_id('f-bea-own.example', 'ot-bea'), 'ot-vault'));
+    assert a = b and a <> 'ok', format('share via tag: the same refusal as a topic she does not hold (%s / %s)', a, b);
+
+    -- (4) an item of Bea's tagged with the slug, and a page built from it: the slug never enters share_topics
+    v_it := pg_temp.item('f-bea-item', 'ot-bea', array[f]);
+    insert into workspace.pages (owner_principal_id, drawer, key, title, topics, body, content_hash, sources)
+    values (bea, 'organisations', 'f-bea-src.example', 'Bea src', array[]::text[], '# s', 'h-f-bea-src',
+            jsonb_build_array(jsonb_build_object('item', v_it::text)));
+    assert (select share_topics = array[]::text[] from workspace.pages where key = 'f-bea-src.example' and owner_principal_id = bea),
+        'a page built from an item tagged with someone else''s own topic is not shared through it';
+    -- (5) a direct update of pages.topics as the superuser, hand topics on
+    perform set_config('kbe.hand_topics', 'on', true);
+    update workspace.pages set topics = array[f] where key = 'f-bea-own.example' and owner_principal_id = bea;
+    perform set_config('kbe.hand_topics', '', true);
+    assert (select topics = array[f] and share_topics = array[]::text[] from workspace.pages where key = 'f-bea-own.example' and owner_principal_id = bea),
+        'a direct write: the slug is in topics but never in share_topics';
+    -- and nobody reads any of Bea's pages through it
+    for a in select unnest(array['f-bea.example', 'f-bea2.example', 'f-bea-own.example', 'f-bea-src.example']) loop
+        assert not pg_temp.finds('sub-ot-ona', a) and not pg_temp.finds('sub-ot-dan', a), format('Ona and Dan do not read Bea''s page %s', a);
+    end loop;
+
+    -- (6) Ona's preview equals exactly what Dan then reads through the topic (ids, not counts)
+    v := pg_temp.engj(format('select workspace.app_my_topic_share_preview(%L, %L, %L)', 'ona@ot.example', f, dan));
+    ids_preview := array(select (x->>'id')::uuid from jsonb_array_elements(v->'rows') x order by 1);
+    assert cardinality(ids_preview) = 2 and (v->>'readable_total')::int = 2, 'the preview lists Ona''s two pages only: ' || v::text;
+    perform pg_temp.engj(format('select workspace.app_my_topic_share_apply(%L, %L, %L, 2)', 'ona@ot.example', f, dan));
+    ids_dan := array(select (x->>'id')::uuid from jsonb_array_elements(pg_temp.engj(format('select workspace.app_shared_pages(%L)', 'dan@ot.example'))->'rows') x
+                     where exists (select 1 from workspace.pages p where p.id = (x->>'id')::uuid and f = any (p.share_topics)) order by 1);
+    assert ids_dan = ids_preview, format('Dan reads exactly the previewed pages: %s vs %s', ids_dan, ids_preview);
+    assert not (pg_temp.rows_of('sub-ot-dan') && array(select p.id from workspace.pages p where p.owner_principal_id = bea and p.key like 'f-bea%')), 'Dan reads none of Bea''s';
+
+    -- (7) the remove preview counts only the owner's pages
+    v := pg_temp.engj(format('select workspace.app_my_topic_remove_preview(%L, %L)', 'ona@ot.example', f));
+    assert (v->>'pages')::int = 2, 'the remove preview counts only Ona''s pages (Bea''s page carries the slug in topics but is not counted): ' || v::text;
+    -- the list of Ona's own topics counts only her pages too
+    assert pg_temp.engj(format('select workspace.app_my_topics(%L)', 'ona@ot.example'))->'topics' @> jsonb_build_array(jsonb_build_object('topic', f, 'pages', 2)), 'Ona''s screen counts 2';
+end $$;
+
+-- 16. Review fix 2: the two transaction settings cannot be set from outside -------------------------------------------------
+do $$
+declare
+    f text := (select v from ot15 where k = 'f');
+    bad text;
+begin
+    -- the engine role cannot write a grant at all, so the setting is useless to it
+    assert left(pg_temp.eng(format('insert into workspace.access_grants (principal_id, domain, granted_by) values (%L, %L, %L)', pg_temp.pid('ot-bea'), f, 'x')), 5) = '42501',
+        'kb_engine has no privilege on access_grants';
+    assert left(pg_temp.eng(format('select set_config(%L, %L, true)', 'kbe.own_topic_grant', f)), 2) in ('ok', '42') , 'it may set a setting, which does nothing without a grant write';
+    -- the only writers of each setting
+    assert (select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'workspace' and p.prokind = 'f' and pg_get_functiondef(p.oid) ~ 'set_config\(\s*''kbe\.own_topic_grant''')
+           = 'app_my_topic_add,app_my_topic_share_apply', 'only app_my_topic_add (the maker''s own grant) and share_apply set kbe.own_topic_grant';
+    assert (select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'workspace' and p.prokind = 'f' and pg_get_functiondef(p.oid) ~ 'set_config\(\s*''kbe\.own_topic_remove''')
+           = 'app_my_topic_remove_apply', 'only remove_apply sets kbe.own_topic_remove';
+    -- no argument goes into a setting: every such set_config takes v_t.slug (a row already matched to the caller) or an empty string
+    select string_agg(distinct p.proname, ', ') into bad
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+         lateral regexp_matches(pg_get_functiondef(p.oid), 'set_config\(\s*''kbe\.own_topic_(?:grant|remove)''\s*,\s*([^,]+),', 'g') m
+    where n.nspname = 'workspace' and p.prokind = 'f' and btrim(m[1]) not in ('v_t.slug', 'v_slug', '''''');
+    assert bad is null, 'a setting is given something other than the matched topic slug: ' || coalesce(bad, '');
+    assert (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'workspace' and p.prokind = 'f' and pg_get_functiondef(p.oid) ~ 'kbe\.own_topic_(grant|remove)') = 4,
+        'four functions mention the settings: the guard (reads), add, share_apply and remove_apply';
+end $$;
+
+-- 17. Review fix 3: refusal words stay "no such person" (no hint) -----------------------------------------------------------
+do $$
+declare
+    f text := (select v from ot15 where k = 'f');
+    d uuid := pg_temp.pid('ot-dan');
+    v jsonb;
+    n int;
+begin
+    -- stop Dan and make the share again: still works, still the same words for a stranger
+    perform pg_temp.engj(format('select workspace.app_my_topic_stop(%L, %L, %L)', 'ona@ot.example', f, d));
+    assert pg_temp.eng(format('select workspace.app_my_topic_share_apply(%L, %L, %L, 2)', 'ona@ot.example', f, gen_random_uuid())) = '22023:no such person', 'a stranger: no such person';
+    perform pg_temp.engj(format('select workspace.app_my_topic_share_apply(%L, %L, %L, 2)', 'ona@ot.example', f, d));
+    -- Dan holds it again; now he is switched off between the owner's preview and confirm
+    n := (pg_temp.engj(format('select workspace.app_my_topic_share_preview(%L, %L, %L)', 'ona@ot.example', f, pg_temp.pid('ot-bea')))->>'readable_total')::int;
+    perform pg_temp.engj(format('select workspace.app_my_topic_stop(%L, %L, %L)', 'ona@ot.example', f, d));
+    update workspace.principals set active = false where id = d;
+    assert pg_temp.eng(format('select workspace.app_my_topic_share_apply(%L, %L, %L, %s)', 'ona@ot.example', f, d, n)) = '22023:no such person', 'apply to a switched-off person: no such person';
+    assert pg_temp.eng(format('select workspace.app_my_topic_stop(%L, %L, %L)', 'ona@ot.example', f, d)) = '22023:no such person', 'stop for a switched-off person: no such person';
+    assert pg_temp.eng(format('select workspace.app_my_topic_share_preview(%L, %L, %L)', 'ona@ot.example', f, d)) = '22023:no such person', 'preview too';
+    update workspace.principals set active = true where id = d;
 end $$;
 
 -- Reads of the old things are unchanged: Dan still holds his team topic and reads what he did.

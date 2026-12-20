@@ -12,7 +12,7 @@ import type { Row } from "./store.js";
 export const SHARING_HOME = "/app/sharing";
 export const SHARING_RULE = "Your pages are yours. You share a topic with people. Until you do, only you see it.";
 export const SHARING_HELP =
-  "To put pages in a topic: pick it in a source rule (Sources), or ask Claude to file a page under it. On a page filed there, \"Share via tag\" shares it.";
+  "A topic of your own holds only your pages. People you share it with read them; they cannot add to it. To put pages in it: pick it in a source rule (Sources) or file a page under it.";
 export const SHARING_PAGE_SIZE = 25;
 export const SHARING_SCOPE = "sharing";
 
@@ -98,7 +98,8 @@ export function removeHtml(preview: Row, csrf: string): string {
 <ul>
 <li>${shares === 0 ? "It is shared with nobody." : `Sharing stops for ${shares} ${shares === 1 ? "person" : "people"}.`}</li>
 <li>${esc(pages(num(preview["pages"])))} lose this topic. The pages stay.</li>
-<li>${num(preview["items"])} source ${num(preview["items"]) === 1 ? "item loses" : "items lose"} it, and ${num(preview["rules"])} source ${num(preview["rules"]) === 1 ? "rule names" : "rules name"} it (a rule is left as saved and shows as needing a fix).</li>
+<li>${num(preview["items"])} source ${num(preview["items"]) === 1 ? "item loses" : "items lose"} it.</li>
+${num(preview["rules"]) > 0 ? `<li>${esc(`${num(preview["rules"])} source ${num(preview["rules"]) === 1 ? "rule names" : "rules name"} this topic and will stop filing. ${num(preview["rules"]) === 1 ? "It is" : "They are"} left as saved and show as needing a fix on the Sources screen.`)}</li>` : "<li>No source rule names this topic.</li>"}
 </ul>
 <p class="hint">Nothing else is deleted.</p>
 ${postForm(topicHref(str(preview["topic"]), "/remove"), csrf, hidden("confirm", "yes"), "Remove the topic")}<p><a href="${SHARING_HOME}">Keep it</a></p>`);

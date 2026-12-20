@@ -524,4 +524,20 @@ begin
         'only the trigger and fireflies_hook_record mention the exception';
 end $$;
 
+-- The two settings of a member's own topics (0113): only one function sets each, and the
+-- value is always a topic slug the function matched to the caller or made itself (or '').
+do $$
+begin
+    assert (select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'workspace' and p.prokind = 'f' and pg_get_functiondef(p.oid) ~ 'set_config\(\s*''kbe\.own_topic_grant''') = 'app_my_topic_add,app_my_topic_share_apply',
+        'only app_my_topic_add (the maker''s own grant) and app_my_topic_share_apply set kbe.own_topic_grant';
+    assert (select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'workspace' and p.prokind = 'f' and pg_get_functiondef(p.oid) ~ 'set_config\(\s*''kbe\.own_topic_remove''') = 'app_my_topic_remove_apply',
+        'only app_my_topic_remove_apply sets kbe.own_topic_remove';
+    assert not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+                       lateral regexp_matches(pg_get_functiondef(p.oid), 'set_config\(\s*''kbe\.own_topic_(?:grant|remove)''\s*,\s*([^,]+),', 'g') m
+                       where n.nspname = 'workspace' and p.prokind = 'f' and btrim(m[1]) not in ('v_t.slug', 'v_slug', '''''')),
+        'a setting is only given the matched topic slug or an empty string';
+end $$;
+
 rollback;

@@ -59,9 +59,52 @@ CHANGED: dict[str, list[tuple[str, str]]] = {
             "                              left join workspace.principals oo on oo.id = own.owner_principal_id",
         ),
     ],
+    # An own topic carries ONLY ITS OWNER'S pages: a slug owned by someone else never enters share_topics.
+    "_page_share_topics_if": [
+        (
+            "                 where not exists (select 1 from workspace.topic_catalogue c where c.slug = t and c.personal)\n",
+            "                 where not exists (select 1 from workspace.topic_catalogue c where c.slug = t and c.personal)\n"
+            "                   and not exists (select 1 from workspace.own_topics o where o.slug = t and o.owner_principal_id <> p_owner)\n",
+        )
+    ],
+    # What a person may file under or offer in a source rule: an own topic only to its owner.
+    "_src_held": [
+        (
+            "                 where t <> 'unclassified' order by 1)",
+            "                 where t <> 'unclassified'\n"
+            "                   and not exists (select 1 from workspace.own_topics o where o.slug = t and o.owner_principal_id <> p_owner)\n"
+            "                 order by 1)",
+        )
+    ],
+    "app_page_save": [
+        (
+            "coalesce(workspace._resolve_domains_for_principal(v_who), array[]::text[]),",
+            "workspace._fileable_topics(v_who),",
+        )
+    ],
+    "page_save": [
+        (
+            "        coalesce(workspace.resolve_domains_for_oauth_subject(p_oauth_subject), array[]::text[]),",
+            "        workspace._fileable_topics((select p from workspace.principals p\n"
+            "                                    where p.id = workspace._writer_id_for_oauth_subject(p_oauth_subject))),",
+        )
+    ],
+    "app_page_restore": [
+        (
+            "coalesce(workspace._resolve_domains_for_principal(v_who), array[]::text[]),",
+            "workspace._fileable_topics(v_who),",
+        )
+    ],
+    "app_page_share_via_tag": [
+        (
+            "if not (v_topic = any (workspace._resolve_domains_for_principal(v_who))) then",
+            "if not (v_topic = any (workspace._fileable_topics(v_who))) then",
+        )
+    ],
 }
 
 NEW = {
+    "_fileable_topics",
     "_own_topic_grants_guard",
     "_own_person",
     "_own_topic_of",
@@ -88,7 +131,7 @@ NEW = {
 UNTOUCHED = (
     "_topic_owner _topic_implicit _topic_private _page_visible _page_readable "
     "_resolve_domains_for_principal resolve_domains_for_oauth_subject _document_visible "
-    "_topic_owner_of _src_held _page_share_topics_if _shared_pages _admin_do_revoke _topic_remove"
+    "_topic_owner_of _shared_pages _admin_do_revoke _topic_remove"
 ).split()
 
 

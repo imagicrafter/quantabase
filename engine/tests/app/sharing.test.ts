@@ -157,6 +157,7 @@ describe("Sharing screen", () => {
     expect((await w.http.post(`/app/sharing/${SLUG}/stop`, { csrf: t, person: BEA }, ASSERT.reader)).status).toBe(303);
     const ask = await text(await w.http.get(`/app/sharing/${SLUG}/remove`, ASSERT.reader));
     expect(shown(ask)).toContain("Sharing stops for 1 person");
+    expect(shown(ask)).toContain("1 source rule names this topic and will stop filing.");
     expect((await w.http.post(`/app/sharing/${SLUG}/remove`, { csrf: t }, ASSERT.reader)).status).toBe(400);
     expect((await w.http.post(`/app/sharing/${SLUG}/remove`, { csrf: t, confirm: "yes" }, ASSERT.reader)).status).toBe(303);
     expect(w.calls.map((c) => c.fn)).toEqual(["add", "rename", "stop", "remove"]);

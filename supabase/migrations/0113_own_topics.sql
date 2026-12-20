@@ -255,6 +255,20 @@ begin
 end;
 $$;
 
+-- The topics a person may FILE pages under or offer in a source rule: the ones they hold, except
+-- another person's own topic. An own topic carries only its owner's pages.
+create or replace function workspace._fileable_topics(p_who workspace.principals)
+returns text[]
+language sql
+stable
+set search_path = workspace, pg_temp
+as $$
+    select array(select t from unnest(coalesce(workspace._resolve_domains_for_principal(p_who), array[]::text[])) t
+                 where not exists (select 1 from workspace.own_topics o
+                                   where o.slug = t and o.owner_principal_id <> p_who.id)
+                 order by 1);
+$$;
+
 -- What removing the topic would do, in counts. Nothing else is deleted.
 create or replace function workspace.app_my_topic_remove_preview(p_email text, p_topic text)
 returns jsonb
@@ -271,7 +285,8 @@ begin
         'topic', v_t.slug, 'name', v_t.name,
         'shares', (select count(*) from workspace.access_grants g
                    where g.domain = v_t.slug and g.principal_id <> v_who.id),
-        'pages', (select count(*) from workspace.pages p where p.deleted_at is null and v_t.slug = any (p.topics)),
+        'pages', (select count(*) from workspace.pages p
+                  where p.deleted_at is null and p.owner_principal_id = v_who.id and v_t.slug = any (p.topics)),
         'items', (select count(*) from workspace.source_items s
                   where s.deleted_at is null and (v_t.slug = any (s.topics) or v_t.slug = any (s.auto_topics))),
         'rules', (select count(*) from workspace.source_accounts a
@@ -903,6 +918,229 @@ begin
 end;
 $$;
 
+create or replace function workspace._page_share_topics_if(
+    p_owner uuid, p_sources jsonb, p_private boolean, p_hand text[], p_plus uuid[], p_topic text
+)
+returns text[]
+language sql
+stable
+set search_path = workspace, pg_temp
+as $$
+    with entries as (
+        select s
+        from jsonb_array_elements(case when jsonb_typeof(p_sources) = 'array' then p_sources else '[]'::jsonb end) s
+    ), refs as (
+        select distinct (s->>'item')::uuid as id from entries
+        where s->>'item' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    ), live as (
+        -- Only live items of the page's own owner; any other counts as missing.
+        select i.id,
+               case when p_topic is not null and i.id = any (coalesce(p_plus, array[]::uuid[]))
+                    then array(select distinct t from unnest(i.topics || p_topic) t) else i.topics end as topics
+        from workspace.source_items i join refs r on r.id = i.id
+        where i.deleted_at is null and i.owner_principal_id = p_owner
+    ), shared as (
+        select case
+            when coalesce(p_private, false) then array[]::text[]
+            when not exists (select 1 from entries) then coalesce(p_hand, array[]::text[])
+            -- Every entry must name a live item of the owner's, and every item must be tagged.
+            when exists (select 1 from entries
+                         where not (coalesce(s->>'item', '') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))
+              or (select count(*) from live) < (select count(*) from refs)
+              or exists (select 1 from live where cardinality(topics) = 0)
+                then array[]::text[]
+            else array(select t from live l, unnest(l.topics) t
+                       group by t having count(distinct l.id) = (select count(*) from live))
+            end as topics
+    )
+    select array(select distinct t from shared, unnest(shared.topics) t
+                 where not exists (select 1 from workspace.topic_catalogue c where c.slug = t and c.personal)
+                   and not exists (select 1 from workspace.own_topics o where o.slug = t and o.owner_principal_id <> p_owner)
+                 order by 1)
+    from shared;
+$$;
+
+create or replace function workspace._src_held(p_owner uuid)
+returns text[]
+language sql
+stable
+set search_path = workspace, pg_temp
+as $$
+    select array(select t from unnest(coalesce(workspace._resolve_domains_for_principal(p), array[]::text[])) t
+                 where t <> 'unclassified'
+                   and not exists (select 1 from workspace.own_topics o where o.slug = t and o.owner_principal_id <> p_owner)
+                 order by 1)
+    from workspace.principals p where p.id = p_owner and p.active is true;
+$$;
+
+create or replace function workspace.app_page_save(p_email text, p_page jsonb, p_expected_hash text)
+returns table (
+    id            uuid,
+    key           text,
+    content_hash  text,
+    created       boolean,
+    changed       boolean,
+    updated_at    timestamptz
+)
+language plpgsql
+volatile
+security definer
+set search_path = workspace, public, pg_temp
+as $$
+declare
+    v_who workspace.principals%rowtype := workspace._app_writer(p_email);
+begin
+    return query
+    select * from workspace._page_save_as(
+        v_who.id,
+        workspace._fileable_topics(v_who),
+        p_page,
+        p_expected_hash);
+end;
+$$;
+
+create or replace function workspace.page_save(
+    p_oauth_subject text,
+    p_page          jsonb,
+    p_expected_hash text default null
+)
+returns table (
+    id            uuid,
+    key           text,
+    content_hash  text,
+    created       boolean,
+    changed       boolean,
+    updated_at    timestamptz
+)
+language plpgsql
+volatile
+security definer
+set search_path = workspace, public, pg_temp
+as $$
+begin
+    return query
+    select * from workspace._page_save_as(
+        workspace._writer_id_for_oauth_subject(p_oauth_subject),
+        workspace._fileable_topics((select p from workspace.principals p
+                                    where p.id = workspace._writer_id_for_oauth_subject(p_oauth_subject))),
+        p_page,
+        p_expected_hash);
+end;
+$$;
+
+create or replace function workspace.app_page_restore(p_email text, p_history_id uuid, p_expected_hash text)
+returns table (
+    id            uuid,
+    key           text,
+    content_hash  text,
+    created       boolean,
+    changed       boolean,
+    updated_at    timestamptz
+)
+language plpgsql
+volatile
+security definer
+set search_path = workspace, public, pg_temp
+as $$
+declare
+    v_who  workspace.principals%rowtype := workspace._app_writer(p_email);
+    v_snap jsonb;
+    v_now  text;
+    v_lc   text;
+begin
+    select h.snapshot || jsonb_build_object('key', p.key), p.fields->>'last_contact' into v_snap, v_now
+    from workspace.page_history h
+    join workspace.pages p on p.id = h.page_id
+    where h.id = p_history_id and p.owner_principal_id = v_who.id and p.deleted_at is null;
+    if v_snap is null then
+        raise exception 'no such version of one of your pages' using errcode = '22023';
+    end if;
+    if p_expected_hash is null then
+        raise exception 'the page''s current content hash is needed' using errcode = '22023';
+    end if;
+    v_lc := workspace._later_contact(v_now, v_snap->'fields'->>'last_contact');
+    if v_lc is not null then
+        v_snap := jsonb_set(v_snap, '{fields}', coalesce(v_snap->'fields', '{}'::jsonb) || jsonb_build_object('last_contact', v_lc));
+    end if;
+    return query
+    select * from workspace._page_save_as(
+        v_who.id,
+        workspace._fileable_topics(v_who),
+        v_snap,
+        p_expected_hash, false);
+end;
+$$;
+
+create or replace function workspace.app_page_share_via_tag(p_email text, p_page_id uuid, p_topic text, p_expected uuid[])
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = workspace, pg_temp
+as $$
+declare
+    v_who    workspace.principals%rowtype := workspace._app_writer(p_email);
+    v_topic  text := lower(btrim(coalesce(p_topic, '')));
+    v_page   workspace.pages%rowtype;
+    v_item   record;
+    v_after  text[];
+    v_items  uuid[];
+    v_others jsonb;
+    v_n      integer := 0;
+begin
+    -- The topic lock first, then rows: the order every topic writer uses.
+    perform pg_advisory_xact_lock(hashtext('kbe_topic_create'));
+    select * into v_page from workspace.pages p
+    where p.id = p_page_id and p.owner_principal_id = v_who.id and p.deleted_at is null
+    for update;
+    if not found then
+        raise exception 'you have no such page' using errcode = '22023';
+    end if;
+    if v_page.private then
+        raise exception 'a private page stays yours alone; clear private first' using errcode = '22023';
+    end if;
+    if not (v_topic = any (v_page.topics)) then
+        raise exception 'the page is not filed under that topic' using errcode = '22023';
+    end if;
+    if exists (select 1 from workspace.topic_catalogue c where c.slug = v_topic and c.personal) then
+        raise exception 'a personal topic is never shared' using errcode = '22023';
+    end if;
+    if not (v_topic = any (workspace._fileable_topics(v_who))) then
+        raise exception 'you do not hold that topic' using errcode = '42501';
+    end if;
+    if jsonb_typeof(v_page.sources) <> 'array' or jsonb_array_length(v_page.sources) = 0 then
+        raise exception 'a page with no source item is shared by its own topics' using errcode = '22023';
+    end if;
+    -- Tagging must really share the page: not when a source item is gone or someone else's.
+    if not (v_topic = any (workspace._page_share_topics_if(v_page.owner_principal_id, v_page.sources, false, v_page.hand_topics,
+                                                          workspace._page_source_ids(v_page.sources), v_topic))) then
+        raise exception 'a source item of this page is gone, so a tag cannot share it; it stays yours alone' using errcode = '22023';
+    end if;
+    v_items := workspace._page_share_items(v_page, v_topic);
+    v_others := workspace._page_share_others(v_page, v_topic, v_items);
+    if array(select (x->>'id')::uuid from jsonb_array_elements(v_others) x order by 1)
+       is distinct from array(select e from unnest(coalesce(p_expected, array[]::uuid[])) e order by 1) then
+        return jsonb_build_object('changed', true, 'items', cardinality(v_items), 'pages', v_others);
+    end if;
+    for v_item in
+        select i.id, i.topics, i.source, i.source_id from workspace.source_items i
+        where i.id = any (v_items)
+        order by i.id
+        for update
+    loop
+        v_after := array(select distinct t from unnest(v_item.topics || v_topic) t order by 1);
+        update workspace.source_items s set topics = v_after where s.id = v_item.id;
+        insert into workspace.source_item_tag_audit
+            (item_id, item_source, item_source_id, page_id, topic, actor, action, topics_before, topics_after)
+        values (v_item.id, v_item.source, v_item.source_id, v_page.id, v_topic, v_who.id, 'share_via_tag', v_item.topics, v_after);
+        perform workspace._share_log_write('page_in', v_topic, null, v_page.id, v_who.id, null);
+        v_n := v_n + 1;
+    end loop;
+    return jsonb_build_object('tagged', v_n,
+        'share_topics', to_jsonb((select p.share_topics from workspace.pages p where p.id = v_page.id)));
+end;
+$$;
+
 -- Grants ---------------------------------------------------------------------------------------
 
 revoke all on function workspace._own_topic_grants_guard() from public, anon, authenticated;
@@ -911,6 +1149,7 @@ revoke all on function workspace._own_topic_of(uuid, text) from public, anon, au
 revoke all on function workspace._own_topic_name(text) from public, anon, authenticated;
 revoke all on function workspace._own_topic_pages(uuid, text, uuid) from public, anon, authenticated;
 revoke all on function workspace._own_topic_target(uuid, uuid) from public, anon, authenticated;
+revoke all on function workspace._fileable_topics(workspace.principals) from public, anon, authenticated;
 revoke all on function workspace.app_my_topic_add(text, text, text) from public, anon, authenticated;
 revoke all on function workspace.app_my_topic_rename(text, text, text, text) from public, anon, authenticated;
 revoke all on function workspace.app_my_topic_remove_preview(text, text) from public, anon, authenticated;
@@ -942,7 +1181,7 @@ grant execute on function workspace.app_topic_names(text) to kb_engine;
 
 -- ROLLBACK -------------------------------------------------------------------
 -- Remove the topics first (app_my_topic_remove_apply, or delete the grants and domains by hand
--- with set_config('kbe.own_topic_remove', slug, true)), then restore _admin_do_grant, domains_apply,
+-- with set_config('kbe.own_topic_remove', slug, true)), then restore _admin_do_grant, domains_apply, _page_share_topics_if, _src_held, app_page_save, app_page_restore, app_page_share_via_tag,
 -- _share_log_gap and app_shared_tree from their earlier migrations, then:
 -- drop function if exists workspace.app_topic_names(text);
 -- drop function if exists workspace.app_shared_topics(text);
@@ -959,6 +1198,7 @@ grant execute on function workspace.app_topic_names(text) to kb_engine;
 -- drop function if exists workspace.app_my_topic_rename(text, text, text, text);
 -- drop function if exists workspace.app_my_topic_add(text, text, text);
 -- drop function if exists workspace._own_topic_target(uuid, uuid);
+-- drop function if exists workspace._fileable_topics(workspace.principals);
 -- drop function if exists workspace._own_topic_pages(uuid, text, uuid);
 -- drop function if exists workspace._own_topic_name(text);
 -- drop function if exists workspace._own_topic_of(uuid, text);

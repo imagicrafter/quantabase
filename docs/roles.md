@@ -246,7 +246,10 @@ what it is for. Behind the name is a random id, so a name never tells anyone
 anything. Up to 50 topics each.
 
 - **Put pages in it:** pick it in a source rule (Sources), or file a page under
-  it. Then **Share via tag** on a page works as for any topic.
+  it. Then **Share via tag** on a page works as for any topic. A topic of your
+  own holds only your pages. People you share it with read them; they cannot
+  add to it (they are not offered it in a source rule, and filing a page under
+  it is refused as for any topic they do not hold).
 - **Share it:** pick a person. You first see how many of your pages they would
   read, the full list, the pages they would not read and why, and you can
   search as they would. Nothing is shared until you confirm; if the count
