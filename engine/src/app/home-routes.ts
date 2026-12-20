@@ -7,6 +7,7 @@ import { recentCardHtml, searchFormHtml, type PageLink, type Shelf } from "./kno
 import { FOLLOW_UP_ROWS, followUpCardHtml, followUpDrawers } from "./list-views.js";
 import { homeBackupLine, readBackupLight } from "./backup-light.js";
 import type { Row } from "./store.js";
+import { sharedPartHtml, sharedPeople } from "./shared-view.js";
 import { isViewer } from "./viewer-gate.js";
 
 /**
@@ -65,8 +66,10 @@ const home: Handler = async (c, me, deps) => {
     ? followUpCardHtml(follow, drawers, deps.now(), deps.timeZone, "Follow up this week")
     : "";
   const viewer = isViewer(me.who);
+  // A Viewer's Home is their reading list: the shared part (or the plain line when nothing is shared).
+  const sharedTree = viewer && deps.store.sharedTree ? await deps.store.sharedTree(me.email).catch(() => null) : null;
   const body = viewer
-    ? searchFormHtml("") + recentCard + `<p class="hint">${esc(VIEWER_EMPTY)}</p>`
+    ? searchFormHtml("") + recentCard + (sharedPeople(sharedTree).length > 0 ? sharedPartHtml(sharedTree, true) : `<p class="hint">${esc(VIEWER_EMPTY)}</p>`)
     : searchFormHtml("") + needsYouHtml(reviews, flagged, homeBackupLine(backup)) + follows + recentCard + emptyLine;
   return sendPage(c, 200, appLayout("app", "/app", "Home", body));
 };

@@ -13,6 +13,8 @@ const READ_ONLY_SCREENS: readonly RegExp[] = [
   /^\/app\/knowledge$/,
   /^\/app\/knowledge\/[a-z0-9_-]{1,63}$/,
   /^\/app\/open$/,
+  /^\/app\/shared$/,
+  /^\/app\/shared\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
   /^\/app\/pages$/,
   /^\/app\/pages\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
 ];

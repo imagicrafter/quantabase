@@ -43,6 +43,15 @@ export type DrawerQuery = {
   readonly unchecked: boolean;
 };
 
+export type SharedQuery = {
+  readonly owner: string | null;
+  readonly topic: string | null;
+  readonly query: string | null;
+  readonly sort: "updated" | "title" | "owner";
+  readonly offset: number;
+  readonly limit: number;
+};
+
 export type EntityRowsOptions = { readonly hasField?: string };
 export type EntityRows = { readonly rows: Row[]; readonly truncated: boolean };
 /** The most rows app_entity_rows is asked for. */
@@ -71,6 +80,16 @@ export type AppStore = {
    * truncated: more pages matched than were returned.
    */
   readonly entityRows: (email: string, drawers: readonly string[], opts?: EntityRowsOptions) => Promise<EntityRows>;
+  // "Shared with me" (0111): other people's pages this person may read, by the one read rule.
+  // Optional: a database without 0111 has none of them (AppMissingFunctionError).
+  /** Who shares with this person: {people: [{handle, name, pages, newest, topics: [{topic, name, pages}]}]}. */
+  readonly sharedTree?: (email: string) => Promise<Row>;
+  /** The shared list: {total, rows}. */
+  readonly sharedPages?: (email: string, q: SharedQuery) => Promise<Row>;
+  /** One shared page for reading; null when missing or not readable (the same answer). */
+  readonly sharedPage?: (email: string, id: string) => Promise<Row | null>;
+  /** Of these page keys, the ones this person can read: [{key, id, title, drawer, own}]. */
+  readonly sharedLinks?: (email: string, keys: readonly string[]) => Promise<Row[]>;
   readonly pageView: (email: string, id: string) => Promise<Row | null>;
   readonly pageLinks: (email: string, id: string) => Promise<Row | null>;
   readonly pin: (email: string, id: string, pin: boolean) => Promise<boolean>;
@@ -230,6 +249,16 @@ export const liveStore: AppStore = {
     return { rows: list(data?.["rows"]), truncated: data?.["truncated"] === true };
   },
   pageView: async (email, id) => obj(await rpc("app_page_view", { p_email: email, p_id: id })),
+  sharedTree: async (email) => obj(await rpc("app_shared_tree", { p_email: email })) ?? { people: [] },
+  sharedPages: async (email, q) =>
+    obj(await rpc("app_shared_pages", {
+      p_email: email, p_owner: q.owner, p_topic: q.topic, p_query: q.query, p_sort: q.sort, p_offset: q.offset, p_limit: q.limit,
+    })) ?? { total: 0, rows: [] },
+  sharedPage: async (email, id) => obj(await rpc("app_shared_page_view", { p_email: email, p_id: id })),
+  sharedLinks: async (email, keys) => {
+    const data = await rpc("app_shared_link_check", { p_email: email, p_keys: [...keys] });
+    return Array.isArray(data) ? (data as Row[]) : [];
+  },
   pageLinks: async (email, id) => obj(await rpc("app_page_links", { p_email: email, p_id: id })),
   pin: async (email, id, pin) => (await rpc("app_page_pin", { p_email: email, p_id: id, p_pin: pin })) === true,
   markReviewed: async (email, id) => (await rpc("app_page_mark_reviewed", { p_email: email, p_id: id })) === true,

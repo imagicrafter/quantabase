@@ -204,6 +204,21 @@ older way, deactivating `<handle>@agent.invalid`, still works.) Before the
 database update that brings the Agents screen (migration 0109) the screen says
 an update is needed and agents work as before.
 
+## Shared with me (in the app)
+
+A person's own pages are in the Reading room. The pages other people shared
+with them appear under **Shared with me** (`/app/shared`): one line per
+person on the Reading room front page, a list with a person and topic filter
+and a search box, and each page to read. They show exactly what the read
+tools (`search`, `find_entity`, `get_document`) already return to that same
+person, by the same rule, and nothing more: the page, its facts, the owner's
+name, the topics that make it readable to you, and the checked date. They
+never show sources, history, the share list, the private flag, or a topic
+you do not hold. A page you may not read looks the same as one that does not
+exist. A link on a shared page goes to the page only when you may read it; it
+is plain text otherwise. A Viewer sees the same screens. An old database
+(before migration 0111) simply has no Shared with me part.
+
 ## Topics and grants
 
 A **topic** is an access label. The config and the database call it a
