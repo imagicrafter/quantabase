@@ -90,6 +90,27 @@ export type AppStore = {
   readonly sharedPage?: (email: string, id: string) => Promise<Row | null>;
   /** Of these page keys, the ones this person can read: [{key, id, title, drawer, own}]. */
   readonly sharedLinks?: (email: string, keys: readonly string[]) => Promise<Row[]>;
+  // "Sharing" (0113): a member's own topics. Optional: a database without 0113 has none of them.
+  /** Names for the topic slugs the person owns or holds (and only those): { slug: name }. */
+  readonly topicNames?: (email: string) => Promise<Record<string, string>>;
+  /** { can_manage, topics: [{ topic, name, description, pages, not_shared, shared_with }] }. */
+  readonly myTopics?: (email: string) => Promise<Row>;
+  /** Own topics other people shared with the person: [{ topic, name, owner_name, owner_handle, pages }]. */
+  readonly sharedTopics?: (email: string) => Promise<Row[]>;
+  /** The active people and agents for the picker: [{ id, name, email, kind }]. */
+  readonly sharingPeople?: (email: string) => Promise<Row[]>;
+  readonly addMyTopic?: (email: string, name: string, description: string) => Promise<Row>;
+  readonly renameMyTopic?: (email: string, topic: string, name: string, description: string | null) => Promise<Row>;
+  readonly removeMyTopicPreview?: (email: string, topic: string) => Promise<Row>;
+  readonly removeMyTopic?: (email: string, topic: string) => Promise<Row>;
+  readonly notSharedPages?: (email: string, topic: string, limit: number, offset: number) => Promise<Row>;
+  /** { person, already, readable_total, blocked_total, rows } for one list ("readable" or "blocked"), paged. */
+  readonly shareTopicPreview?: (email: string, topic: string, person: string, list: string, limit: number, offset: number) => Promise<Row>;
+  /** Share it; the count is what the owner saw. { shared } or { changed, readable_total }. */
+  readonly shareTopic?: (email: string, topic: string, person: string, confirm: number) => Promise<Row>;
+  readonly shareTopicSearch?: (email: string, topic: string, person: string, query: string) => Promise<Row>;
+  readonly stopTopicShare?: (email: string, topic: string, person: string) => Promise<Row>;
+  readonly leaveSharedTopic?: (email: string, topic: string) => Promise<Row>;
   readonly pageView: (email: string, id: string) => Promise<Row | null>;
   readonly pageLinks: (email: string, id: string) => Promise<Row | null>;
   readonly pin: (email: string, id: string, pin: boolean) => Promise<boolean>;
@@ -259,6 +280,34 @@ export const liveStore: AppStore = {
     const data = await rpc("app_shared_link_check", { p_email: email, p_keys: [...keys] });
     return Array.isArray(data) ? (data as Row[]) : [];
   },
+  topicNames: async (email) => {
+    const data = obj(await rpc("app_topic_names", { p_email: email })) ?? {};
+    return Object.fromEntries(Object.entries(data).filter(([, v]) => typeof v === "string")) as Record<string, string>;
+  },
+  myTopics: async (email) => obj(await rpc("app_my_topics", { p_email: email })) ?? { can_manage: false, topics: [] },
+  sharedTopics: async (email) => list(await rpc("app_shared_topics", { p_email: email })),
+  sharingPeople: async (email) => list(await rpc("app_people_for_sharing", { p_email: email })),
+  addMyTopic: async (email, name, description) =>
+    obj(await rpc("app_my_topic_add", { p_email: email, p_name: name, p_description: description })) ?? {},
+  renameMyTopic: async (email, topic, name, description) =>
+    obj(await rpc("app_my_topic_rename", { p_email: email, p_topic: topic, p_name: name, p_description: description })) ?? {},
+  removeMyTopicPreview: async (email, topic) =>
+    obj(await rpc("app_my_topic_remove_preview", { p_email: email, p_topic: topic })) ?? {},
+  removeMyTopic: async (email, topic) =>
+    obj(await rpc("app_my_topic_remove_apply", { p_email: email, p_topic: topic, p_confirm: true })) ?? {},
+  notSharedPages: async (email, topic, limit, offset) =>
+    obj(await rpc("app_my_topic_not_shared", { p_email: email, p_topic: topic, p_limit: limit, p_offset: offset })) ?? { total: 0, rows: [] },
+  shareTopicPreview: async (email, topic, person, listName, limit, offset) =>
+    obj(await rpc("app_my_topic_share_preview", {
+      p_email: email, p_topic: topic, p_person: person, p_list: listName, p_limit: limit, p_offset: offset,
+    })) ?? {},
+  shareTopic: async (email, topic, person, confirm) =>
+    obj(await rpc("app_my_topic_share_apply", { p_email: email, p_topic: topic, p_person: person, p_confirm: confirm })) ?? {},
+  shareTopicSearch: async (email, topic, person, query) =>
+    obj(await rpc("app_my_topic_share_search", { p_email: email, p_topic: topic, p_person: person, p_query: query })) ?? { total: 0, rows: [] },
+  stopTopicShare: async (email, topic, person) =>
+    obj(await rpc("app_my_topic_stop", { p_email: email, p_topic: topic, p_person: person })) ?? {},
+  leaveSharedTopic: async (email, topic) => obj(await rpc("app_shared_leave", { p_email: email, p_topic: topic })) ?? {},
   pageLinks: async (email, id) => obj(await rpc("app_page_links", { p_email: email, p_id: id })),
   pin: async (email, id, pin) => (await rpc("app_page_pin", { p_email: email, p_id: id, p_pin: pin })) === true,
   markReviewed: async (email, id) => (await rpc("app_page_mark_reviewed", { p_email: email, p_id: id })) === true,

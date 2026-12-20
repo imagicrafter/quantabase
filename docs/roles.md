@@ -235,6 +235,40 @@ exist. A link on a shared page goes to the page only when you may read it; it
 is plain text otherwise. A Viewer sees the same screens. An old database
 (before migration 0111) simply has no Shared with me part.
 
+## Your own topics (the Sharing screen)
+
+Your pages are yours. You share a topic with people. Until you do, only you
+see it.
+
+A Member or an Administrator can make topics of their own on **Sharing** in
+the app. A topic has a name (1 to 60 characters) and an optional line about
+what it is for. Behind the name is a random id, so a name never tells anyone
+anything. Up to 50 topics each.
+
+- **Put pages in it:** pick it in a source rule (Sources), or file a page under
+  it. Then **Share via tag** on a page works as for any topic.
+- **Share it:** pick a person. You first see how many of your pages they would
+  read, the full list, the pages they would not read and why, and you can
+  search as they would. Nothing is shared until you confirm; if the count
+  changed meanwhile you see the list again. Stop sharing with one person at any
+  time. A person can **Leave** a topic someone shared with them (a Viewer can
+  too: it only narrows what they read).
+- **Private mail and meetings stay private:** a page from a source that is not
+  filed under the topic is listed as "not shared", with the reason.
+- **Remove it:** you see what changes first. Sharing stops, pages keep their
+  text, source rules naming it show as needing a fix.
+- **Who can see it exists:** nobody reads the name or the pages of your topic
+  but you and the people you shared it with. An Administrator sees only its
+  random id on the People and topics screens (as "A member topic"). The
+  Engine owner's topic tools do not list it, and the grant tool refuses it as
+  "unknown topic". An Administrator can still stop any share, but cannot
+  remove your own access to your topic.
+- The log of who shared and stopped is kept as for other topics (see Topic
+  owners and the share log).
+
+An older database that has not applied migration 0113 has no Sharing item and
+shows topic ids as before.
+
 ## Topics and grants
 
 A **topic** is an access label. The config and the database call it a

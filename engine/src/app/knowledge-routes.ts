@@ -12,6 +12,7 @@ import { appDrawers, DRAWER_ID } from "./knowledge.js";
 import { rowsOptionsFor, viewPaneHtml, viewTabsHtml } from "./list-views.js";
 import { checkedState, editFormHtml, pageViewHtml } from "./page-view.js";
 import { AppMissingFunctionError, type DrawerQuery, type Row } from "./store.js";
+import { loadTopicNames } from "./topic-names.js";
 import { shareHtml, shareStateOf } from "./share-view.js";
 import { sharedPeople, sharedPartHtml, sharedResultsHtml } from "./shared-view.js";
 import { isViewer } from "./viewer-gate.js";
@@ -267,19 +268,20 @@ export const knowledgeDrawer: Handler = async (c, me, deps) => {
 export const pageAlone: Handler = async (c, me, deps) => {
   const id = c.req.param("id") ?? "";
   if (!UUID.test(id)) return sendMessage(c, "app", 404, "Not found", "There is no such page.");
-  const [p, links, history, share] = await Promise.all([
+  const [p, links, history, share, names] = await Promise.all([
     deps.store.pageView(me.email, id),
     deps.store.pageLinks(me.email, id),
     deps.store.history(me.email, id).catch(() => []),
     deps.store.shareState(me.email, id).catch(() => null),
+    loadTopicNames(deps.store, me.email),
   ]);
   if (!p) return sendMessage(c, "app", 404, "Not found", "You have no such page.");
   const shelf = `/app/knowledge/${str(p["drawer"])}`;
   const { def } = await drawerFor(deps, str(p["drawer"]));
   const back = safeBack(c.req.query("back"), shelf);
   const self = pageAddress(id, back);
-  const shared = shareHtml(shareStateOf(share), id, deps.csrf.token(me.email, `page:${id}`), self);
-  const ctx = { back, history, share: shared, readOnly: me.who?.["role"] === "viewer", ...(deps.timeZone ? { timeZone: deps.timeZone } : {}) };
+  const shared = shareHtml(shareStateOf(share), id, deps.csrf.token(me.email, `page:${id}`), self, names);
+  const ctx = { back, history, share: shared, names, readOnly: me.who?.["role"] === "viewer", ...(deps.timeZone ? { timeZone: deps.timeZone } : {}) };
   return show(c, `/app/pages/${id}`, str(p["title"]), pageViewHtml(p, def, links, pageActions(me, deps, p, self), ctx), 200, shelf);
 };
 

@@ -5,6 +5,7 @@ import { drawerIcon, icon } from "./icons.js";
 import { fieldLabel } from "./labels.js";
 import { renderMarkdown, wikiHref } from "./markdown.js";
 import type { Row } from "./store.js";
+import { topicName, type TopicNames } from "./topic-names.js";
 
 /**
  * One page, Obsidian style: a Properties block (the header as typed fields),
@@ -86,7 +87,7 @@ export function factsHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: stri
 }
 
 /** The rest of the header, closed by default: key, shelf, tags, owner, dates, and stored fields the template does not know. */
-export function detailsHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: string): string {
+export function detailsHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: string, names?: TopicNames): string {
   const fields = object(p["fields"]);
   const defs = drawer?.fields ?? [];
   const extra = Object.keys(fields)
@@ -98,7 +99,7 @@ export function detailsHtml(p: Row, drawer: DrawerDef | undefined, timeZone?: st
     propRow("Other names", chips(strs(p["aliases"]))),
     propRow("Tags", chips(strs(p["tags"]))),
     propRow("Related", chips(strs(p["related"]), true)),
-    propRow("Topics", chips(strs(p["topics"]))),
+    propRow("Topics", chips(strs(p["topics"]).map((t) => topicName(names, t)))),
     ...extra,
     propRow("Owner", esc(p["owner"])),
     propRow("Created", esc(day(p["created_at"], timeZone))),
@@ -151,6 +152,8 @@ export type PageViewContext = {
   readonly timeZone?: string;
   /** A viewer: no buttons, no share card, no link to the history (which has Restore). */
   readonly readOnly?: boolean;
+  /** Names for the topic slugs the person owns or holds (0113). */
+  readonly names?: TopicNames;
 };
 
 function actionBar(id: string, back: string, actions: ViewActions): string {
@@ -166,7 +169,7 @@ export function pageViewHtml(p: Row, drawer: DrawerDef | undefined, links: Row |
   const crumb = `<p class="hint crumbs"><a href="${esc(ctx.back)}">← Back to ${shelf}</a>${pending}</p>`;
   const lead = p["description"] ? `<p class="lead">${esc(p["description"])}</p>` : "";
   const text = `<article class="card markdown">${renderMarkdown(str(p["body"]))}</article>`;
-  const read = `${lead}${factsHtml(p, drawer, ctx.timeZone)}${trustHtml(p, ctx.timeZone)}${lastChangeHtml(p, ctx.history ?? [], ctx.timeZone, ctx.readOnly === true)}${text}${linksPanelHtml(links)}${ctx.readOnly === true ? "" : ctx.share ?? ""}${detailsHtml(p, drawer, ctx.timeZone)}`;
+  const read = `${lead}${factsHtml(p, drawer, ctx.timeZone)}${trustHtml(p, ctx.timeZone)}${lastChangeHtml(p, ctx.history ?? [], ctx.timeZone, ctx.readOnly === true)}${text}${linksPanelHtml(links)}${ctx.readOnly === true ? "" : ctx.share ?? ""}${detailsHtml(p, drawer, ctx.timeZone, ctx.names)}`;
   return `${crumb}${ctx.readOnly === true ? "" : actionBar(id, ctx.back, actions)}<div class="page-read">${read}</div>`;
 }
 

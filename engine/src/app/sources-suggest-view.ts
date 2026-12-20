@@ -3,6 +3,7 @@ import { parseRules, type Rule } from "../sources/rules.js";
 import { card, esc, hidden, postForm, when } from "./html.js";
 import { pickValue } from "./sources-suggest.js";
 import { targetOptions } from "./sources-view.js";
+import { NO_NAMES, type TopicNames } from "./topic-names.js";
 import type { Row } from "./store.js";
 
 /**
@@ -71,7 +72,7 @@ ${promptLine(account)}
  * The card, or "" for an account that is not Gmail. `contacts` is null when
  * the database is older than 0080.
  */
-export function mailSuggestionsCard(row: Row, contacts: Row | null, csrf: string, now: Date): string {
+export function mailSuggestionsCard(row: Row, contacts: Row | null, csrf: string, now: Date, names: TopicNames = NO_NAMES): string {
   if (String(row["source"]) !== "gmail") return "";
   const account = String(row["account"] ?? "");
   if (contacts === null) {
@@ -86,7 +87,7 @@ export function mailSuggestionsCard(row: Row, contacts: Row | null, csrf: string
     group("Domains", list.filter((s) => s.kind === "domain"), SHOW_DOMAINS, rules, ticked) +
     group("People", list.filter((s) => s.kind === "address"), SHOW_PEOPLE, rules, ticked);
   const form = postForm(`${base}/suggested`, csrf, `${hidden("version", String(num(row["version"])))}${boxes}
-<label for="s-target">File the ticked ones under</label><select id="s-target" name="target">${targetOptions(Array.isArray(row["topics"]) ? row["topics"].map(String) : [])}</select>
+<label for="s-target">File the ticked ones under</label><select id="s-target" name="target">${targetOptions(Array.isArray(row["topics"]) ? row["topics"].map(String) : [], "", names)}</select>
 <p class="hint">Each ticked domain becomes its own rule; the ticked people go into one rule, "People from your mail". Filing under a topic shows a dry-run first and asks for your yes.</p>`, "Add the ticked ones as rules");
   return card(`<h2>Suggested from your mail</h2>
 <p class="hint">From ${esc(num(contacts["messages"]))} messages over the last ${esc(num(contacts["days"]))} days, counted by your own Claude ${esc(when(contacts["reported_at"]))}. ${hasChoices(list) ? "Ticked: what you picked in Claude." : `Ticked: you sent them mail ${STRONG_SENT} or more times.`} Nothing is added until you press the button.</p>

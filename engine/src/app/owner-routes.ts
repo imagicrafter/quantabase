@@ -11,6 +11,8 @@ import {
   drawerFor, knowledgeDrawer, knowledgeHome, markReviewed, openByKey, pageAddress, pageAlone, pageEdit, pinPage,
 } from "./knowledge-routes.js";
 import { sharedList, sharedPage } from "./shared-routes.js";
+import { addSharingRoutes } from "./sharing-routes.js";
+import { sharingAvailable } from "./sharing-support.js";
 import { editedProperties, MAX_BODY } from "./page-view.js";
 import { sharePage } from "./share-view.js";
 import { unlinkSource } from "./unlink-view.js";
@@ -69,7 +71,8 @@ function signedIn(deps: ScreenDeps, handler: Handler) {
 
 /** The menu's signed-in person and Knowledge tree for this request. Never fails a page. */
 async function recordChrome(c: Context, me: Allowed, deps: ScreenDeps): Promise<void> {
-  const base = { email: me.email, role: roleLabel(me.who), isAdmin: me.who?.["role"] === "administrator" };
+  const sharing = await sharingAvailable(deps.store, me.email);
+  const base = { email: me.email, role: roleLabel(me.who), isAdmin: me.who?.["role"] === "administrator", sharing };
   try {
     // The layout is read before the menu is drawn: owner shelves get their icons on the first request.
     const [drawers, row] = await Promise.all([appDrawers(deps.store), deps.store.knowledgeTree(me.email)]);
@@ -319,6 +322,7 @@ export function makeOwnerRoutes(use: () => ScreenDeps): Hono {
   app.get("/open", h(openByKey));
   app.get("/shared", h(sharedList));
   app.get("/shared/:id", h(sharedPage));
+  addSharingRoutes(app, h);
   app.get("/pages", h(pages));
   app.get("/pages/:id", h(pageAlone));
   app.get("/pages/:id/edit", h(pageEdit));

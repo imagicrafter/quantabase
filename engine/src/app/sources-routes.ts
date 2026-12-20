@@ -11,6 +11,7 @@ import {
 } from "./sources-view.js";
 import { parsePicks, rulesFromPicks } from "./sources-suggest.js";
 import { gmailPromptsCard, mailSuggestionsCard } from "./sources-suggest-view.js";
+import { loadTopicNames } from "./topic-names.js";
 import { AppMissingFunctionError, type Row } from "./store.js";
 import { addFirefliesRoutes } from "./fireflies-routes.js";
 import { connectCard, webhookCard } from "./fireflies-view.js";
@@ -104,10 +105,11 @@ const accountPage: Handler = async (c, me, deps) => {
   const title = `${SOURCE_LABEL[String(row["source"])] ?? String(row["source"])}: ${String(row["account"] ?? "")}`;
   const counts = card(`<p>${esc(row["items_saved"] ?? 0)} items kept · ${esc(row["items_skipped"] ?? 0)} left out by the rules. <a href="/app/sources">All your sources</a></p>`);
   const hook = await webhookOf(c, me, deps, id, row, csrf);
-  const mail = mailSuggestionsCard(row, contacts, csrf, new Date());
+  const names = await loadTopicNames(deps.store, me.email);
+  const mail = mailSuggestionsCard(row, contacts, csrf, new Date(), names);
   const split =
-    `<div class="rules-split"><div class="rules-builder">${mail}${addRuleCard(row, csrf)}${suggestionsCard(row, csrf)}</div>` +
-    `<div class="rules-list">${savedNote(c)}${rulesCard(row, csrf)}</div></div>`;
+    `<div class="rules-split"><div class="rules-builder">${mail}${addRuleCard(row, csrf, names)}${suggestionsCard(row, csrf)}</div>` +
+    `<div class="rules-list">${savedNote(c)}${rulesCard(row, csrf, names)}</div></div>`;
   const body = counts + hook + split + toolsCard(row, csrf);
   if (mail === "" && hook === "") return page(c, title, body);
   return sendPage(c, 200, appLayout("app", HERE, title, body + COPY_SCRIPT), { script: true });

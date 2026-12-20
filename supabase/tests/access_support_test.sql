@@ -304,7 +304,7 @@ begin
     foreach t in array array['pages', 'documents', 'source_items', 'principals', 'access_grants', 'domains', 'issues',
                              'pipeline_tickets', 'pipeline_ticket_notes', 'engine_settings', 'engine_layout_versions',
                              'curator_runs', 'curator_settings', 'pipeline_settings', 'backup_settings', 'connector_state',
-                             'events', 'kbe_migrations', 'share_log'] loop
+                             'events', 'kbe_migrations', 'share_log', 'own_topics'] loop
         assert not has_table_privilege('kb_support', format('workspace.%I', t), 'select, insert, update, delete, truncate, references, trigger'),
             format('kb_support must hold no privilege on %s', t);
     end loop;
