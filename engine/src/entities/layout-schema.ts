@@ -101,7 +101,7 @@ export const RESERVED_IDS: ReadonlySet<string> = new Set([
   "pages", "new", "search", "topics", "settings", "admin", "api", "files",
   "app", "setup", "home", "knowledge", "open", "reviews", "flagged", "history", "todo", "sources", "edit", "share",
   "pin", "reviewed", "unlink", "decide", "release", "discard", "restore", "tickets", "health", "repair", "backup",
-  "backups", "database", "updates", "timer", "template", "layouts", "layout", "model", "ledger", "pipeline", "indexing",
+  "backups", "database", "updates", "timer", "template", "layouts", "layout", "agents", "model", "ledger", "pipeline", "indexing",
   "fireflies", "duplicates", "auto-update", "mcp", "oauth", "static", "assets", "login", "logout", "public",
 ]);
 

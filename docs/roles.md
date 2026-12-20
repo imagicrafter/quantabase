@@ -159,14 +159,31 @@ Claude's tools without a person's sign-in. It reaches `/mcp` with a
   calls it;
 - it can never be made a reviewer or an administrator.
 
+Every agent has its own identity, a named person answers for it, and it can
+be stopped at once. The **Agents** screen (**Settings > Agents**,
+administrators only) is where you see and do that:
+
+- one row per agent: its name and handle, the topics it can read (or "nothing
+  yet"), when it last called, who added it ("answers for it"), whether it is
+  on, and the last 6 characters of its token's client id (never more, and the
+  Engine holds no secret);
+- **Switch off** stops an agent at once: its very next call is refused and
+  returns nothing. **Switch on** brings it back with exactly the topics it
+  had. One click each; both are logged. An agent is never deleted, so its
+  history stays readable;
+- an agent not used for 90 days shows a quiet "not used for 90 days";
+- **Add an agent** is on the same screen (a preview first, then a yes), with
+  the steps below. Topics are given on **People and topics**.
+
 To add one:
 
 1. In Cloudflare Zero Trust, **Access > Service credentials > Service
    Tokens**, create a token. Keep the client secret for the agent only.
-2. Ask Claude, as an administrator: "add an agent login `craft`, Craft agent,
-   client id `….access`" (`admin_add_agent`; two steps). Pass the client id,
-   never the secret.
-3. Grant it topics with `admin_grant_topic` to `craft@agent.invalid`.
+2. On **Settings > Agents**, add it: a name, a handle and the token's client
+   id (ends in `.access`). Never the secret. (Claude can do the same:
+   `admin_add_agent`, two steps.)
+3. Give it topics on **People and topics**, using `craft@agent.invalid` for an
+   agent whose handle is `craft` (or `admin_grant_topic`).
 4. The agent calls `https://<your host>/mcp` with the headers
    `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
 
@@ -174,9 +191,11 @@ Setup's Cloudflare step attaches an "agents" rule to the Engine's
 application that lets any service token of your account past Cloudflare; the
 Engine then refuses every token that is not an active agent login here. An
 Engine set up before this rule existed gets it by running the Cloudflare step
-again (**Staff & settings > Sign-in**). To revoke an agent, deactivate
-`<handle>@agent.invalid` (`admin_deactivate_person`) and delete its token in
-Cloudflare.
+again (**Staff & settings > Sign-in**). To stop an agent, switch it off on the
+Agents screen; to end it for good, also delete its token in Cloudflare. (The
+older way, deactivating `<handle>@agent.invalid`, still works.) Before the
+database update that brings the Agents screen (migration 0109) the screen says
+an update is needed and agents work as before.
 
 ## Topics and grants
 

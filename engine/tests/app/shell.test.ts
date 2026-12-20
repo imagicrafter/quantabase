@@ -97,7 +97,7 @@ describe("the shared shell", () => {
     const labels = [...engine.matchAll(/class="nav-item nav-subitem[^"]*" href="([^"]+)"[^>]*>.*?<span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]);
     expect(labels).toEqual([
       ["/setup/people", "People and topics"], ["/setup/topics", "Topics"], ["/setup/repair", "Repair"], ["/setup", "Sign-in"], ["/setup/model", "Model key"], ["/setup/backup", "Backups"],
-      ["/setup/database", "Database"], ["/setup/updates", "Updates"], ["/setup/health", "Health"], ["/setup/template", "Template"], ["/setup/layouts", "Layouts"], ["/setup/timer", "Timer"],
+      ["/setup/database", "Database"], ["/setup/updates", "Updates"], ["/setup/health", "Health"], ["/setup/template", "Template"], ["/setup/layouts", "Layouts"], ["/setup/agents", "Agents"], ["/setup/timer", "Timer"],
     ]);
     expect(engine).toMatch(/href="\/setup\/timer" aria-current="page"/);
     expect(html).not.toMatch(/Ledger|Staff/);
