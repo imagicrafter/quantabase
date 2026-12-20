@@ -139,6 +139,13 @@ A code works once, for 10 minutes, for the administrator it was issued to and
 the exact arguments it was issued for. `qbe people` shows the preview, asks
 for a yes, and sends the code itself. `--dry-run` stops after the preview.
 
+## The support login
+
+One more kind of login is not a person and not an agent: the **support login**
+(`kb_support`). It reads health, tickets, version and cost as numbers and codes
+and never any content. How to switch it on and off, and what it can see:
+[support-access.md](support-access.md).
+
 ## Agent logins
 
 A software agent (a support bot, a build agent) can use the Engine through

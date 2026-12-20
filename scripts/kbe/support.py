@@ -5,9 +5,10 @@
     qbe support status
 
 What support may do is fixed by a migration (0036_support_role.sql): the
-group role `kb_support` reads the view v_support_inbox and runs
-issue_set_card() and issue_set_status(), and nothing else in the Engine's
-schema. It cannot read a document, a person, a grant or a setting. (Outside
+group role `kb_support` reads the view v_support_inbox and, from 0108, four
+views with no content (tickets, health, version, ledger); it runs
+issue_set_card(), issue_set_status() and support_ticket_note(), and nothing
+else in the Engine's schema (docs/support-access.md). It cannot read a document, a person, a grant or a setting. (Outside
 that schema it has only what the database gives every role; the migration's
 header says what that means when the database is shared with another app.)
 
