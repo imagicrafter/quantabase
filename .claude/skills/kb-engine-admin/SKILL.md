@@ -60,7 +60,7 @@ python -m kbe people add reader@example.com --name "Sam Reader" --dry-run
 python -m kbe people add reader@example.com --name "Sam Reader" --yes
 ```
 
-Roles: `reader` (default), `reviewer`, `administrator`. An administrator
+Roles: `reader` (a Member, default), `viewer` (reads only), `administrator`. An administrator
 sees every topic that is not sensitive and can change people and grants, so
 it needs `--admin-ack` and the owner's explicit yes.
 

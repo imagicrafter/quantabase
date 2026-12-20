@@ -8,6 +8,7 @@ import { isFormPost, sameSite, type Csrf } from "./csrf.js";
 import { sendMessage, type Area } from "./html.js";
 import { UPDATE_NEEDED_TEXT } from "./db-update.js";
 import type { FirefliesScreenDeps } from "./fireflies-routes.js";
+import { VIEWER_REFUSAL } from "./viewer-gate.js";
 import { AppDeniedError, AppInputError, AppMissingFunctionError, type AppStore, type Row } from "./store.js";
 
 /**
@@ -129,7 +130,9 @@ export async function readForm(
 /** A database refusal as a page; anything unexpected becomes a plain 503. */
 export function storeFailure(c: Context, area: Area, err: unknown): Response {
   if (err instanceof AppInputError) return sendMessage(c, area, 400, "Not saved", err.message);
-  if (err instanceof AppDeniedError) return sendMessage(c, area, 403, "No access", "That is not yours to change.");
+  if (err instanceof AppDeniedError) {
+    return sendMessage(c, area, 403, "No access", err.message === VIEWER_REFUSAL ? VIEWER_REFUSAL : "That is not yours to change.");
+  }
   if (err instanceof AppMissingFunctionError) return sendMessage(c, area, 503, "Database update needed", UPDATE_NEEDED_TEXT);
   return sendMessage(c, area, 503, "Unavailable", "The Engine's database did not answer. Try again in a minute.");
 }

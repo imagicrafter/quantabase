@@ -1,7 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { currentSettings } from "../config/settings.js";
 import { logger } from "../log/logger.js";
-import { isAdministrator } from "../tools/admin/index.js";
+import { callerRole } from "../tools/admin/index.js";
 import { buildInstructions } from "./instructions.js";
 import {
   authContextStore,
@@ -38,12 +38,17 @@ export async function handleMcpRequest(
   // A new server is built for every request, so the tool list can differ per
   // caller: the admin tools are registered only for administrators.
   // An agent login gets the read tools only; it is never an administrator.
+  // A Viewer gets the same read tools and report_issue, from the one role call.
   const readOnly = ctx.agent === true;
-  const [instructions, isAdmin] = await Promise.all([
+  const [instructions, role] = await Promise.all([
     instructionsNow(),
-    readOnly ? Promise.resolve(false) : isAdministrator(ctx.email),
+    readOnly ? Promise.resolve("viewer" as const) : callerRole(ctx.email),
   ]);
-  const server = createMcpServer(instructions, { isAdmin, readOnly });
+  const server = createMcpServer(instructions, {
+    isAdmin: !readOnly && role === "administrator",
+    readOnly,
+    viewer: !readOnly && role === "viewer",
+  });
 
   try {
     await server.connect(transport);

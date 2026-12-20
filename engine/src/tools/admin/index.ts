@@ -1,5 +1,6 @@
 import type { ToolSpec } from "../../mcp/tool-helpers.js";
 import { addPersonTool } from "./add-person.js";
+import { changeRoleTool } from "./change-role.js";
 import { deactivatePersonTool } from "./deactivate-person.js";
 import { grantTopicTool } from "./grant-topic.js";
 import { layoutTools } from "./layout.js";
@@ -18,6 +19,7 @@ export const adminTools: readonly ToolSpec[] = [
   addPersonTool,
   grantTopicTool,
   revokeTopicTool,
+  changeRoleTool,
   deactivatePersonTool,
   reactivatePersonTool,
   listIssuesTool,
@@ -31,3 +33,4 @@ export const adminTools: readonly ToolSpec[] = [
 ];
 
 export { isAdministrator } from "./is-admin.js";
+export { callerRole, type CallerRole } from "./caller-role.js";

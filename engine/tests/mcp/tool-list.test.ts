@@ -18,6 +18,7 @@ const ADMIN_TOOLS = [
   "admin_add_agent",
   "admin_add_page_rule",
   "admin_add_person",
+  "admin_change_role",
   "admin_deactivate_person",
   "admin_delete_page_rule",
   "admin_delete_page",
@@ -68,7 +69,7 @@ const AGENT_TOOLS = [
   "who_knows",
 ];
 
-type Opts = { isAdmin?: boolean; readOnly?: boolean };
+type Opts = { isAdmin?: boolean; readOnly?: boolean; viewer?: boolean };
 
 async function connect(options?: Opts) {
   const server = createMcpServer("instructions", options);
@@ -96,6 +97,31 @@ describe("tool list per caller", () => {
   it("an agent login gets the read tools only: no writes, no admin tools", async () => {
     expect(await toolNames({ readOnly: true })).toEqual(AGENT_TOOLS);
     expect(await toolNames({ readOnly: true, isAdmin: true })).toEqual(AGENT_TOOLS);
+  });
+
+  it("a viewer gets exactly the agent's read tools plus report_issue: nothing that writes", async () => {
+    const expected = [...AGENT_TOOLS, "report_issue"].sort();
+    expect(await toolNames({ viewer: true })).toEqual(expected);
+    // Never the admin tools, even if something claimed the caller is an administrator.
+    expect(await toolNames({ viewer: true, isAdmin: true })).toEqual(expected);
+  });
+
+  it("every write tool forced by name as a viewer is refused, and no database call is made", async () => {
+    const client = await connect({ viewer: true });
+    const writes = EVERYONE_TOOLS.filter((n) => !AGENT_TOOLS.includes(n) && n !== "report_issue");
+    expect(writes).toContain("save_page");
+    expect(writes).toContain("record_source_item");
+    expect(writes).toContain("update_page");
+    for (const name of [...writes, ...ADMIN_TOOLS]) {
+      const outcome = await authContextStore.run({ sub: "sub-viewer", email: "vic@example.com" }, () =>
+        client.callTool({ name, arguments: {} }).then(
+          (r) => ({ isError: r.isError === true }),
+          () => ({ isError: true }),
+        ),
+      );
+      expect(outcome.isError, name).toBe(true);
+    }
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 
   it("lists the admin tools for an administrator", async () => {

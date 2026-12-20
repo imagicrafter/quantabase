@@ -23,4 +23,5 @@ export const confirmCodeField = z
   )
   .optional();
 
-export const ROLES = ["reader", "reviewer", "administrator"] as const;
+/** `reader` is a Member on screen. `reviewer` is retired: nothing offers it. */
+export const ROLES = ["reader", "viewer", "administrator"] as const;

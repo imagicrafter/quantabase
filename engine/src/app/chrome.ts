@@ -32,7 +32,7 @@ export type Tree = {
 
 export type Chrome = {
   readonly email: string;
-  /** owner, administrator, reviewer or reader */
+  /** owner, administrator, reader (a Member) or viewer */
   readonly role: string;
   readonly isAdmin: boolean;
   readonly tree?: Tree;
@@ -55,15 +55,25 @@ export function markHere(c: Context, here: string): void {
   if (now) chromes.set(c.req.raw, { ...now, here });
 }
 
-/** owner / administrator / reviewer / reader from app_whoami's row. */
+/** owner / administrator / viewer / reader from app_whoami's row (a retired reviewer is a reader). */
 export function roleLabel(who: Row | null | undefined, fallback = "reader"): string {
   if (who?.["is_owner"] === true) return "owner";
   const role = String(who?.["role"] ?? fallback);
-  return ["administrator", "reviewer", "reader"].includes(role) ? role : fallback;
+  return ["administrator", "viewer", "reader"].includes(role) ? role : fallback;
+}
+
+/** What the badge says: Administrator, Member and Viewer on screen (the Engine owner is "owner"). */
+export function roleWord(role: string): string {
+  return role === "reader" || role === "reviewer" ? "member" : role;
 }
 
 export function userHtml(ch: Chrome): string {
-  return `<div class="sidebar-user">${icon("user", 18)}<span class="user-text"><span class="user-email">${esc(ch.email)}</span><span class="badge role-${esc(ch.role)}">${esc(ch.role)}</span></span></div>`;
+  return `<div class="sidebar-user">${icon("user", 18)}<span class="user-text"><span class="user-email">${esc(ch.email)}</span><span class="badge role-${esc(ch.role)}">${esc(roleWord(ch.role))}</span></span></div>`;
+}
+
+/** A Viewer's menu has no Sources and no To do (they could do nothing there). */
+function withoutWriterLinks(html: string): string {
+  return html.replace(/<a class="nav-item[^"]*" href="\/app\/(?:todo|sources)"[^>]*>[\s\S]*?<\/a>/g, "");
 }
 
 function linkList(title: string, links: readonly TreeLink[], here: string | undefined): string {
@@ -96,7 +106,7 @@ export function adminNavHtml(here: string | undefined): string {
 /** Fill the shell's markers for this request (empty when nothing is known). */
 export function fillChrome(html: string, ch: Chrome | undefined, here?: string): string {
   const at = here ?? ch?.here;
-  return guardEmails(html
+  return guardEmails((ch?.role === "viewer" ? withoutWriterLinks(html) : html)
     .replace(MARK_USER, () => (ch ? userHtml(ch) : ""))
     .replace(/<!--kbe:tree-->([\s\S]*?)<!--\/kbe:tree-->/, (_m, link: string) => (ch?.tree ? treeHtml(ch.tree, at) : link))
     .replace(MARK_ADMIN, () => (ch?.isAdmin ? adminNavHtml(at) : "")));

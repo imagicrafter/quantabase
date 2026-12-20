@@ -38,7 +38,7 @@ describe("the menu: signed-in person and the Knowledge tree", () => {
     const w = world();
     w.fake.state.pinned = true;
     const html = await (await w.http.get("/app", ASSERT.reader)).text();
-    expect(shown(html)).toMatch(/class="sidebar-user".*reader@example\.com.*role-reader">reader</s);
+    expect(shown(html)).toMatch(/class="sidebar-user".*reader@example\.com.*role-reader">member</s);
     expect(html).toMatch(/<details class="tree-root" open><summary>/);
     expect(html).toMatch(/href="\/app\/knowledge\/people">.*People<\/span><span class="count">1234</s);
     expect(html).toContain('href="/app/knowledge/deals"');
@@ -56,10 +56,11 @@ describe("the menu: signed-in person and the Knowledge tree", () => {
     expect(html).toMatch(/role-owner/);
   });
 
-  it("roles read owner / administrator / reviewer / reader", () => {
+  it("roles read owner / administrator / viewer / reader (a retired reviewer is a reader)", () => {
     expect(roleLabel({ role: "administrator", is_owner: true })).toBe("owner");
     expect(roleLabel({ role: "administrator" })).toBe("administrator");
-    expect(roleLabel({ role: "reviewer" })).toBe("reviewer");
+    expect(roleLabel({ role: "reviewer" })).toBe("reader");
+    expect(roleLabel({ role: "viewer" })).toBe("viewer");
     expect(roleLabel(null)).toBe("reader");
   });
 

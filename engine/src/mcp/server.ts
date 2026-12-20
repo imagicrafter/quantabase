@@ -42,6 +42,12 @@ export type McpServerOptions = {
    * refuses its writes anyway (an agent can own no page or source item).
    */
   readonly readOnly?: boolean;
+  /**
+   * A Viewer (0110): a person who can only read. Lists the agent's read
+   * tools, plus report_issue (it stores only the report itself). The
+   * database refuses a Viewer's writes anyway.
+   */
+  readonly viewer?: boolean;
 };
 
 /** The page tools an agent login may use: they only read. */
@@ -55,8 +61,10 @@ export function createMcpServer(
   const server = new McpServer(SERVER_INFO, { instructions });
 
   // ── report_issue (everyone) and the admin tools (administrators only) ──────
-  const readOnly = options.readOnly === true;
-  if (!readOnly) registerJsonTool(server, getAuthContext, reportIssueTool);
+  // An agent gets no report_issue; a Viewer does (it stores only the report).
+  const agent = options.readOnly === true;
+  const readOnly = agent || options.viewer === true;
+  if (!agent) registerJsonTool(server, getAuthContext, reportIssueTool);
   // ── page tools (everyone; the database limits writes to the caller's own) ──
   pageTools
     .filter((tool) => !readOnly || READ_PAGE_TOOLS.has(tool.name))

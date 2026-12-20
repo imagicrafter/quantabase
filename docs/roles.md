@@ -16,25 +16,28 @@ A person with a record and no grants gets empty results.
 
 ## The roles
 
-The database accepts three roles: `reader`, `reviewer` and `administrator`.
+The database accepts three roles: `reader` (shown as **Member**), `viewer` and `administrator`.
+(`reviewer` is retired: an old reviewer is a reader. The value is still accepted in an
+old row so a restore never breaks, but nothing offers it.)
 The owner and the account holder are positions, described below. They are not
 separate values of the role column.
 
 | Role | What it is |
 |---|---|
-| **Reader** | Uses the connector tools. Sees documents in the topics granted to them. |
-| **Reviewer** | Stored as its own role. In this version it has the same permissions as a reader. Review is done from a terminal (see [manual.md](manual.md#review-and-approval)); a connector tool for reviewers is not available yet. |
+| **Member** (role `reader`) | Uses the connector tools, writes pages and adds sources. Sees documents in the topics granted to them. |
+| **Viewer** (role `viewer`) | A person who signs in with their email and can only read what their topics allow, through Claude or the app. They change nothing: the database refuses every write, they can never own a page, a source or an account, and they are never an administrator. The app shows them Home, the Reading room and the Guide. They keep `report_issue`, which stores only the report. An administrator changes a person between Member and Viewer (with a preview that counts their pages and sources; nothing is deleted, and their pages stay shared as before). |
 | **Administrator** | Everything a reader can do. Also sees every topic that is not marked sensitive, without a grant. Manages people and grants. May open the status page. |
 | **Owner** | The administrator named in `engine.owner.email` in the config. The only person who holds the `unclassified` topic. |
 | **Account holder** | Whoever holds the accounts the Engine runs on: the database project, the hosting app, the Cloudflare account, the knowledge repo and the local env file. Often the same person as the owner. |
 
 ### What each can do
 
-| Action | Reader | Reviewer | Administrator | Owner |
+| Action | Member | Viewer | Administrator | Owner |
 |---|---|---|---|---|
 | `search`, `get_document`, `get_wiki_page`, `who_knows` in granted topics | yes | yes | yes | yes |
 | `report_issue` | yes | yes | yes | yes |
-| Page tools: read pages in granted topics, write own pages and raw items | yes | yes | yes | yes |
+| Page tools: read pages in granted topics | yes | yes | yes | yes |
+| Write own pages and raw items (`save_page`, `update_page`, `record_source_item`); Sources and every write screen in the app | yes | no | yes | yes |
 | See non-sensitive topics without a grant | no | no | yes | yes |
 | See a sensitive topic | with a grant | with a grant | with a grant | with a grant |
 | See `unclassified` | no | no | no | yes |
@@ -74,7 +77,7 @@ Commands run from the repo root with `PYTHONPATH=scripts:.`.
    python -m qbe people add reader@example.com --name "Pat Reader" --role reader
    ```
 
-   `--role` is `reader` (the default), `reviewer` or `administrator`. Adding
+   `--role` is `reader` (a Member, the default), `viewer` or `administrator`. Adding
    an administrator also needs `--admin-ack`.
 
 2. **Cloudflare must let them sign in.** The Engine holds no Cloudflare
@@ -157,7 +160,7 @@ Claude's tools without a person's sign-in. It reaches `/mcp` with a
   `save_page`, `update_page`, `record_source_item` or any admin tool;
 - the database refuses any page or source item it would own, whatever
   calls it;
-- it can never be made a reviewer or an administrator.
+- it can never be made a viewer or an administrator (it is always a reader).
 
 Every agent has its own identity, a named person answers for it, and it can
 be stopped at once. The **Agents** screen (**Settings > Agents**,
