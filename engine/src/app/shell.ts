@@ -9,9 +9,9 @@ import { MARK_ADMIN, MARK_TREE, MARK_TREE_END, MARK_USER } from "./chrome.js";
  * main column. Server-rendered, no script, no inline style; one same-origin
  * stylesheet. Addresses are written so the edge's email obfuscation cannot
  * match them (email-guard.ts); the email_off markers stay as a second line.
- * The sidebar is the same everywhere: Home, the Library (Reading room, Find
- * a page, To do, Sources), and for administrators and on /setup the
- * Engine (Pipeline, Costs, Settings > the setup screens).
+ * The sidebar is the same everywhere: Home, the Library (Reading room,
+ * To do, Sources), a quiet Guide link, and for administrators and on /setup
+ * the Engine (Pipeline, Costs, Settings > the setup screens).
  */
 
 export const PRODUCT_NAME = "Quantabase";
@@ -41,6 +41,9 @@ export const SETUP_NAV: readonly NavItem[] = [
   { href: "/setup/agents", label: "Agents", icon: "key", group: "Settings" },
   { href: "/setup/timer", label: "Timer", icon: "clock", group: "Settings" },
 ];
+
+/** The quiet link above who is signed in; it opens docs/guide.md. */
+export const GUIDE_ITEM: NavItem = { href: "/app/guide", label: "Guide", icon: "book" };
 
 export const PIPELINE_HREF = "/setup/pipeline";
 export const LEDGER_HREF = "/setup/ledger";
@@ -72,6 +75,7 @@ const HELPERS: Readonly<Record<string, string>> = {
   "/app/reviews": "Changes the curator will not make without your yes.",
   "/app/flagged": "Mail that looked like it was giving orders. Nothing in it was acted on.",
   "/app/duplicates": "Pages that may be the same thing. Merge them or keep them apart.",
+  "/app/guide": "A short guide to the everyday jobs: find, read, trust and change a page, and what needs you.",
   "/app/sources": "Sources: your rules for which mail, meetings and Claude Code sessions the library keeps.",
   "/setup": "Settings: who can sign in and how the Engine is set up.",
   "/setup/people": "Who can read the library, and which topics each person sees.",
@@ -178,6 +182,7 @@ export function shell(area: Area, here: string, title: string, body: string, wit
 <a class="brand" href="${area === "setup" ? "/setup" : "/app"}"><span class="logo">${themed(asset, "quantabase-icon", "", "brand-mark")}</span><span class="brand-text">${themed(asset, "quantabase-logo", esc(PRODUCT_NAME), "wordmark")}<strong>${sub}</strong></span></a>
 ${withNav ? navHtml(APP_NAV, here) : ""}
 ${withNav ? (area === "setup" ? engineNavHtml(here) : MARK_ADMIN) : ""}
+${withNav ? navLink(GUIDE_ITEM, here) : ""}
 ${MARK_USER}
 </aside>
 <main class="content">

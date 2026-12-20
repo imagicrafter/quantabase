@@ -150,7 +150,7 @@ const pages: Handler = async (c, me, deps, store) => {
   const from = TOPIC.test(want) ? want : "";
   const body = found.map((p) => `<tr><td><a href="/app/pages/${esc(p["id"])}">${esc(p["title"])}</a>${privateCell(p, csrf)}</td><td>${esc(p["drawer"])}</td><td>${esc(names(p["topics"]).join(", "))}</td><td>${moveForm(p, from, topics, csrf)}</td></tr>`).join("");
   const table = found.length
-    ? `<table><thead><tr><th>Page</th><th>Drawer</th><th>Topics</th><th></th></tr></thead><tbody>${body}</tbody></table>`
+    ? `<table><thead><tr><th>Page</th><th>Shelf</th><th>Topics</th><th></th></tr></thead><tbody>${body}</tbody></table>`
     : "<p>No pages.</p>";
   const head = topic ? card(`<p>${esc(topic["description"])}</p><p>Shared with: ${sharedText(topic)}.</p>`) : "";
   return page(c, title, head + card(table) + (topic ? manageCards(topic, topics, csrf) : "") + '<p><a href="/setup/topics">All topics</a></p>');

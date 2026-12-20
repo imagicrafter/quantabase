@@ -4,6 +4,7 @@ Start with the page that matches what you are doing.
 
 | I want to | Read |
 |---|---|
+| Learn to use the app: find, read, check and change a page | [guide.md](guide.md) |
 | Understand what the Engine is and how it behaves | [manual.md](manual.md) |
 | Skim what a setup involves before starting | [../SETUP.md](../SETUP.md) |
 | Set one up, with every step explained | [build-manual.md](build-manual.md) |
@@ -21,6 +22,7 @@ Start with the page that matches what you are doing.
 
 | Page | What it covers |
 |---|---|
+| [guide.md](guide.md) | Using your Quantabase, for a person with no training: find, read, check and change a page, what needs you, and a short part for the owner |
 | [manual.md](manual.md) | What the Engine is, how knowledge flows in and out, the layers, review and approval, what it guarantees, known limits, glossary |
 | [build-manual.md](build-manual.md) | The setup in long form: one chapter per phase of `setup/manifest.yaml` |
 | [architecture.md](architecture.md) | Components, what runs where, data flow, the database roles, where each setting lives |

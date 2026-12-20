@@ -12,6 +12,10 @@ Related pages: [architecture.md](architecture.md) (the parts),
 
 Commands in this manual run from the repo root with `PYTHONPATH=scripts:.`.
 
+Words: the screens say "shelf" for where a page is kept; the tools and the
+database say "drawer" (a `drawer` argument, `app_drawer_pages`). They are the
+same thing. New to the app? Read [guide.md](guide.md) first.
+
 ## 1. What the Engine is
 
 The Engine is a private, searchable index of one owner's knowledge, with a
@@ -320,7 +324,7 @@ For each item not yet curated, oldest first:
    (Key Interactions, Timeline) starts with its date.
 4. **Check.** Anything outside that shape is refused and the item is tried
    again later (three tries by default): an unknown page or field, a value
-   not allowed by the drawer, an undated line in a dated list, a patch that
+   not allowed by the shelf, an undated line in a dated list, a patch that
    does not apply, text copied from another page, a cut-off reply. A patch
    that would turn a page into a log (a section with a date in its heading,
    dated entries in a prose section, a rewrite of text it is not changing) is
@@ -333,7 +337,7 @@ For each item not yet curated, oldest first:
    released; it would remove or replace 40% or more of an existing page's
    text, or a whole section; or it would overwrite, with a different value,
    a field a person set by hand in the app's edit form (recorded in the
-   page's `verified` list). A template may still opt a drawer in with
+   page's `verified` list). A template may still opt a shelf in with
    `update_rules.needs_yes` or `curator: { new_page: needs_yes }`; the
    shipped templates do not. Approved changes are applied on the next run.
 6. **Close.** The item is marked curated with the pages it touched. Each
@@ -358,7 +362,7 @@ For each item not yet curated, oldest first:
 
 **CRM fields.** People, organisation and deal pages keep CRM fields (role,
 stage, value, next step, next date, last contact) next to their story. The
-story keeps only durable facts; the fields follow the drawer's update rules.
+story keeps only durable facts; the fields follow the shelf's update rules.
 When triage finds nothing for the story but the item states a CRM change (a
 deal stage or value, a next step or date, a new role, a new client or
 prospect), the writer still runs, for fields only: it may set fields on
@@ -373,7 +377,7 @@ only a lasting decision it led to is.
 what. The curator calls the owner by their **name used on pages** ("Ann
 decided to ...", "Ann sent Pat the SOW"), never "the owner", and calls other
 people with an account by theirs. First-run setup asks for it ("What should
-your pages call you?"); change it under **Staff & settings > People**, card
+your pages call you?"); change it under **Settings > People and topics**, card
 **Your name** (`/setup/people`). Empty means your display name, unless that is
 an email; with no name at all the curator falls back to writing from the
 owner's side without naming them. A session note keeps "Owner:" on its
@@ -586,7 +590,7 @@ never proposes a theme that overlaps a topic already there.
 - Granting a topic (the People and topics screen, or `admin_grant_topic`)
   previews how many pages the topic holds that the person will see, how
   many private pages stay with their owner, and the latest ten titles (with
-  drawer) that the administrator asking can see themselves. Granting a
+  shelf) that the administrator asking can see themselves. Granting a
   personal topic adds "This is a personal topic: its N pages are personal."
   Nothing changes until the person confirms that preview.
 
@@ -807,13 +811,13 @@ switch to pause the curator for 24 hours. One line under each choice says what i
 Only the Engine owner can change them; other administrators see them. None
 of them can switch a check off. Every change is logged.
 
-On the **Ledger** the owner also picks what happens when spending reaches the
+On **Costs** the owner also picks what happens when spending reaches the
 budget rule: *Warn me* (nothing changes), *Switch the Author to Budget*, or
 *Pause the curator*. A pause means nothing new is read or written, and no
 summaries are made, until next month or until you raise the budget (or the
 percent). Mail and meetings that arrive wait in the Mailroom; nothing is lost,
 and the curator picks them up when it starts again, by itself, on the 1st. While
-it is paused the Ledger light is red and says so, and the Pipeline screen shows
+it is paused the Costs light is red and says so, and the Pipeline screen shows
 the same line instead of a Resume button. A pause you start yourself on the
 Pipeline screen is separate: it ends after 24 hours.
 

@@ -16,6 +16,8 @@ import { unlinkSource } from "./unlink-view.js";
 import type { Row } from "./store.js";
 import { addSourceRoutes } from "./sources-routes.js";
 import { addDuplicateRoutes } from "./duplicates-routes.js";
+import { addGuideRoutes } from "./guide-routes.js";
+import { fieldLabel } from "./labels.js";
 import { addHomeRoutes } from "./home-routes.js";
 import { addTodoRoutes } from "./todo-routes.js";
 import { addTicketRoutes } from "./tickets-routes.js";
@@ -101,13 +103,19 @@ const reviews: Handler = async (c, me, deps) => {
   return page(c, "/app/reviews", "Waiting for your yes", body);
 };
 
+/** A page's own state, in the words the page shows: only a person marking it makes it Checked. */
+const shown = (key: string, value: unknown): unknown =>
+  key === "status" ? (value === "current" ? "Checked" : value === undefined || value === null ? "" : "Not checked") : (value ?? "");
+
+const DECIDED: Readonly<Record<string, string>> = { approved: "yes", applied: "yes, and the change was made", rejected: "no", stale: "the page changed first, so it was dropped" };
+
 function fieldsTable(before: Row, after: Row): string {
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
     (k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null),
   );
   if (keys.length === 0) return "";
   const rows = keys
-    .map((k) => `<tr><td>${esc(k)}</td><td>${esc(before[k] ?? "")}</td><td>${esc(after[k] ?? "")}</td></tr>`)
+    .map((k) => `<tr><td>${esc(fieldLabel(k))}</td><td>${esc(shown(k, before[k]))}</td><td>${esc(shown(k, after[k]))}</td></tr>`)
     .join("");
   return `<h2>Header fields</h2><table><thead><tr><th>Field</th><th>Now</th><th>After</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -117,7 +125,7 @@ export function reviewDiff(review: Row): string {
   const proposal = object(review["proposal"]);
   if (review["kind"] === "new_page") {
     const p = object(proposal["page"]);
-    return `<p>A new page <strong>${esc(p["title"])}</strong> in ${esc(p["drawer"])} (key ${esc(p["key"])}).</p>${fieldsTable({}, object(p["fields"]))}<h2>Text</h2>${diffHtml(lineDiff("", str(p["body"])))}`;
+    return `<p>A new page <strong>${esc(p["title"])}</strong> on the shelf ${esc(p["drawer"])} (key ${esc(p["key"])}).</p>${fieldsTable({}, object(p["fields"]))}<h2>Text</h2>${diffHtml(lineDiff("", str(p["body"])))}`;
   }
   const current = review["page"] ? object(review["page"]) : null;
   if (!current) return "<p>The page this change was for is gone. Reject it.</p>";
@@ -146,7 +154,7 @@ const reviewOne: Handler = async (c, me, deps) => {
   const csrf = deps.csrf.token(me.email, `review:${id}`);
   const decide = review["status"] === "pending"
     ? `<div class="card">${postForm(`/app/reviews/${id}/decide`, csrf, hidden("decision", "yes"), "Yes, make this change")}${postForm(`/app/reviews/${id}/decide`, csrf, hidden("decision", "no"), "No, drop it")}<p class="hint">A yes is carried out on the curator's next run.</p></div>`
-    : card(`<p>Decided: ${esc(review["status"])}.</p>`);
+    : card(`<p>Decided: ${esc(DECIDED[str(review["status"])] ?? review["status"])}.</p>`);
   const body = card(`<p>From <strong>${esc(item["title"] ?? "an item")}</strong> (${esc(item["source"])}, ${esc(when(item["received_at"]))}).</p>
 <p>Why it waits: ${esc(list(review["reasons"]).join("; ") || "a person's yes is needed")}.</p>
 <p class="hint">Text from mail, meetings and files is quoted source data. Check it says what the source says.</p>`) +
@@ -319,5 +327,6 @@ export function makeOwnerRoutes(use: () => ScreenDeps): Hono {
   addDuplicateRoutes(app, h);
   addTodoRoutes(app, h);
   addTicketRoutes(app, h);
+  addGuideRoutes(app, h);
   return app;
 }
