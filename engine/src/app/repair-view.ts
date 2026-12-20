@@ -13,7 +13,7 @@ const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => (typeof 
 
 export type Prefill = { readonly page: string; readonly item: string; readonly meeting: string };
 
-const SCOPE_HINT = "Where the lesson applies: a drawer id such as projects or people, all for every page, or none when the input was bad, not the curator.";
+const SCOPE_HINT = "Where the lesson applies: a shelf id such as projects or people, all for every page, or none when the input was bad, not the curator.";
 
 /** One text field; `form` keeps ids unique when two forms share a field name. */
 function field(form: string, name: string, label: string, value = "", extra = ""): string {
@@ -41,7 +41,7 @@ export function rulesCard(rules: readonly Row[], csrf: string): string {
 
 function teachFieldsScopeOnly(): string {
   return field("rule", "rule_scope", "Which pages", "", ' pattern="all|[a-z][a-z0-9\\-]{0,39}" required') +
-    '<p class="hint">A drawer id such as projects or people, or all for every page.</p>';
+    '<p class="hint">A shelf id such as projects or people, or all for every page.</p>';
 }
 
 export function repairForms(csrf: string, pre: Prefill): string {

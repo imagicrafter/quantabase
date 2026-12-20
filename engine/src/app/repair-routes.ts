@@ -76,7 +76,7 @@ const rebuildItem: Handler = async (c, me, deps, store) => {
   const item = idIn(s.form["item_id"]);
   const teach = teachOf(s.form, true);
   const code = codeOf(s.form);
-  if (!item || !teach || code === false) return refuse(c, "Give the item's id, what was wrong (3 to 300 characters) and where it applies (a drawer id, all or none).");
+  if (!item || !teach || code === false) return refuse(c, "Give the item's id, what was wrong (3 to 300 characters) and where it applies (a shelf id, all or none).");
   const result = await store.rebuildItem(me.email, item, teach.reason, teach.scope, code);
   if (result.status === "applied") logger.info({ rule_scope: teach.scope }, "app: item rebuilt");
   return answer(c, me, deps, "/setup/repair/item", { item_id: item, reason: teach.reason, rule_scope: teach.scope }, result);
@@ -91,7 +91,7 @@ const refetchMeeting: Handler = async (c, me, deps, store) => {
   const teach = teachOf(s.form, true);
   const code = codeOf(s.form);
   if (!MEETING.test(meeting) || account === "" || !teach || code === false) {
-    return refuse(c, "Give the meeting id as Fireflies gives it, what was wrong and where it applies (a drawer id, all or none).");
+    return refuse(c, "Give the meeting id as Fireflies gives it, what was wrong and where it applies (a shelf id, all or none).");
   }
   const result = await store.refetchMeeting(me.email, meeting, account, teach.reason, teach.scope, code);
   if (result.status === "applied") logger.info({ rule_scope: teach.scope }, "app: meeting fetched again");
@@ -120,7 +120,7 @@ const addRule: Handler = async (c, me, deps, store) => {
   if (!s.ok) return s.response;
   const teach = teachOf(s.form, false);
   const code = codeOf(s.form);
-  if (!teach || code === false) return refuse(c, "A rule is 3 to 300 characters, for a drawer id or all.");
+  if (!teach || code === false) return refuse(c, "A rule is 3 to 300 characters, for a shelf id or all.");
   const result = await store.addRule(me.email, teach.reason, teach.scope, code);
   return answer(c, me, deps, "/setup/repair/rule/add", { rule: teach.reason, rule_scope: teach.scope }, result);
 };

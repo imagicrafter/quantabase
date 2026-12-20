@@ -549,7 +549,7 @@ h2.section { margin: 28px 0 10px; }
 .row-actions form.inline { margin: 0; }
 button.quiet {
   margin: 0; padding: 3px 10px; border: 1px solid var(--line); border-radius: 8px;
-  background: var(--bg-card); color: var(--ink); font-size: 0.82rem; font-weight: 500;
+  background: var(--bg-card); color: var(--ink); font-size: 0.82rem; font-weight: 500; white-space: nowrap;
 }
 button.quiet:hover { border-color: var(--line-strong); filter: none; }
 button.quiet.warn { color: var(--warn); border-color: var(--warn); }
