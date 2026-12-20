@@ -48,7 +48,7 @@ export function guideBody(md: string | null): string {
     : `<div class="card guide">${renderMarkdown(plainOtherLinks(md))}</div>`;
 }
 
-const guide: Handler = async (c, _me, _deps) => sendPage(c, 200, appLayout("app", "/app/guide", "Guide", guideBody(readGuide())));
+const guide: Handler = async (c) => sendPage(c, 200, appLayout("app", "/app/guide", "Guide", guideBody(readGuide())));
 
 export function addGuideRoutes(app: Hono, h: (handler: Handler) => (c: Context) => Promise<Response>): void {
   app.get("/guide", h(guide));

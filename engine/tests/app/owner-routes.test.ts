@@ -67,7 +67,7 @@ describe("the review queue", () => {
     const html = await res.text();
     expect(html).toContain("+ - second &lt;script&gt;");
     expect(html).not.toContain("<script>");
-    expect(html).toMatch(/<td>stage<\/td><td>lead<\/td><td>won<\/td>/);
+    expect(html).toMatch(/<td>Stage<\/td><td>lead<\/td><td>won<\/td>/);
     expect(html).toContain(`action="/app/reviews/${REVIEW_ID}/decide"`);
     expect(csrfIn(html)).not.toBe("");
   });

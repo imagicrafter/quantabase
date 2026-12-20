@@ -120,6 +120,14 @@ describe("the shared shell", () => {
     }
   });
 
+  it("has a quiet Guide link under the menu, with its own helper line", () => {
+    const html = appLayout("app", "/app", "Home", "");
+    expect(html).toMatch(/<a class="nav-item" href="\/app\/guide">.*?<span>Guide<\/span><\/a>/s);
+    expect(html.indexOf('href="/app/guide"')).toBeGreaterThan(html.indexOf("</nav>"));
+    expect(helperFor("/app/guide")).toMatch(/guide/i);
+    expect(appLayout("app", "/app/guide", "Guide", "")).toMatch(/<a class="nav-item active" href="\/app\/guide" aria-current="page">/);
+  });
+
   it("every menu screen has one plain helper line", () => {
     for (const here of ["/app", "/app/knowledge", "/app/todo", "/app/sources", "/setup/pipeline", "/setup/ledger", "/setup/people", "/setup/timer", "/setup/layouts"]) {
       expect(helperFor(here).length).toBeGreaterThan(10);

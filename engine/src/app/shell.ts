@@ -9,9 +9,9 @@ import { MARK_ADMIN, MARK_TREE, MARK_TREE_END, MARK_USER } from "./chrome.js";
  * main column. Server-rendered, no script, no inline style; one same-origin
  * stylesheet. Addresses are written so the edge's email obfuscation cannot
  * match them (email-guard.ts); the email_off markers stay as a second line.
- * The sidebar is the same everywhere: Home, the Library (Reading room, Find
- * a page, To do, Sources), and for administrators and on /setup the
- * Engine (Pipeline, Costs, Settings > the setup screens).
+ * The sidebar is the same everywhere: Home, the Library (Reading room,
+ * To do, Sources), a quiet Guide link, and for administrators and on /setup
+ * the Engine (Pipeline, Costs, Settings > the setup screens).
  */
 
 export const PRODUCT_NAME = "Quantabase";
