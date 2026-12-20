@@ -17,8 +17,14 @@ export function wikiHref(key: string): string {
   return `/app/open?key=${encodeURIComponent(key.trim().toLowerCase())}`;
 }
 
+/**
+ * Where a [[key]] goes: an address, or null for "show it as plain text". The
+ * default (none given) is the open-by-key address of the person's own page.
+ */
+export type KeyLinker = (key: string) => string | null;
+
 /** Inline marks on ONE line of raw text. Returns HTML. */
-export function inline(raw: string): string {
+export function inline(raw: string, linker?: KeyLinker): string {
   const parts: string[] = [];
   // Tokenise: code spans, wikilinks, markdown links; the rest is plain text.
   const re = /`([^`]+)`|\[\[([^\]|\n]{1,200})(?:\|([^\]\n]{1,200}))?\]\]|\[([^\]\n]{1,300})\]\(([^)\s]{1,2000})\)/g;
@@ -28,7 +34,9 @@ export function inline(raw: string): string {
     if (m[1] !== undefined) parts.push(`<code>${esc(m[1])}</code>`);
     else if (m[2] !== undefined) {
       const key = m[2].trim();
-      parts.push(`<a class="wikilink" href="${esc(wikiHref(key))}">${esc((m[3] ?? key).trim())}</a>`);
+      const label = esc((m[3] ?? key).trim());
+      const href = linker ? linker(key.toLowerCase()) : wikiHref(key);
+      parts.push(href === null ? label : `<a class="wikilink" href="${esc(href)}">${label}</a>`);
     } else if (m[4] !== undefined && m[5] !== undefined) {
       parts.push(
         SAFE_URL.test(m[5])
@@ -52,15 +60,15 @@ function emphasis(html: string): string {
 
 type Block = { readonly kind: "p" | "ul" | "ol" | "quote"; readonly lines: string[] };
 
-export function renderMarkdown(body: string): string {
+export function renderMarkdown(body: string, linker?: KeyLinker): string {
   const out: string[] = [];
   const lines = body.replace(/\r\n/g, "\n").split("\n");
   let block: Block | null = null;
   const flush = () => {
     if (!block) return;
-    if (block.kind === "p") out.push(`<p>${block.lines.map(inline).join("<br>")}</p>`);
-    else if (block.kind === "quote") out.push(`<blockquote>${block.lines.map(inline).join("<br>")}</blockquote>`);
-    else out.push(`<${block.kind}>${block.lines.map((l) => `<li>${inline(l)}</li>`).join("")}</${block.kind}>`);
+    if (block.kind === "p") out.push(`<p>${block.lines.map((l) => inline(l, linker)).join("<br>")}</p>`);
+    else if (block.kind === "quote") out.push(`<blockquote>${block.lines.map((l) => inline(l, linker)).join("<br>")}</blockquote>`);
+    else out.push(`<${block.kind}>${block.lines.map((l) => `<li>${inline(l, linker)}</li>`).join("")}</${block.kind}>`);
     block = null;
   };
   const add = (kind: Block["kind"], text: string) => {
@@ -85,7 +93,7 @@ export function renderMarkdown(body: string): string {
       flush();
       // A page's "# Title" is shown by the screen already: render h1 as h2.
       const level = Math.min(4, Math.max(2, (h[1] ?? "#").length + 1));
-      out.push(`<h${level}>${inline((h[2] ?? "").trim())}</h${level}>`);
+      out.push(`<h${level}>${inline((h[2] ?? "").trim(), linker)}</h${level}>`);
       continue;
     }
     if (/^\s*(?:-{3,}|\*{3,})\s*$/.test(line)) {

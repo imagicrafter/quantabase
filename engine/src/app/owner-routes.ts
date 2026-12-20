@@ -10,6 +10,7 @@ import { appDrawers } from "./knowledge.js";
 import {
   drawerFor, knowledgeDrawer, knowledgeHome, markReviewed, openByKey, pageAddress, pageAlone, pageEdit, pinPage,
 } from "./knowledge-routes.js";
+import { sharedList, sharedPage } from "./shared-routes.js";
 import { editedProperties, MAX_BODY } from "./page-view.js";
 import { sharePage } from "./share-view.js";
 import { unlinkSource } from "./unlink-view.js";
@@ -316,6 +317,8 @@ export function makeOwnerRoutes(use: () => ScreenDeps): Hono {
   app.get("/knowledge", h(knowledgeHome));
   app.get("/knowledge/:drawer", h(knowledgeDrawer));
   app.get("/open", h(openByKey));
+  app.get("/shared", h(sharedList));
+  app.get("/shared/:id", h(sharedPage));
   app.get("/pages", h(pages));
   app.get("/pages/:id", h(pageAlone));
   app.get("/pages/:id/edit", h(pageEdit));

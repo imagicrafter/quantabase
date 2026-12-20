@@ -13,6 +13,7 @@ import { rowsOptionsFor, viewPaneHtml, viewTabsHtml } from "./list-views.js";
 import { checkedState, editFormHtml, pageViewHtml } from "./page-view.js";
 import { AppMissingFunctionError, type DrawerQuery, type Row } from "./store.js";
 import { shareHtml, shareStateOf } from "./share-view.js";
+import { sharedPeople, sharedPartHtml, sharedResultsHtml } from "./shared-view.js";
 import { isViewer } from "./viewer-gate.js";
 
 /**
@@ -59,10 +60,12 @@ export async function drawerFor(deps: ScreenDeps, id: string): Promise<{ all: re
 
 export const knowledgeHome: Handler = async (c, me, deps) => {
   const q = (c.req.query("q") ?? "").trim().slice(0, 100);
-  const [drawers, tree, found] = await Promise.all([
+  const [drawers, tree, found, sharedTree] = await Promise.all([
     appDrawers(deps.store),
     deps.store.knowledgeTree(me.email),
     q ? deps.store.pages(me.email, q) : Promise.resolve(null),
+    // null on an old database (no 0111) or a failure: the part is simply not shown.
+    deps.store.sharedTree ? deps.store.sharedTree(me.email).catch(() => null) : Promise.resolve(null),
   ]);
   const counts = object(tree["counts"]);
   const shelves = [
@@ -70,9 +73,15 @@ export const knowledgeHome: Handler = async (c, me, deps) => {
     ...Object.keys(counts).filter((k) => DRAWER_ID.test(k) && !drawers.some((d) => d.id === k)).map((k) => ({ id: k, label: k, count: Number(counts[k]) })),
   ];
   const links = (v: unknown): PageLink[] => (Array.isArray(v) ? v.map((r) => ({ id: str(object(r)["id"]), title: str(object(r)["title"]), drawer: str(object(r)["drawer"]) })).filter((l) => UUID.test(l.id)) : []);
-  const body = found !== null ? resultsHtml(q, found, shelves, deps.timeZone) : homeHtml(ASK_CLAUDE, shelves, links(tree["pinned"]), links(tree["recent"]));
-  const viewerLine = isViewer(me.who) ? `<p class="hint">Pages shared with you appear here.</p>` : "";
-  return show(c, "/app/knowledge", "Reading room", body + viewerLine);
+  // One more call only when something is shared (the shared tree says so); never one per page.
+  const hasShared = sharedPeople(sharedTree).length > 0;
+  const sharedFound = q && hasShared && deps.store.sharedPages
+    ? await deps.store.sharedPages(me.email, { owner: null, topic: null, query: q, sort: "updated", offset: 0, limit: 10 }).catch(() => null)
+    : null;
+  const body = found !== null
+    ? resultsHtml(q, found, shelves, deps.timeZone) + (sharedFound ? sharedResultsHtml(q, sharedFound, deps.timeZone) : "")
+    : homeHtml(ASK_CLAUDE, shelves, links(tree["pinned"]), links(tree["recent"])) + sharedPartHtml(sharedTree, isViewer(me.who));
+  return show(c, "/app/knowledge", "Reading room", body);
 };
 
 // ── one drawer: list pane + viewer pane ─────────────────────────────────────
