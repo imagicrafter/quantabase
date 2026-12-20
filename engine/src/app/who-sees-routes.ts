@@ -4,7 +4,7 @@ import { sendMessage } from "./html.js";
 import { AppMissingFunctionError, type Row } from "./store.js";
 import { page, type Handler, type SettingsDeps } from "./settings-routes.js";
 import {
-  CHANGES_SIZE, PAGE_SIZE, WHO_SEES_HOME, changesHtml, personHtml, personPicker, personTopicsHtml, teamHtml, topicHtml,
+  CHANGES_SIZE, PAGE_SIZE, WHO_SEES_HOME, changesHtml, oldRuleWords, personHtml, personPicker, personTopicsHtml, teamHtml, topicHtml,
 } from "./who-sees-view.js";
 import { card } from "./html.js";
 
@@ -31,6 +31,12 @@ function methods(deps: SettingsDeps) {
   return { sharingMatrix, sharingPerson, sharingSeeAs, sharingChanges };
 }
 
+/** The screen's words follow the database's rule: a database from before 0115 keeps the words of the old rule. */
+async function show(c: Context, deps: SettingsDeps, body: string): Promise<Response> {
+  const byGrant = await (deps.store.adminReadsByGrant?.() ?? Promise.resolve(false)).catch(() => false);
+  return page(c, WHO_SEES_HOME, "Who sees what", byGrant ? body : oldRuleWords(body));
+}
+
 const notFound = (c: Context) => sendMessage(c, "setup", 404, "Not found", "There is no such person or topic.");
 
 const personScreen: Handler = async (c, me, deps) => {
@@ -41,7 +47,7 @@ const personScreen: Handler = async (c, me, deps) => {
   const query = (c.req.query("q") ?? "").trim().slice(0, 100);
   const who = (view["person"] ?? {}) as Row;
   const found = query && who["active"] !== false ? await m.sharingSeeAs(me.email, id, query) : null;
-  return page(c, WHO_SEES_HOME, "Who sees what", personHtml({ csrf: csrfFor(me, deps), view, query, found }));
+  return show(c, deps, personHtml({ csrf: csrfFor(me, deps), view, query, found }));
 };
 
 const topicScreen: Handler = async (c, me, deps) => {
@@ -52,7 +58,7 @@ const topicScreen: Handler = async (c, me, deps) => {
   const result = await m.sharingMatrix(me.email, "team", slug, PAGE_SIZE, (pageNo - 1) * PAGE_SIZE);
   const topic = (Array.isArray(result["topics"]) ? (result["topics"] as Row[]) : [])[0];
   if (!topic) return notFound(c);
-  return page(c, WHO_SEES_HOME, "Who sees what", topicHtml(topic, csrfFor(me, deps), pageNo));
+  return show(c, deps, topicHtml(topic, csrfFor(me, deps), pageNo));
 };
 
 const home: Handler = async (c, me, deps) => {
@@ -73,7 +79,7 @@ const home: Handler = async (c, me, deps) => {
     teamHtml({ csrf: csrfFor(me, deps), team, pageNo: tp }) +
     personTopicsHtml(person, csrfFor(me, deps), pp) +
     changesHtml(changes, cp);
-  return page(c, WHO_SEES_HOME, "Who sees what", body);
+  return show(c, deps, body);
 };
 
 export function addWhoSeesRoutes(app: Hono, h: (handler: Handler) => (c: Context) => Promise<Response>): void {

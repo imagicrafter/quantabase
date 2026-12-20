@@ -9,6 +9,18 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
+## Unreleased
+
+- **Administrators read only what is shared with them.** On update nothing
+  changes: each administrator is given an explicit grant for every topic they
+  read today, in the same step, so everyone reads exactly what they read before.
+  From then on those grants are ordinary shares: they show on **Settings > Who
+  sees what**, and a topic can be taken away from an administrator with Stop.
+  A new administrator, or a Member made an administrator, reads nothing new.
+  A topic an administrator makes is held by them only; a topic from the config
+  is held by the Engine owner. "Sensitive" topics are now shown as Restricted:
+  they need a second yes to share.
+
 ## 1.0.0 - 2026-12-20
 
 The first full release. It was tried as `1.0.0-rc.15` on `development`; that

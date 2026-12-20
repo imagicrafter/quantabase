@@ -212,7 +212,7 @@ begin
         'select workspace.admin_grant_preview(''admin-a@example.com'', ''rita@example.com'', ''private'', null)', 'KB001');
 
     v := workspace.admin_grant_preview('admin-a@example.com', 'rita@example.com', 'private', true);
-    assert v->>'preview' like '%SENSITIVE%';
+    assert v->>'preview' like '%Restricted%';
     assert pg_temp.raises(format(
         'select workspace.admin_grant_apply(''admin-a@example.com'', ''rita@example.com'', ''private'', false, %L)',
         v->>'confirm_code'), 'KB002'), 'apply without the acknowledgement must fail';

@@ -113,6 +113,8 @@ export type AppStore = {
   readonly leaveSharedTopic?: (email: string, topic: string) => Promise<Row>;
   // "Who sees what" (0114), administrators only. Optional: a database without 0114 has none of them.
   /** Topics down, who reads each (kind "team" or "person"); one topic with its holders paged when a topic is given. */
+  /** 0115: true when administrators read by grant. Absent or refused on an older database. */
+  readonly adminReadsByGrant?: () => Promise<boolean>;
   readonly sharingMatrix?: (email: string, kind: "team" | "person", topic: string | null, limit: number, offset: number) => Promise<Row>;
   /** Everything one person can read, and how. */
   readonly sharingPerson?: (email: string, person: string) => Promise<Row>;
@@ -319,6 +321,7 @@ export const liveStore: AppStore = {
   stopTopicShare: async (email, topic, person) =>
     obj(await rpc("app_my_topic_stop", { p_email: email, p_topic: topic, p_person: person })) ?? {},
   leaveSharedTopic: async (email, topic) => obj(await rpc("app_shared_leave", { p_email: email, p_topic: topic })) ?? {},
+  adminReadsByGrant: async () => (await rpc("engine_admins_read_by_grant", {})) === true,
   sharingMatrix: async (email, kind, topic, limit, offset) =>
     obj(await rpc("app_sharing_matrix", { p_email: email, p_kind: kind, p_topic: topic, p_limit: limit, p_offset: offset })) ?? { total: 0, topics: [], people: [] },
   sharingPerson: async (email, person) => obj(await rpc("app_sharing_person", { p_email: email, p_person: person })) ?? {},

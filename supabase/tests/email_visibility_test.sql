@@ -53,6 +53,9 @@ insert into workspace.access_grants (principal_id, domain)
 select p.id, g.domain
 from (values ('gina', 'consulting'), ('nora', 'properties')) as g(handle, domain)
 join workspace.principals p on p.handle = g.handle;
+-- 0115: administrators read by grant. The state right after the migration: each administrator holds a grant for every plain
+-- topic they read before (the migration's own backfill, run here over the planted data).
+select workspace._admins_keep_reads();
 
 create temp table who (handle text primary key, id uuid, sub text, tok text);
 insert into who

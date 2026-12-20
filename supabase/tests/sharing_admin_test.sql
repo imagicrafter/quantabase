@@ -63,6 +63,8 @@ insert into workspace.engine_settings (id, config) values (true, '{"engine":{"ow
 insert into workspace.access_grants (principal_id, domain)
 select p.id, g.d from (values ('sa-bea', 'sa-team'), ('sa-dan', 'sa-vault'), ('sa-dan', 'sa-team'), ('sa-ona', 'sa-team'), ('sa-ona', 'sa-vault')) g(h, d)
 join workspace.principals p on p.handle = g.h;
+-- 0115: administrators read by grant. The state right after the migration (its own backfill, run over the planted data).
+select workspace._admins_keep_reads();
 
 create or replace function pg_temp.pid(h text) returns uuid language sql as $$ select id from workspace.principals where handle = h; $$;
 create or replace function pg_temp.who(h text) returns workspace.principals language sql as $$ select * from workspace.principals where handle = h; $$;
@@ -134,7 +136,7 @@ begin
     assert (select x->>'via' from jsonb_array_elements((select y->'holders' from jsonb_array_elements(m->'topics') y where y->>'slug' = 'sa-team')) x
             where (x->>'id')::uuid = pg_temp.pid('sa-bea')) = 'grant', 'Bea reads sa-team by a grant row';
     assert (select x->>'via' from jsonb_array_elements((select y->'holders' from jsonb_array_elements(m->'topics') y where y->>'slug' = 'sa-team')) x
-            where (x->>'id')::uuid = pg_temp.pid('sa-ann')) = 'administrator', 'Ann reads the non-sensitive sa-team by the administrator rule, no grant';
+            where (x->>'id')::uuid = pg_temp.pid('sa-ann')) = 'grant', 'Ann reads sa-team by a grant row (kept for her by the migration)';
     assert not exists (select 1 from jsonb_array_elements((select y->'holders' from jsonb_array_elements(m->'topics') y where y->>'slug' = 'sa-vault')) x
                        where (x->>'id')::uuid = pg_temp.pid('sa-ann')), 'Ann does not read the sensitive sa-vault without a grant';
     -- paging

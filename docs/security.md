@@ -763,7 +763,7 @@ enforced in the database, never by the ingest run
 | The dry-run sample is metadata only (addresses, label or channel ids, participants, date); a subject or text is refused at the tool | `report_ingest_candidates` schema, `_src_meta` |
 | Mail suggestions are counts only (addresses, domains, sent / received / threads / replied, last seen, and the owner's yes/no pick), from the owner's own Claude reading headers; any other key is refused; free-mail domains are never stored as a domain; they are never rules until the owner saves them on the rule screen; only the owner reads them, administrators included; the Engine holds no mailbox token | `report_mail_contacts` schema (`sources/mail-contacts.ts`), `source_contacts_report`, `app_source_contacts_get` (0080) |
 | A Fireflies webhook delivery is stored only after its HMAC-SHA256 signature over the raw body checks out under that account's own secret; it then goes through the same rule path as `record_source_item` for that account's owner; the API key and secret live in Supabase Vault, never in a table or a log | `fireflies/route.ts`, `fireflies/signature.ts`, `fireflies_hook_record`, `_source_item_record_for` (0081); see [section 10](#10-the-fireflies-webhook) |
-| Topics are made by administrators only | `app_topic_add` (admin check); `app_source_tag_set` is no longer callable by the service |
+| Topics are made by administrators only, and an administrator reads a topic only through a grant (the maker holds the topic they make; migration 0115 kept each administrator's earlier reach as grants) | `app_topic_add` (admin check, maker's grant); `_resolve_domains_for_principal`; `app_source_tag_set` is no longer callable by the service |
 
 What is left: the provider query is built from the rules to list less, but
 the run could list more; that is harmless (the database drops it) but the
@@ -820,12 +820,11 @@ Every thread carries the owner of the mailbox it came from.
 | Anyone, for a thread with no owner recorded | Nothing |
 
 An administrator has no way round this rule. An administrator sees approved
-mail in the topics an administrator holds, which is every topic that is not
-sensitive, and nothing more. This is a decision, not an accident: once the
-mailbox's owner has approved a thread for a shared topic, the people who
-hold that topic may read it, and an administrator holds every topic that is
-not sensitive. Mail that is unapproved, or in a sensitive topic the
-administrator was not granted by name, stays out of their reach.
+mail in the topics they hold by a grant, and nothing more (since 0115: before it
+an administrator held every topic that was not sensitive). This is a decision,
+not an accident: once the mailbox's owner has approved a thread for a shared
+topic, the people who hold that topic may read it. Mail that is unapproved, or
+in a topic the administrator does not hold, stays out of their reach.
 
 The rule is enforced in the database (`_document_visible`, migrations 0038
 to 0040) for search, `get_document` and `who_knows`, on both the connector

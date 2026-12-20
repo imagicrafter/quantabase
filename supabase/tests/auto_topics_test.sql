@@ -23,6 +23,9 @@ select id, 'at-shared' from workspace.principals where handle = 'at-rita';
 
 delete from workspace.engine_settings where id;
 insert into workspace.engine_settings (id, config) values (true, '{"engine":{"owner":{"email":"ann@quillhaven.example"}}}');
+-- 0115: administrators read by grant. The state a database is in the moment after the migration: the administrators
+-- hold a grant for each plain topic they read before (the migration's own backfill, run here over the planted data).
+select workspace._admins_keep_reads();
 
 create or replace function pg_temp.who(p_handle text) returns workspace.principals language sql as $$
     select * from workspace.principals where handle = p_handle;

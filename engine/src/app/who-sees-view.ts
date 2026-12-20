@@ -60,7 +60,13 @@ function pager(href: (p: number) => string, total: number, size: number, pageNo:
 
 // ── team topics: a table for a small team, one line per topic for a large one ─────────────────────────
 
-const RESTRICTED = "Restricted: administrators do not read this one by default";
+/** 0115: nobody reads a topic by default any more, so "Restricted" only means a second yes is needed to share it. */
+const RESTRICTED = "Restricted: needs a second yes to share";
+/** What a database from before 0115 still means by it: administrators do not read it by default. */
+const RESTRICTED_OLD_RULE = "Restricted: administrators do not read this one by default";
+
+/** The words for a database without 0115 (administrators still read every plain topic there). */
+export const oldRuleWords = (html: string): string => html.split(RESTRICTED).join(RESTRICTED_OLD_RULE);
 const restrictedNote = (t: Row): string => (t["sensitive"] === true ? ` <span class="badge">${RESTRICTED}</span>` : "");
 
 /** Labels that more than one team topic uses: only then is the slug put in a title attribute. */
@@ -254,6 +260,10 @@ export function changeSentence(r: Row): string {
     return `Before the log began, ${r["kind"] === "share" || r["kind"] === "stop" ? `${person} already held ${topic}` : `a page was put into ${topic}`}.`;
   }
   const when = at ? `, ${esc(at)}` : "";
+  // 0115: the grant an administrator was given so that they kept reading what they read before.
+  if (str(r["reason"]) === "kept when administrators began to read by grant") {
+    return `${person} kept reading ${topic}, as administrators began to read by grant${when}.`;
+  }
   switch (str(r["kind"])) {
     case "share": return `${actorPhrase(r)} shared ${topic} with ${person}${when}.`;
     case "stop": return `${actorPhrase(r)} stopped ${person} reading ${topic}${when}.`;

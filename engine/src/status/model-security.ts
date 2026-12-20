@@ -146,7 +146,7 @@ function buildPeople(data: StatusData): PersonRow[] {
                     locked: a.sensitive,
                   },
                 ]
-              : p.role === "administrator" && !a.sensitive
+              : !data.admins_by_grant && p.role === "administrator" && !a.sensitive
                 ? [{ domain: a.domain, kind: "auto" as const, locked: false }]
                 : [],
           )
