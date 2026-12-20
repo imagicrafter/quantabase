@@ -12,9 +12,16 @@ entry says so when updating needs more than the steps in
 ## Unreleased
 
 **Updating:** Force Rebuild and Deploy. If automatic database updates are on,
-the six new updates (migrations 0102 to 0107) are applied by the deploy;
+the seven new updates (migrations 0102 to 0108) are applied by the deploy;
 otherwise apply them on the Database screen.
 
+- **A support login that reads no content (migration 0108).** The support
+  login can now see four more read-only views (tickets, health, version and
+  cost) and add a note to a ticket, and still read nothing a person wrote. A
+  test lists everything the login can reach and fails if any seeded page
+  title, name, topic, file card, note or layout text shows. Runbook:
+  `docs/support-access.md`. Update the database to get the views; nothing
+  else changes before that.
 - **House style note.** On Settings > Layouts, one short note about tone and
   form (600 characters, plain words) that the page writer follows on every
   page. It is kept with the layout history, previewed before it is applied, and

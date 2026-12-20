@@ -428,8 +428,9 @@ A `source_failure` issue closes by itself on that source's next clean run.
   `list_tickets`.
 - `python -m qbe sources list` shows which source is failing.
 - The job's Runtime Logs in the DigitalOcean dashboard show the error.
-- With support access on, a support person reads the same view. See
-  [care-plan.md](care-plan.md).
+- With support access on, a support person reads the same view, and four more
+  that hold no content (health, tickets, version, cost). See
+  [care-plan.md](care-plan.md) and [support-access.md](support-access.md).
 
 ### Acting on it
 
