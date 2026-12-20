@@ -309,4 +309,31 @@ begin
     assert (select position('materialized' in p.prosrc) > 0 from pg_proc p where p.proname = 'app_sharing_matrix'), 'and the pass is materialized';
 end $$;
 
+-- 9. Stop works for a switched-off person: the share must not come back when they are switched on ---------------------------
+do $$
+declare
+    own text := (select v from sa_ctx where k = 'own');
+    pv jsonb;
+    held text[];
+begin
+    insert into workspace.access_grants (principal_id, domain) values (pg_temp.pid('sa-off'), 'sa-team') on conflict do nothing;
+    perform set_config('kbe.own_topic_grant', own, true);
+    insert into workspace.access_grants (principal_id, domain) values (pg_temp.pid('sa-off'), own);
+    perform set_config('kbe.own_topic_grant', '', true);
+    assert not (select active from workspace.principals where handle = 'sa-off'), 'the person is switched off';
+    -- the administrator takes a team topic away from them
+    pv := pg_temp.engj($q$select workspace.admin_revoke_preview('ann@sa.example', 'off@sa.example', 'sa-team')$q$);
+    perform pg_temp.engj(format('select workspace.admin_revoke_apply(%L, %L, %L, %L)', 'ann@sa.example', 'off@sa.example', 'sa-team', pv->>'confirm_code'));
+    assert not exists (select 1 from workspace.access_grants where principal_id = pg_temp.pid('sa-off') and domain = 'sa-team'),
+        'the administrator stopped a switched-off holder';
+    -- the owner takes her own topic away from them
+    perform pg_temp.engj(format('select workspace.app_my_topic_stop(%L, %L, %L)', 'ona@sa.example', own, pg_temp.pid('sa-off')));
+    assert not exists (select 1 from workspace.access_grants where principal_id = pg_temp.pid('sa-off') and domain = own),
+        'the owner stopped a switched-off holder';
+    -- switched on again, they read neither
+    update workspace.principals set active = true where handle = 'sa-off';
+    held := workspace._resolve_domains_for_principal(pg_temp.who('sa-off'));
+    assert not ('sa-team' = any (held)) and not (own = any (held)), 'switched on again: they read neither topic';
+end $$;
+
 rollback;

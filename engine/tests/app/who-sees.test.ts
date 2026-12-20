@@ -110,18 +110,29 @@ describe("Who sees what", () => {
     expect(html).toContain("<table>");
     expect(html).toContain("reads (administrator)");
     // Bea's grant has Stop; Ann's administrator rule has none; empty cells have Share
-    // Bea's team grant and Dan's share of a person's topic; Ann (administrator rule) and the owner have none
-    expect(html.match(/name="action" value="revoke"/g)?.length).toBe(2);
+    // Bea's team grant, Off Person's grant (folded part) and Dan's share of a person's topic; Ann (administrator rule) and the owner have none
+    expect(html.match(/name="action" value="revoke"/g)?.length).toBe(3);
     expect(shown(html)).toContain('name="email" value="bea@example.com"');
     expect(html.match(/name="action" value="grant"/g)?.length).toBeGreaterThanOrEqual(4);
     expect(html).toContain('name="from" value="sharing"');
-    // a sensitive topic's Share asks for the extra yes
+    // a restricted topic's Share asks for the extra yes, in plain words; the word "sensitive" is not on the screen
     expect(html).toContain('name="sensitive_ack"');
+    expect(html).toContain("Yes, give this restricted topic");
+    expect(html).toContain("Restricted: administrators do not read this one by default");
+    expect(html).not.toMatch(/sensitive:|>sensitive</i);
+    // topics are named by label, never by slug
+    expect(html).not.toContain("Clients (clients)");
+    expect(html).not.toContain("(clients)");
+    expect(html).not.toContain("(vault)");
     // names are escaped
     expect(html).toContain("Dan &lt;Dole&gt;");
     expect(html).not.toContain("Dan <Dole>");
     // switched-off people sit in a folded part
     expect(html).toContain("<details><summary>Switched-off people who still hold a topic (1)");
+    // Stop works for a switched-off holder: it is in the folded part
+    const folded = html.slice(html.indexOf("<details><summary>Switched-off"));
+    expect(folded).toContain('name="action" value="revoke"');
+    expect(shown(folded)).toContain('name="email" value="off@example.com"');
   });
 
   it("shows a topic that belongs to a person by owner and holders only, no name, no slug, owner has no Stop", async () => {
@@ -146,10 +157,22 @@ describe("Who sees what", () => {
     expect(html).toContain("more than 12 people");
   });
 
+  it("shows a slug only in a title, and only when two team topics share a label", async () => {
+    const dup = (slug: string): Row => ({ slug, label: "Deals", sensitive: false, holders_total: 0, holders: [] });
+    const team: Row = { ...TEAM, topics: [dup("deals-a"), dup("deals-b"), TEAM["topics"] ? (TEAM["topics"] as Row[])[0]! : dup("x")] };
+    const html = await text(await world({ team }).http.get("/setup/sharing", ASSERT.owner));
+    expect(html).toContain('<span title="deals-a">Deals</span>');
+    expect(html).toContain('<span title="deals-b">Deals</span>');
+    expect(html).not.toContain('title="clients"');
+    expect(html).not.toContain("(deals-a)");
+  });
+
   it("opens one topic with its holders and a Share by email, and one person with the see-as limit", async () => {
     const w = world();
     const topic = await text(await w.http.get("/setup/sharing?topic=clients", ASSERT.owner));
     expect(topic).toContain("Give it to (email)");
+    expect(shown(topic)).toContain('name="email" value="off@example.com"');
+    expect(topic).not.toContain("(clients)");
     expect(topic).toContain('name="topic" value="clients"');
     const p = await text(await w.http.get(`/setup/sharing?person=${BEA}&q=plan`, ASSERT.owner));
     expect(p).toContain("Shows only pages you can open yourself too");

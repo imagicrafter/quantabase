@@ -46,7 +46,7 @@ export function stopForm(csrf: string, email: string, topic: string, label = "St
 }
 
 export function shareForm(csrf: string, email: string, topic: string, sensitive: boolean): string {
-  const ack = sensitive ? '<label class="hint"><input type="checkbox" name="sensitive_ack" value="yes"> sensitive: I mean it</label>' : "";
+  const ack = sensitive ? '<label class="hint"><input type="checkbox" name="sensitive_ack" value="yes"> Yes, give this restricted topic</label>' : "";
   return `<form method="post" action="/setup/people/change" class="inline">${hidden("csrf", csrf)}${hidden("action", "grant")}${hidden("email", email)}${hidden("topic", topic)}${hidden("from", "sharing")}${ack}<button type="submit" class="secondary">Share</button></form>`;
 }
 
@@ -60,9 +60,26 @@ function pager(href: (p: number) => string, total: number, size: number, pageNo:
 
 // ── team topics: a table for a small team, one line per topic for a large one ─────────────────────────
 
-function teamLabel(t: Row): string {
+const RESTRICTED = "Restricted: administrators do not read this one by default";
+const restrictedNote = (t: Row): string => (t["sensitive"] === true ? ` <span class="badge">${RESTRICTED}</span>` : "");
+
+/** Labels that more than one team topic uses: only then is the slug put in a title attribute. */
+function sharedLabels(topics: readonly Row[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const twice = new Set<string>();
+  for (const t of topics) {
+    const l = str(t["label"]);
+    if (seen.has(l)) twice.add(l);
+    seen.add(l);
+  }
+  return twice;
+}
+
+/** A team topic by its label, never its slug. A repeated label carries the slug in a title only. */
+function teamLabel(t: Row, twice: ReadonlySet<string> = new Set()): string {
   const label = str(t["label"]);
-  return label && label !== str(t["slug"]) ? `${esc(label)} <span class="hint">(${esc(t["slug"])})</span>` : esc(t["slug"]);
+  if (!label) return esc(t["slug"]);
+  return twice.has(label) ? `<span title="${esc(t["slug"])}">${esc(label)}</span>` : esc(label);
 }
 
 function cell(t: Row, p: Row, csrf: string): string {
@@ -72,31 +89,31 @@ function cell(t: Row, p: Row, csrf: string): string {
   return str(h["via"]) === "grant" ? `${text} ${stopForm(csrf, str(p["email"]), str(t["slug"]))}` : text;
 }
 
-function teamTable(topics: readonly Row[], people: readonly Row[], csrf: string): string {
+function teamTable(topics: readonly Row[], people: readonly Row[], csrf: string, twice: ReadonlySet<string>): string {
   const head = people.map((p) => `<th><a href="${esc(personHref(str(p["id"])))}">${esc(p["name"])}</a>${p["kind"] === "agent" ? ' <span class="hint">agent</span>' : ""}</th>`).join("");
   const body = topics
-    .map((t) => `<tr><th scope="row"><a href="${esc(topicHref(str(t["slug"])))}">${teamLabel(t)}</a>${t["sensitive"] === true ? ' <span class="badge">sensitive</span>' : ""}</th>${people.map((p) => `<td>${cell(t, p, csrf)}</td>`).join("")}</tr>`)
+    .map((t) => `<tr><th scope="row"><a href="${esc(topicHref(str(t["slug"])))}">${teamLabel(t, twice)}</a>${restrictedNote(t)}</th>${people.map((p) => `<td>${cell(t, p, csrf)}</td>`).join("")}</tr>`)
     .join("");
   return `<table><thead><tr><th>Topic</th>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
-function teamLines(topics: readonly Row[]): string {
+function teamLines(topics: readonly Row[], twice: ReadonlySet<string>): string {
   return `<ul class="link-list">${topics
     .map((t) => {
       const names = rowsOf(t["holders"]).slice(0, 3).map((h) => esc(h["name"])).join(", ");
       const more = num(t["holders_total"]) - Math.min(3, rowsOf(t["holders"]).length);
       const tail = more > 0 ? ` <a href="${esc(topicHref(str(t["slug"])))}">+${more} more</a>` : ` <a href="${esc(topicHref(str(t["slug"])))}">open</a>`;
-      return `<li><strong>${teamLabel(t)}</strong>${t["sensitive"] === true ? ' <span class="badge">sensitive</span>' : ""}: ${names || '<span class="hint">nobody</span>'}${tail}</li>`;
+      return `<li><strong>${teamLabel(t, twice)}</strong>${restrictedNote(t)}: ${names || '<span class="hint">nobody</span>'}${tail}</li>`;
     })
     .join("")}</ul>`;
 }
 
 /** Switched-off people who still hold a team topic (a closed part: no script). */
-function switchedOff(topics: readonly Row[]): string {
+function switchedOff(topics: readonly Row[], csrf: string, twice: ReadonlySet<string>): string {
   const lines = topics
     .map((t) => ({ t, off: rowsOf(t["holders"]).filter((h) => h["active"] === false) }))
     .filter((x) => x.off.length > 0)
-    .map((x) => `<li>${teamLabel(x.t)}: ${x.off.map((h) => esc(h["name"])).join(", ")}</li>`);
+    .map((x) => `<li>${teamLabel(x.t, twice)}: ${x.off.map((h) => `${esc(h["name"])}${str(h["via"]) === "grant" ? ` ${stopForm(csrf, str(h["email"]), str(x.t["slug"]))}` : ""}`).join(", ")}</li>`);
   if (lines.length === 0) return "";
   return `<details><summary>Switched-off people who still hold a topic (${lines.length})</summary><ul>${lines.join("")}</ul></details>`;
 }
@@ -112,14 +129,15 @@ export function teamHtml(s: TeamScreen): string {
   const people = rowsOf(s.team["people"]);
   const total = num(s.team["total"]);
   const small = num(s.team["people_total"]) <= TABLE_UP_TO;
+  const twice = sharedLabels(topics);
   const active = topics.map((t) => ({ ...t, holders: rowsOf(t["holders"]).filter((h) => h["active"] !== false) }));
   const inner = topics.length === 0
     ? '<p class="empty">No team topics yet.</p>'
-    : small ? teamTable(active, people, s.csrf) : teamLines(active);
+    : small ? teamTable(active, people, s.csrf, twice) : teamLines(active, twice);
   const how = small
     ? "A cell says how the person reads the topic. Stop takes away a grant; Share gives the topic."
     : `This Engine has more than ${TABLE_UP_TO} people, so each topic is one line. Open a topic to see everyone and to Stop or Share.`;
-  return card(`<h2>Team topics</h2><p class="hint">${esc(how)}</p>${inner}${pager((p) => `${WHO_SEES_HOME}?tp=${p}`, total, PAGE_SIZE, s.pageNo)}${switchedOff(topics)}`);
+  return card(`<h2>Team topics</h2><p class="hint">${esc(how)}</p>${inner}${pager((p) => `${WHO_SEES_HOME}?tp=${p}`, total, PAGE_SIZE, s.pageNo)}${switchedOff(topics, s.csrf, twice)}`);
 }
 
 // ── topics that belong to a person ─────────────────────────────────────────────────────────────────────
@@ -169,7 +187,7 @@ function personRow(t: Row, who: Row, csrf: string): string {
     const since = t["since"] ? ` · since ${esc(day(t["since"]))}` : "";
     return `<li>${t["own"] === true ? "Their own topic" : `A topic of ${esc(t["owner_name"] ?? "a member")}`}${since} ${stop}</li>`;
   }
-  return `<li>${teamLabel(t)} <span class="hint">${esc(viaText(t["via"]))}</span> ${stop}</li>`;
+  return `<li>${teamLabel(t)}${restrictedNote(t)} <span class="hint">${esc(viaText(t["via"]))}</span> ${stop}</li>`;
 }
 
 export function personHtml(s: PersonScreen): string {
@@ -199,10 +217,10 @@ function seeAsRows(rows: readonly Row[]): string {
 export function topicHtml(t: Row, csrf: string, pageNo: number): string {
   const holders = rowsOf(t["holders"]);
   const rows = holders
-    .map((h) => `<li><a href="${esc(personHref(str(h["id"])))}">${esc(h["name"])}</a> <span class="hint">${esc(viaText(h["via"]))}${h["active"] === false ? ", switched off" : ""}</span> ${str(h["via"]) === "grant" && h["active"] !== false ? stopForm(csrf, str(h["email"]), str(t["slug"])) : ""}</li>`)
+    .map((h) => `<li><a href="${esc(personHref(str(h["id"])))}">${esc(h["name"])}</a> <span class="hint">${esc(viaText(h["via"]))}${h["active"] === false ? ", switched off" : ""}</span> ${str(h["via"]) === "grant" ? stopForm(csrf, str(h["email"]), str(t["slug"])) : ""}</li>`)
     .join("");
-  const give = `<form method="post" action="/setup/people/change">${hidden("csrf", csrf)}${hidden("action", "grant")}${hidden("topic", str(t["slug"]))}${hidden("from", "sharing")}<label for="give_email">Give it to (email)</label> <input type="email" id="give_email" name="email" required maxlength="254">${t["sensitive"] === true ? ' <label class="hint"><input type="checkbox" name="sensitive_ack" value="yes"> sensitive: I mean it</label>' : ""} <button type="submit" class="secondary">Share</button></form>`;
-  return card(`<h2>${teamLabel(t)}</h2><p class="hint">${num(t["holders_total"])} ${num(t["holders_total"]) === 1 ? "person reads" : "people read"} this topic.</p><ul class="link-list">${rows}</ul>${pager((p) => topicHref(str(t["slug"]), p), num(t["holders_total"]), PAGE_SIZE, pageNo)}${give}<p><a href="${WHO_SEES_HOME}">Back to Who sees what</a></p>`);
+  const give = `<form method="post" action="/setup/people/change">${hidden("csrf", csrf)}${hidden("action", "grant")}${hidden("topic", str(t["slug"]))}${hidden("from", "sharing")}<label for="give_email">Give it to (email)</label> <input type="email" id="give_email" name="email" required maxlength="254">${t["sensitive"] === true ? ' <label class="hint"><input type="checkbox" name="sensitive_ack" value="yes"> Yes, give this restricted topic</label>' : ""} <button type="submit" class="secondary">Share</button></form>`;
+  return card(`<h2>${teamLabel(t)}</h2>${t["sensitive"] === true ? `<p class="hint">${RESTRICTED}.</p>` : ""}<p class="hint">${num(t["holders_total"])} ${num(t["holders_total"]) === 1 ? "person reads" : "people read"} this topic.</p><ul class="link-list">${rows}</ul>${pager((p) => topicHref(str(t["slug"]), p), num(t["holders_total"]), PAGE_SIZE, pageNo)}${give}<p><a href="${WHO_SEES_HOME}">Back to Who sees what</a></p>`);
 }
 
 // ── recent changes, as sentences ────────────────────────────────────────────────────────────────────────────
