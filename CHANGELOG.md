@@ -4,7 +4,7 @@ All notable changes to Quantabase are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-To update a running Engine, open **Staff & settings > Updates**: it shows
+To update a running Engine, open **Settings > Updates**: it shows
 the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
@@ -15,6 +15,13 @@ entry says so when updating needs more than the steps in
 the eight new updates (migrations 0102 to 0109) are applied by the deploy;
 otherwise apply them on the Database screen.
 
+- **A guide for a person with no training.** `docs/guide.md` is a short
+  "Using your Quantabase": find, read, check and change a page, what needs you,
+  and one short part each for Costs, the backup light, Layouts, Agents and the
+  support login. The app serves it at **Guide** (a quiet link under the menu),
+  behind sign-in, and the image now carries the file. A test keeps its words
+  and the labels it quotes true to the screens. Words fixed to match the
+  screens: shelf, Costs, Settings, Checked. No database update.
 - **An Agents screen (migration 0109).** Settings > Agents lists every
   software agent that can reach this Engine: what it may read, when it last
   called and who answers for it, with a one-click **Switch off** (its next call

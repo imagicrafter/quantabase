@@ -191,7 +191,7 @@ Setup's Cloudflare step attaches an "agents" rule to the Engine's
 application that lets any service token of your account past Cloudflare; the
 Engine then refuses every token that is not an active agent login here. An
 Engine set up before this rule existed gets it by running the Cloudflare step
-again (**Staff & settings > Sign-in**). To stop an agent, switch it off on the
+again (**Settings > Sign-in**). To stop an agent, switch it off on the
 Agents screen; to end it for good, also delete its token in Cloudflare. (The
 older way, deactivating `<handle>@agent.invalid`, still works.) Before the
 database update that brings the Agents screen (migration 0109) the screen says

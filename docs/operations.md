@@ -113,7 +113,7 @@ update workspace.curator_settings set consensus = true;    -- back to consensus 
 `engine/src/curator/prices.ts`: DigitalOcean list prices
 (docs.digitalocean.com/products/inference/details/pricing/, read 2026-11-22).
 Engine > Pipeline shows the cost this month and per item
-(`app_curator_cost`), and Engine > Ledger the spend by day and role
+(`app_curator_cost`), and Engine > Costs the spend by day and role
 (`app_ledger`, 0071; the Cataloguer's summaries are their own line and bar
 from 0075, from the run stat `usd_summaries`). The DigitalOcean invoice is the final word; when a
 price changes, change the table.
@@ -125,9 +125,9 @@ price changes, change the table.
 | `anthropic-claude-5.5-haiku` (over 100k input) | 0.50 | 2.50 | 0.05 | 0.625 |
 | `anthropic-claude-sonnet-5.5` | 2.00 | 10.00 | 0.20 | 2.50 |
 
-**Pipeline and Ledger (0071).** Engine > Pipeline (`/setup/pipeline`; the
+**Pipeline and Costs (0071).** Engine > Pipeline (`/setup/pipeline`; the
 old `/setup/indexing` redirects there) draws the curator as a publishing
-line and holds a few safe choices; Engine > Ledger (`/setup/ledger`) shows
+line and holds a few safe choices; Engine > Costs (`/setup/ledger`) shows
 this month's spend, the month-end projection and a budget (default $25).
 Administrators read both; only the Engine owner changes a choice, and the
 database checks the owner and the value again (`app_pipeline_set`). Every
@@ -234,7 +234,7 @@ Check it: `select ref, kind, status, cleared_at from workspace.pipeline_tickets 
 the prompt, never a failure.
 
 With consensus on, the strong model (migration 0067) is asked only where judgement matters: a
-new page in, or an update to a page in, a drawer marked `judgement: high` in
+new page in, or an update to a page in, a shelf marked `judgement: high` in
 the templates (base: concepts, decisions, research, playbooks); an item whose
 consensus runs were uncertain; and an item whose two primary runs agreed on
 less than the templates' `low_agreement` share of their decisions (default
@@ -274,7 +274,7 @@ update workspace.curator_settings
 ```
 
 The same run also starts the nightly look-alike check once a day
-(`curator_duplicates_scan`): pages in the same drawer and topics that share an
+(`curator_duplicates_scan`): pages in the same shelf and topics that share an
 address or domain, a name, or a very similar summary go on each owner's
 **Possible duplicates** list (`/app/duplicates`). Nothing is merged unless the
 owner presses Merge there.
@@ -447,7 +447,7 @@ A `source_failure` issue closes by itself on that source's next clean run.
 Every Engine builds from the same public repository, branch `stable`. A fix
 reaches an Engine when its app is deployed again.
 
-**The Updates screen** (**Staff & settings > Updates**, `/setup/updates`,
+**The Updates screen** (**Settings > Updates**, `/setup/updates`,
 administrators) shows the version this Engine runs, the newest release on
 the public repository's `stable` branch (`QB_RELEASE_REPO`, default
 `imagicrafter/quantabase`; `VERSION` and `CHANGELOG.md` read over HTTPS
@@ -498,7 +498,7 @@ never edit a migration), then deploy again; applied files are not repeated.
 one was still updating: wait, then deploy again.
 
 **Turn it on: Set it up for me (once, two minutes).** In the Engine open
-**Staff & settings > Database** (Health's "Turn them on" link goes there).
+**Settings > Database** (Health's "Turn them on" link goes there).
 Under **Turn on automatic updates**:
 
 1. Make a DigitalOcean API token: **API > Tokens > Generate New Token**,
@@ -553,7 +553,7 @@ database update job").
    - In DigitalOcean: the **Activity** tab, the newest deployment, then the
      **migrate-db** log. It should say `database update: up to date`, or
      `database update: applied N file(s)` with their names.
-   - In the Engine: **Staff & settings > Health** has the row
+   - In the Engine: **Settings > Health** has the row
      **Automatic database updates**, `OK`, "on: the migrate-db job applies
      them before each deploy; nothing is pending". The Updates and Database
      screens say "Automatic database updates: on".
@@ -637,7 +637,7 @@ skips that account on its own (plugin 0.6.0).
 
 **After 0077 (names on pages).** An Engine set up before 0077 stored the
 owner's email as their display name, so pages say "the owner". Open
-**Staff & settings > People**, card **Your name**, and set the name used on
+**Settings > People and topics**, card **Your name**, and set the name used on
 pages (for example your first name). New curation uses it at once; pages
 already written keep their words until you ask Claude to fix them with
 `update_page`.
@@ -694,11 +694,11 @@ What it does not hold is in the database backup only (Supabase backups, above).
 
 The Engine owner can have every page written to one **private** GitHub
 repository each night (`/setup/backup`). The files open as an Obsidian
-vault: one Markdown file per page named by its title, a folder per drawer,
+vault: one Markdown file per page named by its title, a folder per shelf,
 the header as frontmatter (`title`, `aliases`, `description`, `type`, `key`,
-`owner`, `topics`, `status`, `tags`, `related`, `sources`, the drawer's
+`owner`, `topics`, `status`, `tags`, `related`, `sources`, the shelf's
 fields), links written as `[[Title]]`, and a generated `index.md` (pages by
-drawer) and `log.md` (recent changes). A rename is a file move in the same
+shelf) and `log.md` (recent changes). A rename is a file move in the same
 commit.
 
 - **One way.** The database always wins. The whole branch is rewritten from
@@ -839,7 +839,7 @@ python -m qbe pages import ~/path/to/wiki --owner person@example.com --map impor
 ```
 
 The first command only reads the folder and reports: how many pages per
-drawer, the key each gets, which keys fell back (a person page with no
+shelf, the key each gets, which keys fell back (a person page with no
 `email`, an organisation with no `domain` or `website`, a meeting with no id),
 which files are skipped, merged or split into parts and why, how meeting attendees
 link, the `--map` entries, how many pages keep their dates, and which
@@ -847,7 +847,7 @@ frontmatter keys are not carried over. `--json` lists everything. `--apply`
 (after a yes; `--yes` to skip the question) saves them over the direct
 database connection (`KBE_DATABASE_URL`).
 
-- `type` picks the drawer (`person` -> people, `meeting` -> meetings,
+- `type` picks the shelf (`person` -> people, `meeting` -> meetings,
   `company` -> organisations, `retrospective` -> playbooks, ...), else the
   folder name. Files that map to no drawer are skipped and listed (or
   refiled with `--map`).
@@ -873,7 +873,7 @@ database connection (`KBE_DATABASE_URL`).
   transcript, or two files for one meeting combined) becomes linked parts of
   at most 190,000 characters each, cut at line ends. Part 1 keeps the
   page's key, title and fields. Parts 2, 3, ... are "<title> (part 2)" and
-  so on, with a key of their own by the drawer's rule (a meeting part's key
+  so on, with a key of their own by the shelf's rule (a meeting part's key
   is its date and title, never the meeting id, so it cannot merge into part
   1), and the same dates, tags and topics. Each part ends with
   `> Continued in [[key|next title]]` and the next starts with
@@ -881,7 +881,7 @@ database connection (`KBE_DATABASE_URL`).
   page. Joined without those lines, the parts are the original text exactly.
   The dry run lists each one (`notes/Long call.md -> 3 parts`). A backup
   of split parts restores to the same parts (`--from-backup`).
-- **Other frontmatter.** A drawer's own fields are kept (from any entity
+- **Other frontmatter.** A shelf's own fields are kept (from any entity
   template; `company` / `organization` / `org` fill `organisation`).
   `summary` fills an empty `description`, and a meeting's `fireflies_id` is
   kept in its sources as well as its key. Everything else is listed in the
@@ -890,10 +890,10 @@ database connection (`KBE_DATABASE_URL`).
   what is new. Nothing is overwritten. People and organisations are saved
   first, so the meetings that follow can link to them.
 - **Matching an existing page.** A page whose key the person does not
-  hold yet is checked against their other pages in the same drawer: by a
+  hold yet is checked against their other pages in the same shelf: by a
   known address or domain, then by name or alias. A match is reported
   (`matched <file>: <key> is your page <other key> (name)`) and nothing is
-  made. **Meetings are never matched by name.** In any drawer whose
+  made. **Meetings are never matched by name.** In any shelf whose
   template key rule is `source_id` (meetings), a page is the same page only
   under the same key: the meeting id, or for a meeting with no id the same
   date-and-title key. A weekly "Pat / Sam sync-up" with a new meeting id
@@ -942,7 +942,7 @@ create:                            # pages with no wiki file
   title as an alias, and the earliest created and latest updated date. A
   merge into a file that is itself merged, or into itself, is refused.
 - A `create:` entry needs a `name` and a `domain` (or `key` for another
-  drawer). A key already taken by a file is skipped and listed.
+  shelf). A key already taken by a file is skipped and listed.
 - Every problem in the file is listed at once, before anything is read.
 
 ## Server mode (the Python pullers)

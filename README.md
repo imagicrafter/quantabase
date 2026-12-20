@@ -156,6 +156,7 @@ provider's current pricing.
 | | |
 |---|---|
 | [`SETUP.md`](SETUP.md) | One page to skim before you start |
+| [`docs/guide.md`](docs/guide.md) | Using the app, in plain words: start here |
 | [`docs/manual.md`](docs/manual.md) | What the Engine is and how it behaves |
 | [`docs/build-manual.md`](docs/build-manual.md) | The setup, step by step |
 | [`docs/architecture.md`](docs/architecture.md) | The parts and the data flow |

@@ -8,6 +8,9 @@ file is a business template that adds drawers. An Engine uses base plus the
 templates chosen on **Settings > Template**; when two define the same drawer,
 the first one wins.
 
+In the app these are called shelves. The YAML, the tools and the database keep
+the word `drawer`, so this page uses it for the schema.
+
 ## File
 
 ```yaml
@@ -75,9 +78,9 @@ view `active` on projects is refused with the names the drawer has now.
 optional `sort` field (with `desc`) and an optional `filter` field. They run
 in two places:
 
-- **The app.** A drawer screen shows them as tabs after "All pages" (the
+- **The app.** A shelf screen shows them as tabs after "All pages" (the
   name in plain words: `follow_up` is "Follow up"). They list the person's
-  own pages, like the drawer list, up to 500. The database returns at most
+  own pages, like the shelf list, up to 500. The database returns at most
   2000 pages per list; a due list (Follow up) and the To do card ask only
   for pages that hold the date, oldest first, so the most overdue are never
   the ones cut. When the cap is hit the list says so.
