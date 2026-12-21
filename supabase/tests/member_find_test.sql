@@ -166,10 +166,8 @@ begin
     assert v->'blocked'->0->>'reason' = 'It is a private page.', 'private pages are refused and listed with the reason';
     assert jsonb_array_length(v->'others') = 1 and v->'others'->0->>'id' = p1b::text, 'the page built from the same source is listed as a side effect';
     v_exp := array[p1b];
-    -- stale: nothing changes
-    v_p := pg_temp.sh(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L, %L]::uuid[], array[]::uuid[], null)', 'ona@rt.example', s, p1, p2));
-    assert v_p->>'changed' = 'true', 'a stale expected list changes nothing';
-    assert not exists (select 1 from workspace.own_topic_pages), 'still nothing filed';
+    -- nothing is filed before the yes
+    assert not exists (select 1 from workspace.own_topic_pages), 'nothing filed before the yes';
     -- the topic is shared with Dan first, so who says so
     perform pg_temp.sh(format('select workspace.app_my_topic_share_apply(%L, %L, %L, %s)', 'ona@rt.example', s, pg_temp.pid('rt-dan'),
         (pg_temp.sh(format('select workspace.app_my_topic_share_preview(%L, %L, %L)', 'ona@rt.example', s, pg_temp.pid('rt-dan')))->>'readable_total')));
@@ -181,9 +179,10 @@ begin
     assert (v_p->>'shared')::int = 2 and jsonb_array_length(v_p->'failed') = 1, 'two shared, the private page listed as failed: ' || v_p::text;
     assert (select topics = array[]::text[] from workspace.pages where id = p1), 'a sourced page: pages.topics untouched';
     assert (select s = any (topics) and s = any (share_topics) from workspace.pages where id = p2), 'a page with no source: shared by its hand topic';
-    assert exists (select 1 from workspace.own_topic_pages w where w.page_id = p1 and w.topic = s), 'a sourced page is a member by a row';
+    assert exists (select 1 from workspace.own_topic_pages w where w.page_id = p1 and w.topic = s and w.how = 'yes'), 'a sourced page has a yes row';
     assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', p1, 'p1.example') and pg_temp.reads('sub-rt-dan', 'dan@rt.example', p2, 'p2.example'), 'Dan reads both';
-    assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', p1b, 'p1b.example'), 'and the side-effect page (the owner saw it listed and agreed)';
+    assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', p1b, 'p1b.example'), 'the side-effect page is NOT opened: it has no yes, it waits';
+    assert exists (select 1 from workspace.own_topic_pages w where w.page_id = p1b and w.topic = s and w.how = 'waiting'), 'it is listed as waiting for its own yes';
     assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', p3, 'p3.example'), 'but never the private page';
     assert not exists (select 1 from workspace.member_topic_finds), 'the find is gone after the yes';
     assert (select count(*) from workspace.share_log l where l.kind = 'page_in' and l.page_id = p2) = 1, 'one page_in row for the hand page';
@@ -283,6 +282,17 @@ begin
     v := pg_temp.sh(format('select workspace.app_ledger(%L)', 'eng@rt.example'));
     assert (select sum((x->>'members_usd')::numeric) from jsonb_array_elements(v->'days') x) = 0.25, 'the members line: ' || (v->'days')::text;
     assert (select sum((x->>'other_usd')::numeric) from jsonb_array_elements(v->'days') x) = 0.75, 'other excludes it';
+end $$;
+
+-- The invariant (0117): no page has an own-topic slug in share_topics without a hand topic or a 'yes' row.
+do $$
+begin
+    assert not exists (
+        select 1 from workspace.pages p cross join lateral unnest(p.share_topics) t
+        where exists (select 1 from workspace.own_topics o where o.slug = t)
+          and not (t = any (p.hand_topics))
+          and not exists (select 1 from workspace.own_topic_pages x where x.page_id = p.id and x.topic = t and x.how = 'yes')),
+        'invariant: an own slug is in share_topics without the owner''s yes';
 end $$;
 
 rollback;

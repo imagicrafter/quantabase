@@ -15,9 +15,10 @@ CHANGED: dict[str, list[tuple[str, str]]] = {
         (
             "        array(select t from unnest(case when cardinality(v_item.topics) > 0 then v_item.topics\n"
             "                                        else v_item.auto_topics end) t",
-            "        array(select t from unnest(case when cardinality(workspace._without_own_topics(v_item.topics)) > 0\n"
-            "                                        then v_item.topics\n"
-            "                                        else v_item.auto_topics || v_item.topics end) t",
+            "        array(select t from unnest(workspace._without_own_topics(\n"
+            "                                  case when cardinality(workspace._without_own_topics(v_item.topics)) > 0\n"
+            "                                       then v_item.topics\n"
+            "                                       else v_item.auto_topics || v_item.topics end)) t",
         )
     ],
     "_curator_item_auto": [
@@ -30,23 +31,63 @@ CHANGED: dict[str, list[tuple[str, str]]] = {
         (
             "    select p_page_topics = p_allowed\n"
             "        or (p_auto and p_page_topics <@ p_allowed\n"
-            "            and (cardinality(p_page_topics) > 0",
-            "    select workspace._without_own_topics(p_page_topics) = workspace._without_own_topics(p_allowed)\n"
-            "        or (p_auto and workspace._without_own_topics(p_page_topics) <@ workspace._without_own_topics(p_allowed)\n"
-            "            and (cardinality(workspace._without_own_topics(p_page_topics)) > 0",
+            "            and (cardinality(p_page_topics) > 0\n"
+            "                 or not exists (select 1 from workspace.topic_catalogue c\n"
+            "                                where c.personal and c.slug = any (p_allowed))));",
+            "    select case when p_page_topics is null or p_allowed is null\n"
+            "                then p_page_topics = p_allowed\n"
+            "                     or (p_auto and p_page_topics <@ p_allowed\n"
+            "                         and (cardinality(p_page_topics) > 0\n"
+            "                              or not exists (select 1 from workspace.topic_catalogue c\n"
+            "                                             where c.personal and c.slug = any (p_allowed))))\n"
+            "                else workspace._without_own_topics(p_page_topics) = workspace._without_own_topics(p_allowed)\n"
+            "                     or (p_auto and workspace._without_own_topics(p_page_topics) <@ workspace._without_own_topics(p_allowed)\n"
+            "                         and (cardinality(workspace._without_own_topics(p_page_topics)) > 0\n"
+            "                              or not exists (select 1 from workspace.topic_catalogue c\n"
+            "                                             where c.personal and c.slug = any (p_allowed))))\n"
+            "           end;",
         )
     ],
     "curator_page_save": [
+        ("    v_pending boolean;\nbegin", "    v_pending boolean;\n    v_raw     text[];\nbegin"),
         (
-            "select * into v_saved from workspace._page_save_as(v_owner, v_allowed, p_page, p_expected_hash, true);",
-            "select * into v_saved from workspace._page_save_as(v_owner, v_allowed || workspace._own_topics_in(v_topics, v_owner), p_page, p_expected_hash, true);",
-        )
+            "                      order by 1);\n    v_pending :=",
+            "                      order by 1);\n"
+            "    -- 0117: an own topic is a label. The page is written without own slugs; an item that carries only\n"
+            "    -- own tags and was filed automatically writes its automatic topics.\n"
+            "    v_raw := v_topics;\n"
+            "    v_topics := workspace._without_own_topics(v_topics);\n"
+            "    if cardinality(v_topics) = 0 and cardinality(v_raw) > 0 and v_auto then\n"
+            "        v_topics := v_allowed;\n"
+            "    end if;\n"
+            "    if v_topics is distinct from v_raw then\n"
+            "        p_page := jsonb_set(p_page, '{topics}', to_jsonb(v_topics), true);\n"
+            "    end if;\n"
+            "    v_pending :=",
+        ),
+        (
+            "and p.key = lower(btrim(coalesce(p_page->>'key', ''))) and p.topics = v_topics",
+            "and p.key = lower(btrim(coalesce(p_page->>'key', ''))) and workspace._without_own_topics(p.topics) = v_topics",
+        ),
     ],
     "app_page_share_via_tag": [
         (
-            "    if not (v_topic = any (v_page.topics)) then",
-            "    if not workspace._in_own_topic(v_page.topics, v_page.id, v_topic) then",
-        )
+            "    for v_item in\n"
+            "        select i.id, i.topics, i.source, i.source_id from workspace.source_items i\n"
+            "        where i.id = any (v_items)",
+            "    -- 0117: this button is the owner's yes for this page and topic.\n"
+            "    insert into workspace.own_topic_pages (topic, page_id, how)\n"
+            "    select v_topic, v_page.id, 'yes' where exists (select 1 from workspace.own_topics o where o.slug = v_topic)\n"
+            "    on conflict (topic, page_id) do update set how = 'yes';\n"
+            "    for v_item in\n"
+            "        select i.id, i.topics, i.source, i.source_id from workspace.source_items i\n"
+            "        where i.id = any (v_items)",
+        ),
+        (
+            "    return jsonb_build_object('tagged', v_n,",
+            "    update workspace.pages p set share_topics = p.share_topics where p.id = v_page.id;\n"
+            "    return jsonb_build_object('tagged', v_n,",
+        ),
     ],
     "_own_topic_pages": [
         (
@@ -61,6 +102,14 @@ CHANGED: dict[str, list[tuple[str, str]]] = {
     "app_my_topics": [
         (
             "                       'shared_with', coalesce((",
+            "                       'shared', (select count(*) from workspace.pages p\n"
+            "                                  where p.owner_principal_id = v_who.id and p.deleted_at is null and not p.private\n"
+            "                                    and workspace._in_own_topic(p.topics, p.id, o.slug) and o.slug = any (p.share_topics)),\n"
+            "                       'waiting', (select count(*) from workspace.pages p\n"
+            "                                   where p.owner_principal_id = v_who.id and p.deleted_at is null and not p.private\n"
+            "                                     and workspace._in_own_topic(p.topics, p.id, o.slug) and not (o.slug = any (p.share_topics))\n"
+            "                                     and (exists (select 1 from workspace.own_topic_pages w where w.page_id = p.id and w.topic = o.slug and w.how = 'waiting')\n"
+            "                                          or exists (select 1 from workspace.share_log l where l.kind = 'page_in' and l.topic = o.slug and l.page_id = p.id))),\n"
             "                       'stopped', (select count(*) from workspace.pages p\n"
             "                                   where p.owner_principal_id = v_who.id and p.deleted_at is null and not p.private\n"
             "                                     and workspace._in_own_topic(p.topics, p.id, o.slug) and not (o.slug = any (p.share_topics))\n"
@@ -84,7 +133,7 @@ CHANGED: dict[str, list[tuple[str, str]]] = {
     ],
 }
 NEW = {
-    "_without_own_topics", "_own_topics_in", "_pages_own_topic_fence", "_pages_own_topic_after", "_find_cap", "_find_pages",
+    "_without_own_topics", "_own_topic_yes", "_own_page_yes", "_pages_own_topic_fence", "_pages_own_topic_after", "_find_cap", "_find_pages",
     "_own_pages_check", "_own_pages_others", "app_my_topic_pages_preview", "app_my_topic_pages_apply",
     "app_my_topic_find_request", "app_my_topic_find_state", "app_my_topic_find_cancel",
     "curator_member_find_next", "curator_member_find_pages", "curator_member_find_finish",
@@ -94,7 +143,7 @@ UNTOUCHED = [
     "_resolve_domains_for_principal", "_page_visible", "_page_readable", "_page_share_topics_if", "_page_share_topics",
     "_pages_share_topics_set", "_source_items_share_topics", "_topic_owner", "curator_candidates", "curator_page_index",
     "curator_name_match", "curator_item_file", "curator_page_file", "curator_claim", "_page_save_as", "_topic_page_set",
-    "_curator_topic_twin_check", "_in_own_topic", "_page_share_items", "_page_share_others",
+    "_curator_topic_twin_check", "_in_own_topic", "_page_share_items", "_page_share_others", 
 ]
 
 

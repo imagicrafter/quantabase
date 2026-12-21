@@ -78,6 +78,7 @@ declare
         'app_my_topics',            -- counts the caller's own pages in the caller's own topics (0113)
         'app_my_topic_remove_preview', -- counts of what removing the caller's own topic would change (0113)
         'app_my_topic_remove_apply',   -- takes the caller's own topic off the pages that carry it (0113)
+        '_find_pages',                 -- the owner's own pages a find may read for the owner's own topic (0117)
         '_own_pages_check',            -- the caller's own pages a bulk put-in-topic would share or refuse (0117)
         'app_my_topic_pages_apply',    -- puts the caller's own pages in the caller's own topic (0117)
         'app_my_topic_find_state',     -- the caller's own pages a find suggested for the caller's own topic (0117)

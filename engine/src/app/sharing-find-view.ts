@@ -85,14 +85,14 @@ export function reviewHtml(s: ReviewScreen): string {
   const hiddenIds = ok.map((r) => hidden(PAGE_FIELD + str(r["id"]), "1")).join("") + others.map((r) => hidden(OTHER_FIELD + str(r["id"]), "1")).join("");
   const side = others.length === 0
     ? ""
-    : `<h3>Also becoming readable</h3><p>${esc(`${pages(others.length)} you did not tick ${others.length === 1 ? "is" : "are"} built from the same sources, so ${others.length === 1 ? "it" : "they"} will be shared too:`)}</p>${list(others, false)}`;
+    : `<h3>Also waiting for your yes</h3><p>${esc(`${pages(others.length)} you did not tick ${others.length === 1 ? "is" : "are"} built from the same sources. ${others.length === 1 ? "It" : "They"} will not be shared: ${others.length === 1 ? "it waits" : "they wait"} for your own yes:`)}</p>${list(others, false)}`;
   const stuck = blocked.length === 0
     ? ""
     : `<h3>Cannot be shared</h3><p>${esc(`${pages(blocked.length)} will stay yours alone:`)}</p>${list(blocked, true)}`;
   const go = ok.length === 0
     ? '<p class="hint">There is nothing here to put in the topic.</p>'
     : postForm(href(slug, "/put"), s.csrf, `${s.find ? hidden("find", s.find) : ""}${hiddenIds}`, `Yes, put ${pages(ok.length)} in the topic`);
-  return `${warn}${card(`<h2>Put pages in "${esc(s.topic["name"])}"</h2><p>${esc(whoReads(names))}, will be able to read ${esc(pages(ok.length + others.length))} right away.${already > 0 ? ` ${esc(pages(already))} ${already === 1 ? "is" : "are"} already shared.` : ""}</p>${ok.length > 0 ? `<h3>Going in</h3>${list(ok, false)}` : ""}${side}${stuck}${go}<p><a href="${HOME}">Cancel</a></p>`)}`;
+  return `${warn}${card(`<h2>Put pages in "${esc(s.topic["name"])}"</h2><p>${esc(whoReads(names))}, will be able to read ${esc(pages(ok.length))} right away.${already > 0 ? ` ${esc(pages(already))} ${already === 1 ? "is" : "are"} already shared.` : ""}</p>${ok.length > 0 ? `<h3>Going in</h3>${list(ok, false)}` : ""}${side}${stuck}${go}<p><a href="${HOME}">Cancel</a></p>`)}`;
 }
 
 /** What the yes did. */
@@ -107,5 +107,5 @@ export function doneHtml(topic: Row, result: Row): string {
 /** The line on a topic card, and the link to the list that clears it. */
 export function stoppedLine(slug: string, stopped: number): string {
   if (stopped <= 0) return "";
-  return `<p class="hint">${esc(`${pages(stopped)} stopped being shared since new sources arrived.`)} <a href="${esc(href(slug, "/not-shared"))}">Review</a><br>To keep new mail in this topic without asking each time, <a href="/app/sources">add a source rule for it</a>.</p>`;
+  return `<p class="hint">${esc(`${pages(stopped)} stopped being shared since new sources arrived.`)} <a href="${esc(href(slug, "/not-shared"))}">Review</a><br>To keep a shared page shared when new mail arrives, <a href="/app/sources">add a source rule</a> that puts that mail in this topic. New pages always wait for your yes.</p>`;
 }

@@ -51,7 +51,7 @@ function topicCard(t: Row, csrf: string, canManage: boolean): string {
   const buttons = canManage
     ? `<p class="page-actions"><a class="button" href="${esc(topicHref(slug, "/share"))}">Share</a> <a class="button secondary" href="${esc(topicHref(slug, "/find"))}">Find pages for this topic</a> <a class="button secondary" href="${esc(topicHref(slug, "/rename"))}">Rename</a> <a class="button secondary" href="${esc(topicHref(slug, "/remove"))}">Remove</a></p>`
     : "";
-  return card(`<h3>${esc(t["name"])}</h3>${t["description"] ? `<p class="hint">${esc(t["description"])}</p>` : ""}<p>${esc(pages(num(t["pages"])))} · ${who}</p>${warn}${stopped}${buttons}`);
+  return card(`<h3>${esc(t["name"])}</h3>${t["description"] ? `<p class="hint">${esc(t["description"])}</p>` : ""}<p>${esc(pages(num(t["pages"])))}, ${num(t["shared"])} shared, ${num(t["waiting"])} waiting for your yes · ${who}</p>${warn}${stopped}${buttons}`);
 }
 
 function sharedWithMe(topics: readonly Row[]): string {

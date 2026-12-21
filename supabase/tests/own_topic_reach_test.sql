@@ -155,8 +155,8 @@ create or replace function pg_temp.T() returns text language sql as $$ select va
 create or replace function pg_temp.E() returns text language sql as $$ select val from rt_ctx where k = 'E'; $$;
 
 -- 1. PROOF (a): no own topic anywhere: old and new answer the same -----------------------------------------------------
--- (Run before Ona and the Engine owner made topics would be cleaner; the planted set below uses no own slug,
--- and own_topics is consulted only for slugs in the arguments, so the answers are the old ones.)
+-- HONEST SCOPE: old = new holds when NO item or page in the set carries an own-topic slug (own_topics is consulted only for
+-- slugs in the arguments). With an own slug on an item the answers differ ON PURPOSE: see section 3 (stated behaviour).
 do $$
 declare
     v_ids uuid[] := array[]::uuid[];
@@ -218,133 +218,203 @@ begin
     assert (select share_topics = array['rt-team'] from workspace.pages where id = v_page), 'the team page is untouched';
 end $$;
 
--- 3. PROOF (c): a member. Share a sourced page by tag; reach and pages.topics are unchanged -------------------------
+
+-- Helpers for the matrix --------------------------------------------------------------------------------------------
+-- The invariant: no page has an own slug in share_topics without a hand topic or a 'yes' row.
+create or replace function pg_temp.invariant_ok() returns boolean language sql as $$
+    select not exists (
+        select 1 from workspace.pages p cross join lateral unnest(p.share_topics) t
+        where exists (select 1 from workspace.own_topics o where o.slug = t)
+          and not (t = any (p.hand_topics))
+          and not exists (select 1 from workspace.own_topic_pages x where x.page_id = p.id and x.topic = t and x.how = 'yes'));
+$$;
+-- After the write that is being tested: nothing, then the summary write, an owner edit, topics_filed_at and a change to an
+-- UNRELATED source item. After EACH step: what Dan reads, and the invariant.
+create or replace function pg_temp.follow(p_page uuid, p_key text, p_dan boolean, p_label text) returns void language plpgsql as $$
+declare
+    v_un uuid := pg_temp.item('un-' || p_label || '-' || p_key, 'rt-ona');
+    v_step text;
+    v_q timestamptz;
+begin
+    foreach v_step in array array['write', 'summary', 'edit', 'filed', 'unrelated'] loop
+        if v_step = 'summary' then
+            select summary_queued_at into v_q from workspace.pages where id = p_page;
+            perform pg_temp.engj(format('select to_jsonb(1) from (select workspace.curator_summary_write(%L, %L::timestamptz, %L, null)) x', p_page, v_q, 'A summary'));
+        elsif v_step = 'edit' then
+            update workspace.pages set title = title || '.' where id = p_page;
+        elsif v_step = 'filed' then
+            update workspace.pages set topics_filed_at = now() where id = p_page;
+        elsif v_step = 'unrelated' then
+            update workspace.source_items set topics = array['rt-team'] where id = v_un;
+        end if;
+        assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', p_page, p_key) = p_dan, format('%s, after %s: Dan reads = %s expected', p_label, v_step, p_dan);
+        assert pg_temp.invariant_ok(), format('%s, after %s: the invariant broke', p_label, v_step);
+    end loop;
+end $$;
+create or replace function pg_temp.share_with_dan(p_email text, p_slug text) returns void language plpgsql as $$
+begin
+    perform pg_temp.engj(format('select workspace.app_my_topic_share_apply(%L, %L, %L, %s)', p_email, p_slug, pg_temp.pid('rt-dan'),
+        (pg_temp.engj(format('select workspace.app_my_topic_share_preview(%L, %L, %L)', p_email, p_slug, pg_temp.pid('rt-dan')))->>'readable_total')));
+end $$;
+create or replace function pg_temp.say_yes(p_email text, p_slug text, p_page uuid) returns jsonb language sql as $$
+    select pg_temp.engj(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], array[]::uuid[], null)', p_email, p_slug, p_page));
+$$;
+
+-- 3. STATED BEHAVIOUR (finding 4): an auto-filed item tagged ONLY with an own topic now reaches a team-shared page ----------
+-- Before 0117 it made a twin. Now it updates the SAME page, and that page stops being shared with the team, exactly as
+-- an untagged auto item already does (every source must carry the team topic).
 do $$
 declare
     s text := pg_temp.T();
-    v_a uuid := pg_temp.item('m-a', 'rt-ona');
-    v_b uuid := pg_temp.item('m-b', 'rt-ona');
+    v_a uuid := pg_temp.item('sb-a', 'rt-ona', array['rt-team']);
+    v_b uuid := pg_temp.item('sb-b', 'rt-ona', array[s], array['rt-team']);
     v_page uuid;
-    v_before text[];
-    v_r jsonb;
-    v_hash text;
 begin
-    perform pg_temp.save(v_a, pg_temp.pg('member.example', array[]::text[], array[v_a]));
-    v_page := pg_temp.pid_of('member.example', 'rt-ona');
-    select topics into v_before from workspace.pages where id = v_page;
-    -- the yes: a row, then app_page_share_via_tag (the page is in the topic by the row)
-    insert into workspace.own_topic_pages (topic, page_id, how) values (s, v_page, 'find');
-    v_r := pg_temp.engj(format('select workspace.app_page_share_via_tag(%L, %L, %L, array[]::uuid[])', 'ona@rt.example', v_page, s));
-    assert (v_r->>'tagged')::int = 1, 'one source tagged: ' || v_r::text;
-    assert (select topics = v_before and topics = array[]::text[] from workspace.pages where id = v_page), '(1) pages.topics is byte-identical';
-    assert (select s = any (share_topics) from workspace.pages where id = v_page), 'the page is shared in the topic';
-    -- (3) re-curating the now-tagged item updates the SAME page
-    v_hash := pg_temp.hash_of('member.example', 'rt-ona');
-    perform pg_temp.save(v_a, pg_temp.pg('member.example', array[]::text[], array[v_a], E'# member.example\n\nBody, re-curated.'), v_hash);
-    assert pg_temp.n_pages('member.example', 'rt-ona') = 1, '(3) re-curating the tagged item does not duplicate the page';
-    assert (select body like '%re-curated%' and s = any (share_topics) from workspace.pages where id = v_page), 'it updated that page, still shared';
-    -- (2) a NEW untagged item for the same key updates the SAME page (and the share stops in the same write)
-    perform pg_temp.save(v_b, pg_temp.pg('member.example', array[]::text[], array[v_a, v_b], E'# member.example\n\nBody, Zanzibarquill from the new mail.'),
-        pg_temp.hash_of('member.example', 'rt-ona'));
-    assert pg_temp.n_pages('member.example', 'rt-ona') = 1, '(2) a new item for the same key updates the same page, no second page';
-    assert (select not (s = any (share_topics)) and topics = array[]::text[] from workspace.pages where id = v_page), 'it stopped being shared; pages.topics still untouched';
-    assert (select count(*) from workspace.share_log l where l.kind = 'page_in' and l.page_id = v_page and l.topic = s) = 1, 'one page_in row so far';
+    perform pg_temp.save(v_a, pg_temp.pg('sb.example', array['rt-team'], array[v_a]));
+    v_page := pg_temp.pid_of('sb.example', 'rt-ona');
+    assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_page, 'sb.example'), 'the team reads it first';
+    perform pg_temp.save(v_b, pg_temp.pg('sb.example', array['rt-team'], array[v_a, v_b]), pg_temp.hash_of('sb.example', 'rt-ona'));
+    assert pg_temp.n_pages('sb.example', 'rt-ona') = 1, 'no twin: the own-tagged auto item updated the same page';
+    assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_page, 'sb.example'), 'and the team no longer reads it (one source is not in the team topic)';
+    assert pg_temp.invariant_ok(), 'invariant';
 end $$;
 
--- 4. No leak window: the topic is shared with Dan; an untagged item updates a page shared there -------------------------
+-- 4. T1: the cases, each followed by summary / edit / topics_filed_at / unrelated item, Dan checked after EACH --------------
 do $$
 declare
     s text := pg_temp.T();
-    v_a uuid := pg_temp.item('lk-a', 'rt-ona');
-    v_b uuid := pg_temp.item('lk-b', 'rt-ona');
-    v_page uuid;
-    v_p jsonb;
+    v_t uuid; v_t2 uuid; v_u uuid; v_r uuid; v_x uuid;
+    v_c1 uuid; v_c2 uuid; v_c3 uuid; v_c4 uuid; v_c5 uuid; v_c6 uuid;
+    v_p2 uuid;
+    v jsonb;
 begin
-    v_p := pg_temp.engj(format('select workspace.app_my_topic_share_preview(%L, %L, %L)', 'ona@rt.example', s, pg_temp.pid('rt-dan')));
-    perform pg_temp.engj(format('select workspace.app_my_topic_share_apply(%L, %L, %L, %s)', 'ona@rt.example', s, pg_temp.pid('rt-dan'), (v_p->>'readable_total')::int));
-    assert exists (select 1 from workspace.access_grants g where g.domain = s and g.principal_id = pg_temp.pid('rt-dan')), 'the topic is shared with Dan';
-    perform pg_temp.save(v_a, pg_temp.pg('leak.example', array[]::text[], array[v_a]));
-    v_page := pg_temp.pid_of('leak.example', 'rt-ona');
-    insert into workspace.own_topic_pages (topic, page_id, how) values (s, v_page, 'find');
-    perform pg_temp.engj(format('select workspace.app_page_share_via_tag(%L, %L, %L, array[]::uuid[])', 'ona@rt.example', v_page, s));
-    assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_page, 'leak.example') = false or true, 'placeholder';
-    assert exists (select 1 from workspace.pages p where p.id = v_page and s = any (p.share_topics)), 'shared before';
-    -- the untagged item updates the page: in the same call Dan reads nothing of it
-    perform pg_temp.save(v_b, pg_temp.pg('leak.example', array[]::text[], array[v_a, v_b], E'# leak.example\n\nZanzibarquill in the new untagged mail.'),
-        pg_temp.hash_of('leak.example', 'rt-ona'));
-    assert pg_temp.n_pages('leak.example', 'rt-ona') = 1, 'one page';
-    assert not exists (select 1 from workspace.pages p where p.id = v_page and s = any (p.share_topics)), 'share_topics no longer holds the topic';
-    assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_page, 'leak.example'),
-        'Dan reads the page by no path (entity_rows, entity_find, Shared with me, document_get) and no text of the new mail';
-    assert not (pg_temp.engj(format('select workspace.app_shared_pages(%L)', 'dan@rt.example'))::text like '%Zanzibarquill%'), 'nothing in Shared with me';
-    assert not exists (select 1 from workspace.page_history h where h.page_id = v_page and h.snapshot::text like '%Zanzibarquill%' and false), 'history is the owner''s (not a reader path)';
-end $$;
+    perform pg_temp.share_with_dan('ona@rt.example', s);
 
--- 5. A tagged item that lands on a page the owner never put in the topic shares nothing (the fence) ---------------------
-do $$
-declare
-    s text := pg_temp.T();
-    v_t uuid := pg_temp.item('fn-t', 'rt-ona', array[s]);
-    v_page uuid;
-    v_h text;
-begin
-    -- a hand-written page: no sources, in no own topic
+    -- case 1: a tagged item lands on a page the owner never put in the topic
     insert into workspace.pages (owner_principal_id, drawer, key, title, topics, body, content_hash, sources)
-    values (pg_temp.pid('rt-ona'), 'organisations', 'hand.example', 'Title hand.example', '{}', '# hand', 'h-hand', '[]'::jsonb);
-    v_page := pg_temp.pid_of('hand.example', 'rt-ona');
-    v_h := pg_temp.hash_of('hand.example', 'rt-ona');
-    -- the tagged item reaches it (own slug stripped) and updates it
-    perform pg_temp.save(v_t, pg_temp.pg('hand.example', array[]::text[], array[v_t], E'# hand\n\nZanzibarquill from a tagged item.'), v_h);
-    assert pg_temp.n_pages('hand.example', 'rt-ona') = 1, 'same page';
-    assert (select not (s = any (share_topics)) from workspace.pages where id = v_page), 'the fence stripped the slug: not shared';
-    assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_page, 'hand.example'), 'Dan reads nothing of it';
-    assert exists (select 1 from workspace.own_topic_pages w where w.page_id = v_page and w.topic = s and w.how = 'waiting'), 'a waiting row lists it for the owner';
+    values (pg_temp.pid('rt-ona'), 'organisations', 'c1.example', 'Title c1.example', '{}', '# c1', 'h-c1', '[]'::jsonb);
+    v_c1 := pg_temp.pid_of('c1.example', 'rt-ona');
+    v_t := pg_temp.item('c1-t', 'rt-ona', array[s]);
+    perform pg_temp.save(v_t, pg_temp.pg('c1.example', array[]::text[], array[v_t], E'# c1\n\nZanzibarquill tagged.'), pg_temp.hash_of('c1.example', 'rt-ona'));
+    assert pg_temp.n_pages('c1.example', 'rt-ona') = 1, 'case 1: same page';
+    perform pg_temp.follow(v_c1, 'c1.example', false, 'case1');
+    assert exists (select 1 from workspace.own_topic_pages w where w.page_id = v_c1 and w.topic = s and w.how = 'waiting'), 'case 1: waiting row';
+
+    -- case 2: a NEW page made from tagged items only
+    v_t2 := pg_temp.item('c2-t', 'rt-ona', array[s]);
+    perform pg_temp.save(v_t2, pg_temp.pg('c2.example', array[]::text[], array[v_t2]));
+    v_c2 := pg_temp.pid_of('c2.example', 'rt-ona');
+    assert (select topics = array[]::text[] from workspace.pages where id = v_c2), 'case 2: the writer wrote no own slug into pages.topics';
+    perform pg_temp.follow(v_c2, 'c2.example', false, 'case2');
     assert (select x->>'reason' from jsonb_array_elements(pg_temp.engj(format('select workspace.app_my_topic_not_shared(%L, %L)', 'ona@rt.example', s))->'rows') x
-            where (x->>'id')::uuid = v_page) = 'A source in this topic was added to this page. It is waiting for your yes.', 'the plain reason';
-    -- a second tagged item does not share it either ('waiting' is not membership)
-    perform pg_temp.save(pg_temp.item('fn-t2', 'rt-ona', array[s]), pg_temp.pg('hand.example', array[]::text[], array[v_t, (select i.id from workspace.source_items i where i.source_id = 'fn-t2')]), pg_temp.hash_of('hand.example', 'rt-ona'));
-    assert (select not (s = any (share_topics)) from workspace.pages where id = v_page), 'still not shared';
-    -- the same on a private page: it stays private
-    insert into workspace.pages (owner_principal_id, drawer, key, title, topics, body, content_hash, sources, private)
-    values (pg_temp.pid('rt-ona'), 'organisations', 'priv.example', 'Title priv.example', '{}', '# priv', 'h-priv', '[]'::jsonb, true);
-    perform pg_temp.save(pg_temp.item('fn-t3', 'rt-ona', array[s]), pg_temp.pg('priv.example', array[]::text[], array[(select i.id from workspace.source_items i where i.source_id = 'fn-t3')]), pg_temp.hash_of('priv.example', 'rt-ona'));
-    assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', pg_temp.pid_of('priv.example', 'rt-ona'), 'priv.example'), 'a private page stays unreadable';
+            where (x->>'id')::uuid = v_c2) = 'A source in this topic was added to this page. It is waiting for your yes.', 'case 2: listed with the plain reason';
+
+    -- case 5 (before 3 and 4): the yes on a WAITING page (all its sources already carry the topic)
+    v := pg_temp.say_yes('ona@rt.example', s, v_c2);
+    assert (v->>'shared')::int = 1, 'case 5: the yes worked: ' || v::text;
+    assert exists (select 1 from workspace.own_topic_pages w where w.page_id = v_c2 and w.topic = s and w.how = 'yes'), 'case 5: a yes row';
+    assert (select count(*) from workspace.share_log l where l.kind = 'page_in' and l.page_id = v_c2 and l.topic = s) = 1, 'case 5: one page_in row';
+    perform pg_temp.follow(v_c2, 'c2.example', true, 'case5');
+
+    -- case 4: a rule-tagged item arrives on a page that has a yes: it stays shared
+    v_c4 := pg_temp.item('c4-t', 'rt-ona', array[s]);
+    perform pg_temp.save(v_c4, pg_temp.pg('c2.example', array[]::text[], array[v_t2, v_c4], E'# c2\n\nZanzibarquill more.'), pg_temp.hash_of('c2.example', 'rt-ona'));
+    assert pg_temp.n_pages('c2.example', 'rt-ona') = 1, 'case 4: same page';
+    perform pg_temp.follow(v_c2, 'c2.example', true, 'case4');
+
+    -- case 3: an UNTAGGED item arrives on a page that has a yes: it stops being shared at once
+    v_c3 := pg_temp.item('c3-u', 'rt-ona');
+    perform pg_temp.save(v_c3, pg_temp.pg('c2.example', array[]::text[], array[v_t2, v_c4, v_c3], E'# c2\n\nZanzibarquill untagged.'), pg_temp.hash_of('c2.example', 'rt-ona'));
+    assert pg_temp.n_pages('c2.example', 'rt-ona') = 1, 'case 3: same page';
+    perform pg_temp.follow(v_c2, 'c2.example', false, 'case3');
+    assert (select x->>'reason' from jsonb_array_elements(pg_temp.engj(format('select workspace.app_my_topics(%L)', 'ona@rt.example')) -> 'topics') y,
+                 jsonb_array_elements(pg_temp.engj(format('select workspace.app_my_topic_not_shared(%L, %L)', 'ona@rt.example', s))->'rows') x
+            where y->>'topic' = s and (x->>'id')::uuid = v_c2) = 'It was shared before. A new source arrived, so it is waiting for your yes again.', 'case 3: the shared-before reason';
+    assert (select (y->>'stopped')::int >= 1 and (y->>'waiting')::int >= 2 from jsonb_array_elements(pg_temp.engj(format('select workspace.app_my_topics(%L)', 'ona@rt.example'))->'topics') y where y->>'topic' = s), 'case 3: the counts';
+    -- the yes restores it; the log has two page_in rows
+    v := pg_temp.say_yes('ona@rt.example', s, v_c2);
+    assert (v->>'shared')::int = 1, 'case 3: restored';
+    assert (select count(*) from workspace.share_log l where l.kind = 'page_in' and l.page_id = v_c2 and l.topic = s) = 2, 'case 3: two page_in rows';
+    perform pg_temp.follow(v_c2, 'c2.example', true, 'case3b');
+
+    -- case 6: a source tagged by a bulk yes on page X is re-curated into a NEW page Y: Y waits, X stays shared
+    v_x := pg_temp.item('c6-x', 'rt-ona');
+    perform pg_temp.save(v_x, pg_temp.pg('c6x.example', array[]::text[], array[v_x]));
+    v_c6 := pg_temp.pid_of('c6x.example', 'rt-ona');
+    v := pg_temp.say_yes('ona@rt.example', s, v_c6);
+    assert (v->>'shared')::int = 1, 'case 6: X shared';
+    assert (select s = any (topics) from workspace.source_items where id = v_x), 'case 6: the yes tagged the source';
+    perform pg_temp.save(v_x, pg_temp.pg('c6y.example', array[]::text[], array[v_x]));
+    v_p2 := pg_temp.pid_of('c6y.example', 'rt-ona');
+    assert v_p2 is not null and v_p2 <> v_c6, 'case 6: a new page Y';
+    perform pg_temp.follow(v_p2, 'c6y.example', false, 'case6y');
+    perform pg_temp.follow(v_c6, 'c6x.example', true, 'case6x');
+
+    -- the no-source page (a hand topic) is shared by the hand act and keeps it through every write
+    insert into workspace.pages (owner_principal_id, drawer, key, title, topics, body, content_hash, sources)
+    values (pg_temp.pid('rt-ona'), 'organisations', 'c7.example', 'Title c7.example', '{}', '# c7 Zanzibarquill', 'h-c7', '[]'::jsonb);
+    v_r := pg_temp.pid_of('c7.example', 'rt-ona');
+    v := pg_temp.say_yes('ona@rt.example', s, v_r);
+    assert (v->>'shared')::int = 1, 'hand page: shared';
+    assert (select s = any (hand_topics) from workspace.pages where id = v_r), 'hand page: by its hand topic';
+    perform pg_temp.follow(v_r, 'c7.example', true, 'hand');
 end $$;
 
--- 6. The four rule cases through the real writer path -----------------------------------------------------------------
+-- 5. The Engine owner: curator topics, the same page, and the edge that used to raise -----------------------------------
+do $$
+declare
+    e text := pg_temp.E();
+    v_c uuid := pg_temp.item('e-c', 'rt-eng', '{}', array['rt-client']);
+    v_d uuid := pg_temp.item('e-d', 'rt-eng', '{}', array['rt-client']);
+    v_n uuid;
+    q uuid;
+    v_new uuid;
+begin
+    insert into workspace.access_grants (principal_id, domain) select p.id, 'rt-client' from workspace.principals p where p.handle = 'rt-eng' on conflict do nothing;
+    perform pg_temp.save(v_c, pg_temp.pg('acme.example', array['rt-client'], array[v_c]));
+    q := pg_temp.pid_of('acme.example', 'rt-eng');
+    perform pg_temp.share_with_dan('eng@rt.example', e);
+    -- the yes tags the (auto-filed) source; pages.topics is byte-identical
+    assert (pg_temp.say_yes('eng@rt.example', e, q)->>'shared')::int = 1, 'the Engine owner may say yes';
+    assert (select topics = array['rt-client'] from workspace.pages where id = q), 'pages.topics byte-identical';
+    -- (1) re-curate the tagged item: same page; (2) a new auto item for the same key: same page, and the share stops
+    perform pg_temp.save(v_c, pg_temp.pg('acme.example', array['rt-client'], array[v_c], E'# acme\n\nre-curated'), pg_temp.hash_of('acme.example', 'rt-eng'));
+    assert pg_temp.n_pages('acme.example', 'rt-eng') = 1, 're-curating the tagged item: no second page';
+    assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', q, 'acme.example'), 'still shared';
+    perform pg_temp.save(v_d, pg_temp.pg('acme.example', array['rt-client'], array[v_c, v_d], E'# acme\n\nnew mail'), pg_temp.hash_of('acme.example', 'rt-eng'));
+    assert pg_temp.n_pages('acme.example', 'rt-eng') = 1, 'a new item for the same key: no second page';
+    assert (select topics = array['rt-client'] from workspace.pages where id = q), 'still byte-identical';
+    assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', q, 'acme.example'), 'the untagged new mail stopped the share in the same write';
+    -- the edge that used to raise: an auto-filed item, then own-tagged, creating a NEW page
+    v_n := pg_temp.item('e-n', 'rt-eng', array[e], array['rt-client']);
+    perform pg_temp.save(v_n, pg_temp.pg('newco.example', array[e], array[v_n]));
+    v_new := pg_temp.pid_of('newco.example', 'rt-eng');
+    assert v_new is not null, 'the page was created (no raise)';
+    assert (select topics = array['rt-client'] from workspace.pages where id = v_new), 'with its automatic topic, no own slug';
+    assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_new, 'newco.example'), 'unshared';
+    assert exists (select 1 from workspace.own_topic_pages w where w.page_id = v_new and w.topic = e and w.how = 'waiting'), 'waiting';
+    assert pg_temp.invariant_ok(), 'invariant';
+end $$;
+
+-- 6. T4: removing an own topic takes everything with it ---------------------------------------------------------------------
 do $$
 declare
     s text := pg_temp.T();
-    v_i1 uuid := pg_temp.item('rc-1', 'rt-ona', array[s]);
-    v_i2 uuid := pg_temp.item('rc-2', 'rt-ona', array[s]);
-    v_i3 uuid := pg_temp.item('rc-3', 'rt-ona');
-    v_page uuid;
+    v_find uuid;
 begin
-    -- b: a NEW page made only from items that carry the topic: shared, and a member
-    perform pg_temp.save(v_i1, pg_temp.pg('rule.example', array[s], array[v_i1]));
-    v_page := pg_temp.pid_of('rule.example', 'rt-ona');
-    assert (select s = any (share_topics) from workspace.pages where id = v_page), 'b: born shared';
-    assert workspace._in_own_topic((select topics from workspace.pages where id = v_page), v_page, s), 'b: a member of the topic';
-    assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_page, 'rule.example'), 'b: Dan reads it';
-    -- a: another rule-tagged item updates it: still shared, no yes
-    perform pg_temp.save(v_i2, pg_temp.pg('rule.example', array[s], array[v_i1, v_i2], E'# rule.example\n\nMore, Zanzibarquill.'), pg_temp.hash_of('rule.example', 'rt-ona'));
-    assert pg_temp.n_pages('rule.example', 'rt-ona') = 1 and (select s = any (share_topics) from workspace.pages where id = v_page), 'a: still shared';
-    assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_page, 'rule.example'), 'a: Dan still reads it';
-    -- d: an untagged item: it stops in the same write; the owner sees the reason and the count
-    perform pg_temp.save(v_i3, pg_temp.pg('rule.example', array[s], array[v_i1, v_i2, v_i3], E'# rule.example\n\nMail Zanzibarquill untagged.'), pg_temp.hash_of('rule.example', 'rt-ona'));
-    assert pg_temp.n_pages('rule.example', 'rt-ona') = 1, 'd: same page';
-    assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_page, 'rule.example'), 'd: Dan reads nothing';
-end $$;
-
--- 7. A removed own topic is plain absent -------------------------------------------------------------------------------
-do $$
-declare
-    s text := pg_temp.E();
-begin
-    assert workspace._without_own_topics(array['rt-team', s]) = array['rt-team'], 'an own slug is stripped while the topic exists';
-    perform pg_temp.engj(format('select workspace.app_my_topic_remove_apply(%L, %L, true)', 'eng@rt.example', s));
-    assert workspace._without_own_topics(array['rt-team', s]) = array['rt-team', s], 'after removal the slug is plain, as any unknown slug';
-    assert not exists (select 1 from workspace.own_topic_pages w where w.topic = s), 'no filing left';
+    perform pg_temp.engj(format('select workspace.app_my_topic_find_request(%L, %L)', 'ona@rt.example', s));
+    assert exists (select 1 from workspace.member_topic_finds where topic = s), 'a find exists';
+    assert exists (select 1 from workspace.source_items where s = any (topics)), 'items carry the tag';
+    assert exists (select 1 from workspace.own_topic_pages where topic = s), 'rows exist';
+    perform pg_temp.engj(format('select workspace.app_my_topic_remove_apply(%L, %L, true)', 'ona@rt.example', s));
+    assert not exists (select 1 from workspace.source_items where s = any (topics) or s = any (auto_topics)), 'item tags gone';
+    assert not exists (select 1 from workspace.own_topic_pages where topic = s), 'rows gone';
+    assert not exists (select 1 from workspace.member_topic_finds where topic = s), 'finds gone';
+    assert not exists (select 1 from workspace.access_grants where domain = s), 'grants gone';
+    assert not exists (select 1 from workspace.pages where s = any (share_topics) or s = any (hand_topics)), 'no page shares it any more';
+    assert not exists (select 1 from workspace.pages p where pg_temp.reads('sub-rt-dan', 'dan@rt.example', p.id, p.key) and p.owner_principal_id = pg_temp.pid('rt-ona')
+                       and p.key in ('c1.example', 'c2.example', 'c6x.example', 'c6y.example', 'c7.example')), 'Dan reads none of them';
+    assert pg_temp.invariant_ok(), 'invariant';
 end $$;
 
 rollback;

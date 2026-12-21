@@ -27,7 +27,7 @@ function world(state: State, over: { changed?: boolean; shared?: string[] } = {}
     topicNames: async () => ({ [SLUG]: "Clients <b>" }),
     myTopics: async () => ({
       can_manage: true,
-      topics: [{ topic: SLUG, name: "Clients <b>", description: "", pages: 3, not_shared: 0, stopped: 2, shared_with: over.shared ?? [] }],
+      topics: [{ topic: SLUG, name: "Clients <b>", description: "", pages: 3, shared: 1, waiting: 2, not_shared: 0, stopped: 2, shared_with: over.shared ?? [] }],
     }),
     sharedTopics: async () => [],
     findTopicPages: async (...a: unknown[]) => { rec("find", ...a); return { find: FIND, pages_to_read: 40 }; },
@@ -58,8 +58,9 @@ describe("Find pages for this topic", () => {
   it("offers the button and the 'stopped' line on a topic card, with the rule hint", async () => {
     const html = shown(await text(await world({ status: "none" }).http.get("/app/sharing", ASSERT.reader)));
     expect(html).toContain("Find pages for this topic");
+    expect(html).toContain("3 pages, 1 shared, 2 waiting for your yes");
     expect(html).toContain("2 pages stopped being shared since new sources arrived.");
-    expect(html).toContain("To keep new mail in this topic without asking each time, <a href=\"/app/sources\">add a source rule for it</a>.");
+    expect(html).toContain("To keep a shared page shared when new mail arrives, <a href=\"/app/sources\">add a source rule</a> that puts that mail in this topic. New pages always wait for your yes.");
     expect(stoppedLine(SLUG, 0)).toBe("");
   });
 
@@ -90,9 +91,9 @@ describe("Find pages for this topic", () => {
     const res = await w.http.post(`/app/sharing/${SLUG}/review`, { csrf: await csrf(w), find: FIND, [`p_${P1}`]: "1", [`p_${P2}`]: "1", p_nope: "1" }, ASSERT.reader);
     const page = await text(res);
     const words = shown(page);
-    expect(words).toContain("Bea and Dan, who this topic is shared with, will be able to read 3 pages right away.");
+    expect(words).toContain("Bea and Dan, who this topic is shared with, will be able to read 2 pages right away.");
     expect(words).toContain("1 page is already shared.");
-    expect(words).toContain("Also becoming readable");
+    expect(words).toContain("Also waiting for your yes");
     expect(words).toContain("Side page");
     expect(words).toContain("Private memo</a> <span class=\"hint\">notes · It is a private page.</span>");
     expect(words).toContain("Yes, put 2 pages in the topic");

@@ -3,38 +3,52 @@
 -- pages in the topic" step for a person's own topic. The Engine owner is included.
 --
 -- AN OWN TOPIC IS A LABEL, NOT A SCOPE FOR THE WRITER. Reach (_curator_reach and the item's
--- allowed topics) now ignores own-topic slugs on BOTH sides. Why: sharing a page that has source
--- items works by tagging those items with the topic; the tag puts the slug into the item's topics,
--- and reach compared item topics with page topics, so a tagged item could no longer reach its own
--- page and a twin followed. With own slugs stripped, an item and its page behave as if the slug
--- were not there; with no own topic on any item or page the answers are byte-identical to before
--- (proved in the test against the old bodies). Team topics are not own topics: an untagged item
--- still does NOT reach a page shared in a team topic.
+-- allowed topics) ignores own-topic slugs on BOTH sides, and curator_page_save never writes an own
+-- slug into pages.topics. Why: sharing a page that has source items works by tagging those items
+-- with the topic; the tag used to put the slug into the item's topics, so a tagged item could no
+-- longer reach its own page and a twin followed. With own slugs ignored, an item and its page
+-- behave as if the slug were not there. With NO own topic on any item or page the answers are
+-- byte-identical to before (proved in the test against the old bodies). With an own slug on an item
+-- the answers differ on purpose (see the test, section "stated behaviour"). Team topics are not
+-- own topics: an untagged item still does NOT reach a page shared in a team topic.
 --
--- THE FENCE THAT REPLACES IT FOR OWN TOPICS is share_topics (every source must carry the topic). A
--- trigger adds the other half: a write that changes a page's sources may never ADD an own-topic
--- slug to share_topics unless the page is already in that topic (pages.topics, hand topics, or an
--- own_topic_pages row). So a tagged item that updates some other page of the owner never shares
--- it, and an untagged item that updates a shared page stops sharing it in the same write.
+-- THE INVARIANT (checked on EVERY insert and update of a page, after share_topics is computed):
+--   an own-topic slug stays in share_topics ONLY IF the owner said yes to this page for this topic.
+--   "Said yes" is exactly: the slug is in pages.hand_topics (the owner's own act; a guard protects
+--   that column) or an own_topic_pages row with how = 'yes'. Nothing else counts: not pages.topics,
+--   not a 'writer' row (sorting is not a yes), not 'waiting'.
+-- So a tagged source never shares anything by itself: a page that has no yes gets the slug taken
+-- out of share_topics and a 'waiting' row, which lists it for the owner's yes ("A source in this
+-- topic was added to this page. It is waiting for your yes."). That holds for a NEW page and for an
+-- existing one, and it does not depend on what changed in the write.
+-- A page WITH a yes that gets only tagged sources stays shared (a source rule keeps it that way);
+-- one that gets an untagged source stops being shared at once (every source must carry the topic).
+--
+-- ROWS (own_topic_pages.how): 'writer' = the member filer listed it (0116); 'waiting' = a tagged
+-- source arrived and the owner has not said yes; 'yes' = the owner said yes (bulk step, Find).
+-- "Listed in the topic" is any row (or the page's topics); "shared" needs a yes. Pages shared when
+-- this migration runs are grandfathered with a 'yes' row (they were shared by a tag the owner set).
 --
 -- WHAT IS ADDED
 --   _without_own_topics            the slugs of a list that are not an own topic (asks own_topics)
---   _curator_item_scope / _curator_item_auto / _curator_reach   strip own slugs (exact lines)
---   _pages_own_topic_fence + trigger pages_share_topics_own_fence
---   app_page_share_via_tag         "the page is in this topic" asks _in_own_topic (exact line)
---   _own_topic_pages               a page shared before has its own reason
---   app_my_topics                  "stopped": pages that stopped being shared since a new source arrived
+--   _own_topic_yes                 "did the owner say yes to this page for this topic"
+--   _curator_item_scope / _curator_item_auto / _curator_reach   ignore own slugs (exact lines)
+--   curator_page_save              strips own slugs from the topics it writes (exact lines)
+--   app_page_share_via_tag         S4's single-page "share by tag" is the owner's yes: it writes the 'yes' row (exact lines)
+--   _pages_own_topic_fence + trigger pages_share_topics_own_fence   the invariant
+--   _own_topic_pages               a page shared before has its own reason; 'waiting' too
+--   app_my_topics                  shared / waiting / stopped counts per topic
 --   app_ledger                     members_usd per day (the member steps' own cost line)
 --   member_topic_finds             one open find per person, candidates kept until the yes
 --   app_my_topic_find_request/_state/_cancel, app_my_topic_pages_preview/_apply
 --   curator_member_find_next/_pages/_finish   the writer's side (kb_engine only)
 -- Not changed: _page_share_topics_if, _page_visible, _page_readable, _resolve_domains_for_principal,
--- curator_page_save, curator_candidates, curator_page_index, curator_name_match, curator_item_file,
--- curator_page_file and every other owner-path function.
+-- curator_candidates, curator_page_index, curator_name_match,
+-- curator_item_file, curator_page_file and every other owner-path function.
 --
 -- Run order: after 0116. Idempotent.
 
--- A. Own slugs are invisible to reach (curator_page_save also lets a page keep the owner's own topics it already has) ---------------------------------------------------------
+-- A. Helpers -----------------------------------------------------------------------------------
 
 create or replace function workspace._without_own_topics(p_topics text[])
 returns text[]
@@ -47,32 +61,38 @@ as $$
                           order by u.n), array[]::text[]);
 $$;
 
--- The owner's own-topic slugs among p_topics (a page may keep the own topics it carries when any item updates it).
-create or replace function workspace._own_topics_in(p_topics text[], p_owner uuid)
-returns text[]
+-- Did the owner say yes to this page for this topic: a hand topic, or a 'yes' row.
+create or replace function workspace._own_topic_yes(p_hand text[], p_page_id uuid, p_slug text)
+returns boolean
 language sql
 stable
 set search_path = workspace, pg_temp
 as $$
-    select coalesce(array(select o.slug from workspace.own_topics o
-                          where o.owner_principal_id = p_owner and o.slug = any (coalesce(p_topics, array[]::text[]))
-                          order by o.slug), array[]::text[]);
+    select p_slug = any (coalesce(p_hand, array[]::text[]))
+        or exists (select 1 from workspace.own_topic_pages t where t.page_id = p_page_id and t.topic = p_slug and t.how = 'yes');
 $$;
 
-
--- B. The fence: a write that changes sources never adds an EXISTING page to an own topic by itself --
--- Four cases (an own topic, a page and a source rule are the owner's):
---   a  a page in the topic gets an item the owner's rule tagged: still shared (every source carries it)
---   b  a NEW page made only from items that all carry the topic: shared, and made a member (how = 'rule')
---   c  an EXISTING page that is not in the topic gets a tagged item: the slug is stripped from
---      share_topics and a 'waiting' row makes it show in the topic's not-shared list for the owner's yes
---   d  a page in the topic gets an untagged item: it stops being shared in the same write
--- 'waiting' is not membership for the fence, so a second tagged item does not share it either.
+-- B. The invariant ---------------------------------------------------------------------------------
 
 alter table workspace.own_topic_pages drop constraint if exists own_topic_pages_how;
+update workspace.own_topic_pages set how = 'yes' where how = 'find';
+update workspace.own_topic_pages set how = 'waiting' where how not in ('writer', 'waiting', 'yes');
 alter table workspace.own_topic_pages
-    add constraint own_topic_pages_how check (how in ('writer', 'find', 'rule', 'waiting'));
+    add constraint own_topic_pages_how check (how in ('writer', 'waiting', 'yes'));
+comment on table workspace.own_topic_pages is
+    'Which pages sit in which own topic (0116, 0117): how = writer (the member filer listed it), waiting (a tagged source arrived, no yes yet) or yes (the owner said yes). Only a hand topic or a yes row lets an own slug stay in share_topics (trigger pages_share_topics_own_fence); the other rows only list the page for its owner.';
 
+-- Grandfather: a page that is shared in an own topic when this runs keeps it (it was shared by a tag the owner set).
+insert into workspace.own_topic_pages (topic, page_id, how)
+select t, p.id, 'yes'
+from workspace.pages p
+cross join lateral unnest(p.share_topics) t
+where exists (select 1 from workspace.own_topics o where o.slug = t)
+  and not (t = any (p.hand_topics))
+on conflict (topic, page_id) do update set how = 'yes';
+
+-- BEFORE insert or update, after pages_share_topics computed share_topics: take out every own slug
+-- the owner never said yes to, and remember which. Runs on EVERY write, whatever changed.
 create or replace function workspace._pages_own_topic_fence()
 returns trigger
 language plpgsql
@@ -81,18 +101,13 @@ as $$
 declare
     v_drop text[];
 begin
-    -- A new page is never stripped (case b); a write that leaves the sources alone cannot gain a share.
-    if tg_op = 'INSERT' or new.sources is not distinct from old.sources then
+    if cardinality(new.share_topics) = 0 then
         return new;
     end if;
     v_drop := array(
         select t from unnest(new.share_topics) t
         where exists (select 1 from workspace.own_topics o where o.slug = t)
-          and not (t = any (old.share_topics))
-          and not (t = any (new.topics))
-          and not (t = any (new.hand_topics))
-          and not exists (select 1 from workspace.own_topic_pages x
-                          where x.page_id = new.id and x.topic = t and x.how <> 'waiting'));
+          and not workspace._own_topic_yes(new.hand_topics, new.id, t));
     if cardinality(v_drop) > 0 then
         new.share_topics := array(select t from unnest(new.share_topics) t where not (t = any (v_drop)) order by t);
         perform set_config('kbe.fence.p' || replace(new.id::text, '-', ''), array_to_string(v_drop, ','), true);
@@ -101,8 +116,7 @@ begin
 end;
 $$;
 
--- After the row is written: a new page becomes a member of the own topics it was born shared in (b);
--- a stripped slug leaves a 'waiting' row (c).
+-- AFTER the row is written: a stripped slug lists the page for its owner's yes ('waiting').
 create or replace function workspace._pages_own_topic_after()
 returns trigger
 language plpgsql
@@ -110,22 +124,13 @@ set search_path = workspace, pg_temp
 as $$
 declare
     v_key  text := 'kbe.fence.p' || replace(new.id::text, '-', '');
-    v_wait text;
+    v_wait text := nullif(current_setting('kbe.fence.p' || replace(new.id::text, '-', ''), true), '');
 begin
-    if tg_op = 'INSERT' then
-        insert into workspace.own_topic_pages (topic, page_id, how)
-        select t, new.id, 'rule' from unnest(new.share_topics) t
-        where exists (select 1 from workspace.own_topics o where o.slug = t)
-          and not (t = any (new.topics)) and not (t = any (new.hand_topics))
-        on conflict do nothing;
-        return null;
-    end if;
-    v_wait := nullif(current_setting(v_key, true), '');
     if v_wait is not null then
         insert into workspace.own_topic_pages (topic, page_id, how)
         select t, new.id, 'waiting' from unnest(string_to_array(v_wait, ',')) t
         where exists (select 1 from workspace.own_topics o where o.slug = t)
-        on conflict do nothing;
+        on conflict (topic, page_id) do update set how = 'waiting' where workspace.own_topic_pages.how = 'writer';
         perform set_config(v_key, '', true);
     end if;
     return null;
@@ -167,9 +172,10 @@ begin
     end if;
     return query select
         v_owner.id,
-        array(select t from unnest(case when cardinality(workspace._without_own_topics(v_item.topics)) > 0
-                                        then v_item.topics
-                                        else v_item.auto_topics || v_item.topics end) t
+        array(select t from unnest(workspace._without_own_topics(
+                                  case when cardinality(workspace._without_own_topics(v_item.topics)) > 0
+                                       then v_item.topics
+                                       else v_item.auto_topics || v_item.topics end)) t
               where t = any(workspace._resolve_domains_for_principal(v_owner))
               order by 1),
         v_item.released_at is not null;
@@ -192,11 +198,18 @@ language sql
 stable
 set search_path = workspace, pg_temp
 as $$
-    select workspace._without_own_topics(p_page_topics) = workspace._without_own_topics(p_allowed)
-        or (p_auto and workspace._without_own_topics(p_page_topics) <@ workspace._without_own_topics(p_allowed)
-            and (cardinality(workspace._without_own_topics(p_page_topics)) > 0
-                 or not exists (select 1 from workspace.topic_catalogue c
-                                where c.personal and c.slug = any (p_allowed))));
+    select case when p_page_topics is null or p_allowed is null
+                then p_page_topics = p_allowed
+                     or (p_auto and p_page_topics <@ p_allowed
+                         and (cardinality(p_page_topics) > 0
+                              or not exists (select 1 from workspace.topic_catalogue c
+                                             where c.personal and c.slug = any (p_allowed))))
+                else workspace._without_own_topics(p_page_topics) = workspace._without_own_topics(p_allowed)
+                     or (p_auto and workspace._without_own_topics(p_page_topics) <@ workspace._without_own_topics(p_allowed)
+                         and (cardinality(workspace._without_own_topics(p_page_topics)) > 0
+                              or not exists (select 1 from workspace.topic_catalogue c
+                                             where c.personal and c.slug = any (p_allowed))))
+           end;
 $$;
 
 create or replace function workspace.curator_page_save(
@@ -225,6 +238,7 @@ declare
     v_saved   record;
     v_auto    boolean := workspace._curator_item_auto(p_item_id);
     v_pending boolean;
+    v_raw     text[];
 begin
     select sc.owner_id, sc.allowed into v_owner, v_allowed
     from workspace._curator_item_scope(p_item_id) sc;
@@ -232,6 +246,16 @@ begin
     v_topics := array(select distinct lower(t)
                       from unnest(workspace._jsonb_text_array(p_page->'topics', 'topics')) t
                       order by 1);
+    -- 0117: an own topic is a label. The page is written without own slugs; an item that carries only
+    -- own tags and was filed automatically writes its automatic topics.
+    v_raw := v_topics;
+    v_topics := workspace._without_own_topics(v_topics);
+    if cardinality(v_topics) = 0 and cardinality(v_raw) > 0 and v_auto then
+        v_topics := v_allowed;
+    end if;
+    if v_topics is distinct from v_raw then
+        p_page := jsonb_set(p_page, '{topics}', to_jsonb(v_topics), true);
+    end if;
     v_pending := p_expected_hash is null and cardinality(v_topics) = 0
         and coalesce(p_page->'topics_pending' = 'true'::jsonb, false)
         and v_auto
@@ -249,7 +273,7 @@ begin
     if p_expected_hash is not null and workspace._curator_item_private(p_item_id) and exists (
         select 1 from workspace.pages p
         where p.owner_principal_id = v_owner and p.deleted_at is null
-          and p.key = lower(btrim(coalesce(p_page->>'key', ''))) and p.topics = v_topics
+          and p.key = lower(btrim(coalesce(p_page->>'key', ''))) and workspace._without_own_topics(p.topics) = v_topics
           and not workspace._page_owner_only(p.share_topics, p.private)) then
         raise exception 'a private item cannot update a page other people can read' using errcode = '22023';
     end if;
@@ -259,7 +283,7 @@ begin
     if p_expected_hash is null then
         perform workspace._curator_topic_twin_check(p_item_id, v_owner, lower(btrim(coalesce(p_page->>'key', ''))), v_topics, v_pending);
     end if;
-    select * into v_saved from workspace._page_save_as(v_owner, v_allowed || workspace._own_topics_in(v_topics, v_owner), p_page, p_expected_hash, true);
+    select * into v_saved from workspace._page_save_as(v_owner, v_allowed, p_page, p_expected_hash, true);
     -- A page written from a private item is private, whatever its sources list says.
     if exists (select 1 from workspace.source_items i
                where i.id = p_item_id and workspace._item_private(i.metadata)) then
@@ -304,7 +328,7 @@ begin
     if v_page.private then
         raise exception 'a private page stays yours alone; clear private first' using errcode = '22023';
     end if;
-    if not workspace._in_own_topic(v_page.topics, v_page.id, v_topic) then
+    if not (v_topic = any (v_page.topics)) then
         raise exception 'the page is not filed under that topic' using errcode = '22023';
     end if;
     if exists (select 1 from workspace.topic_catalogue c where c.slug = v_topic and c.personal) then
@@ -327,6 +351,10 @@ begin
        is distinct from array(select e from unnest(coalesce(p_expected, array[]::uuid[])) e order by 1) then
         return jsonb_build_object('changed', true, 'items', cardinality(v_items), 'pages', v_others);
     end if;
+    -- 0117: this button is the owner's yes for this page and topic.
+    insert into workspace.own_topic_pages (topic, page_id, how)
+    select v_topic, v_page.id, 'yes' where exists (select 1 from workspace.own_topics o where o.slug = v_topic)
+    on conflict (topic, page_id) do update set how = 'yes';
     for v_item in
         select i.id, i.topics, i.source, i.source_id from workspace.source_items i
         where i.id = any (v_items)
@@ -341,6 +369,7 @@ begin
         perform workspace._share_log_write('page_in', v_topic, null, v_page.id, v_who.id, null);
         v_n := v_n + 1;
     end loop;
+    update workspace.pages p set share_topics = p.share_topics where p.id = v_page.id;
     return jsonb_build_object('tagged', v_n,
         'share_topics', to_jsonb((select p.share_topics from workspace.pages p where p.id = v_page.id)));
 end;
@@ -396,6 +425,14 @@ begin
                        'not_shared', (select count(*) from workspace.pages p
                                       where p.owner_principal_id = v_who.id and p.deleted_at is null
                                         and workspace._in_own_topic(p.topics, p.id, o.slug) and (p.private or not (o.slug = any (p.share_topics)))),
+                       'shared', (select count(*) from workspace.pages p
+                                  where p.owner_principal_id = v_who.id and p.deleted_at is null and not p.private
+                                    and workspace._in_own_topic(p.topics, p.id, o.slug) and o.slug = any (p.share_topics)),
+                       'waiting', (select count(*) from workspace.pages p
+                                   where p.owner_principal_id = v_who.id and p.deleted_at is null and not p.private
+                                     and workspace._in_own_topic(p.topics, p.id, o.slug) and not (o.slug = any (p.share_topics))
+                                     and (exists (select 1 from workspace.own_topic_pages w where w.page_id = p.id and w.topic = o.slug and w.how = 'waiting')
+                                          or exists (select 1 from workspace.share_log l where l.kind = 'page_in' and l.topic = o.slug and l.page_id = p.id))),
                        'stopped', (select count(*) from workspace.pages p
                                    where p.owner_principal_id = v_who.id and p.deleted_at is null and not p.private
                                      and workspace._in_own_topic(p.topics, p.id, o.slug) and not (o.slug = any (p.share_topics))
@@ -502,7 +539,8 @@ end $$;
 create or replace function workspace._find_cap()
 returns integer language sql immutable as $$ select 300; $$;
 
--- The pages a find may read: the owner's live, not private, not Personal pages not yet in the topic.
+-- The pages a find may read: the owner's live, not private, not Personal pages the owner has not said yes to
+-- (waiting and writer-listed pages are included: the owner may say yes now).
 create or replace function workspace._find_pages(p_owner uuid, p_slug text)
 returns setof workspace.pages
 language sql
@@ -512,7 +550,8 @@ as $$
     select p.* from workspace.pages p
     where p.owner_principal_id = p_owner and p.deleted_at is null and not p.private
       and not workspace._topics_personal(p.topics)
-      and not workspace._in_own_topic(p.topics, p.id, p_slug);
+      and not (p_slug = any (p.share_topics))
+      and not workspace._own_topic_yes(p.hand_topics, p.id, p_slug);
 $$;
 
 -- E. The bulk step: what a yes would do, and doing it ----------------------------------------------
@@ -587,9 +626,42 @@ begin
 end;
 $$;
 
--- The yes. A stale expected list changes nothing. A page with source items becomes a member of the topic
--- through an own_topic_pages row (pages.topics is NOT touched) and its sources are tagged by
--- app_page_share_via_tag; a page with no source item is shared by its hand topic.
+-- The owner's yes on one page that has source items: the 'yes' row first (so the fence lets the slug
+-- stay), then the sources that do not carry the topic are tagged, then the page row is written again so
+-- share_topics is computed once more. Also right for a 'waiting' page (every source already tagged).
+create or replace function workspace._own_page_yes(p_who uuid, p_page workspace.pages, p_topic text)
+returns void
+language plpgsql
+volatile
+set search_path = workspace, pg_temp
+as $$
+declare
+    v_item  record;
+    v_after text[];
+begin
+    insert into workspace.own_topic_pages (topic, page_id, how) values (p_topic, p_page.id, 'yes')
+    on conflict (topic, page_id) do update set how = 'yes';
+    for v_item in
+        select i.id, i.topics, i.source, i.source_id from workspace.source_items i
+        where i.id = any (workspace._page_share_items(p_page, p_topic))
+        order by i.id
+        for update
+    loop
+        v_after := array(select distinct t from unnest(v_item.topics || p_topic) t order by 1);
+        update workspace.source_items s set topics = v_after where s.id = v_item.id;
+        insert into workspace.source_item_tag_audit
+            (item_id, item_source, item_source_id, page_id, topic, actor, action, topics_before, topics_after)
+        values (v_item.id, v_item.source, v_item.source_id, p_page.id, p_topic, p_who, 'share_via_tag', v_item.topics, v_after);
+    end loop;
+    update workspace.pages p set share_topics = p.share_topics where p.id = p_page.id;
+    perform workspace._share_log_write('page_in', p_topic, null, p_page.id, p_who, null);
+end;
+$$;
+
+-- The yes. Each ticked page that can be shared gets the owner's yes: a page with source items a 'yes' row
+-- and tagged sources (pages.topics is NOT touched); a page with no source item a hand topic. Pages that
+-- share a source item with a ticked page are NOT opened by this: the fence needs a yes per page, so they
+-- show as waiting. p_expected is kept for the callers and is not checked.
 create or replace function workspace.app_my_topic_pages_apply(
     p_email text, p_topic text, p_page_ids uuid[], p_expected uuid[], p_find uuid default null)
 returns jsonb
@@ -601,7 +673,6 @@ as $$
 declare
     v_who    workspace.principals%rowtype := workspace._own_person(p_email);
     v_t      workspace.own_topics%rowtype := workspace._own_topic_of(v_who.id, p_topic);
-    v_others jsonb;
     v_page   workspace.pages%rowtype;
     v_c      record;
     v_n      integer := 0;
@@ -613,11 +684,6 @@ begin
     end if;
     -- The topic lock first, then rows: the order every topic writer uses.
     perform pg_advisory_xact_lock(hashtext('kbe_topic_create'));
-    v_others := workspace._own_pages_others(v_who.id, v_t.slug, p_page_ids);
-    if array(select (x->>'id')::uuid from jsonb_array_elements(v_others) x order by 1)
-       is distinct from array(select e from unnest(coalesce(p_expected, array[]::uuid[])) e order by 1) then
-        return jsonb_build_object('changed', true, 'others', v_others);
-    end if;
     for v_c in select * from workspace._own_pages_check(v_who.id, v_t.slug, p_page_ids) c order by c.id loop
         if v_c.state = 'already' then
             v_already := v_already + 1;
@@ -629,12 +695,7 @@ begin
         begin
             select * into v_page from workspace.pages p where p.id = v_c.id for update;
             if jsonb_typeof(v_page.sources) = 'array' and jsonb_array_length(v_page.sources) > 0 then
-                insert into workspace.own_topic_pages (topic, page_id, how) values (v_t.slug, v_page.id, 'find')
-                on conflict (topic, page_id) do update set how = 'find' where workspace.own_topic_pages.how = 'waiting';
-                perform workspace.app_page_share_via_tag(
-                    p_email, v_page.id, v_t.slug,
-                    array(select (x->>'id')::uuid from jsonb_array_elements(
-                        workspace._page_share_others(v_page, v_t.slug, workspace._page_share_items(v_page, v_t.slug))) x order by 1));
+                perform workspace._own_page_yes(v_who.id, v_page, v_t.slug);
             else
                 perform set_config('kbe.hand_topics', 'on', true);
                 perform workspace._topic_page_set(v_page.id, array(select distinct t from unnest(v_page.topics || v_t.slug) t order by 1), v_who.id, true);
@@ -810,7 +871,8 @@ $$;
 -- H. Grants ------------------------------------------------------------------------------------------
 
 revoke all on function workspace._without_own_topics(text[]) from public, anon, authenticated;
-revoke all on function workspace._own_topics_in(text[], uuid) from public, anon, authenticated;
+revoke all on function workspace._own_topic_yes(text[], uuid, text) from public, anon, authenticated;
+revoke all on function workspace._own_page_yes(uuid, workspace.pages, text) from public, anon, authenticated;
 revoke all on function workspace._find_cap() from public, anon, authenticated;
 revoke all on function workspace._find_pages(uuid, text) from public, anon, authenticated;
 revoke all on function workspace._own_pages_check(uuid, text, uuid[]) from public, anon, authenticated;
@@ -839,6 +901,6 @@ grant execute on function workspace.curator_member_find_finish(uuid, uuid[], int
 --
 -- ROLLBACK -------------------------------------------------------------------------------------------
 -- Re-apply 0116 (_own_topic_pages, app_my_topics) and the earlier _curator_item_scope, _curator_item_auto,
--- _curator_reach (0089), app_page_share_via_tag (0113), app_ledger (0104); then
+-- _curator_reach (0089), curator_page_save (0110), _own_topic_pages and app_my_topics (0116), app_ledger (0104); then
 -- drop trigger pages_share_topics_own_fence, pages_z_own_topic_after on workspace.pages;
 -- drop the functions named above and the table workspace.member_topic_finds.

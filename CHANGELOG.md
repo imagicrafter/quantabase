@@ -16,19 +16,24 @@ entry says so when updating needs more than the steps in
   pages (up to 300, never a private one) and suggests the ones that fit. You see
   the list, all ticked; untick any, then review. The review says in words who will
   read the pages right now ("Only you for now", or "Bea and Dan, who this topic is
-  shared with"), lists pages that cannot be shared and why, and lists any other
-  page that opens because it is built from the same sources. One yes puts them in.
-  The "not shared" list uses the same review. Nothing is filed or shared by the
-  search itself. Needs migration `0117`; on an older database the button shows
-  "Database update needed". The Costs screen shows the cost as **Sorting and
-  finding for members**.
-- **A new source in a shared topic no longer widens or splits a page.** A topic of
-  your own is a label, not a scope, for the Engine's writer. A new untagged source
-  that lands on a page you shared stops that page being shared (it is waiting for
-  your yes again) instead of leaking, and the topic line says "N pages stopped
-  being shared since new sources arrived." with a link to the list. To keep new
-  mail in a topic without asking each time, add a source rule for it. Team topics
-  and the Engine owner's own topics work exactly as before.
+  shared with"), and lists pages that cannot be shared and why. One yes shares the
+  pages you ticked. The "not shared" list uses the same review. Nothing is filed
+  or shared by the search itself. Needs migration `0117`; on an older database the
+  button shows "Database update needed". The Costs screen shows the cost as
+  **Sorting and finding for members**.
+- **A page is shared in a topic of your own only after your yes.** A new source
+  tagged for your topic never shares a page by itself, new page or old: the page
+  waits ("A source in this topic was added to this page. It is waiting for your
+  yes.") in the topic's not-shared list. A page you said yes to stays shared when
+  new mail the source rule tagged arrives, and stops being shared at once when
+  untagged mail arrives (it waits for your yes again; the topic line counts them).
+  To keep a shared page shared when new mail arrives, add a source rule that puts
+  that mail in this topic. Pages shared today keep their sharing. For the Engine's
+  writer an own topic is a label: a new source for the same page updates that page
+  and never makes a twin. Team topics work exactly as before. One change you may
+  notice: an automatically filed item that you tag only with a topic of your own
+  now updates a team-shared page instead of making a twin, and so stops that page
+  being shared with the team (as an untagged item already did).
 - **New pages are filed into a member's own topics.** When a Member (or an
   administrator who is not the Engine owner) has topics of their own, the writer
   now looks at each new page once and files it under the topic it belongs in.
