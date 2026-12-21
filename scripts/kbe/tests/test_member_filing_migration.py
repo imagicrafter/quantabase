@@ -109,7 +109,7 @@ def test_own_topic_membership_feeds_no_access_function() -> None:
     rule (who may read a page) never asks it: the fence only REMOVES a slug from share_topics."""
     allowed = NEW | set(CHANGED) | {
         "_pages_own_topic_fence", "_pages_own_topic_after", "_own_pages_check", "_own_pages_others",
-        "app_my_topic_pages_apply", "app_my_topic_find_state", "_find_pages", "_own_topic_pages", "app_my_topics", "_own_topic_yes", "_own_page_yes", "app_page_share_via_tag",
+        "app_my_topic_pages_apply", "app_my_topic_find_state", "_find_pages", "_own_topic_pages", "app_my_topics", "_own_topic_yes", "_own_page_yes", "app_page_share_via_tag", "app_page_share_state", "app_page_topic_out",
     }
     for path in sorted(MIGRATIONS.glob("0*.sql")):
         if path.name < THIS:

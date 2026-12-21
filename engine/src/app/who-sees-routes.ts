@@ -34,7 +34,8 @@ function methods(deps: SettingsDeps) {
 /** The screen's words follow the database's rule: a database from before 0115 keeps the words of the old rule. */
 async function show(c: Context, deps: SettingsDeps, body: string): Promise<Response> {
   const byGrant = await (deps.store.adminReadsByGrant?.() ?? Promise.resolve(false)).catch(() => false);
-  return page(c, WHO_SEES_HOME, "Who sees what", byGrant ? body : oldRuleWords(body));
+  const lead = card('<p class="hint">Who sees what is for the whole team: every team topic and every person. The topics you made yourself, and the pages you put in them, are on <a href="/app/sharing">Sharing</a>.</p>');
+  return page(c, WHO_SEES_HOME, "Who sees what", lead + (byGrant ? body : oldRuleWords(body)));
 }
 
 const notFound = (c: Context) => sendMessage(c, "setup", 404, "Not found", "There is no such person or topic.");

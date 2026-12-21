@@ -1,3 +1,4 @@
+import { expectNoRetiredWords } from "./words.js";
 import { describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { admin } from "../../src/app/settings-routes.js";
@@ -185,5 +186,15 @@ describe("the Topics screen", () => {
     expect(res.status).toBe(200);
     expect(w.topics.clearPrivate).toHaveBeenCalledWith(OWNER, PAGE_ID);
     expect((await w.http.post("/setup/topics/private", { csrf: csrfIn(html), page_id: "x" }, ASSERT.owner)).status).toBe(400);
+  });
+});
+
+describe("no retired words on Topics", () => {
+  it("the list, a topic's pages and the stuck list read in plain words (a team topic's own short name is shown there)", async () => {
+    for (const url of ["/setup/topics", "/setup/topics/pages?topic=client-work", "/setup/topics/stuck"]) {
+      const res = await world().http.get(url, ASSERT.owner);
+      expect(res.status, url).toBe(200);
+      expectNoRetiredWords(await res.text(), url);
+    }
   });
 });

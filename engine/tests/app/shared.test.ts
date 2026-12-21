@@ -1,4 +1,5 @@
 import { shown } from "../shown.js";
+import { expectNoRetiredWords } from "./words.js";
 import { describe, it, expect } from "vitest";
 import { Hono } from "hono";
 import { makeOwnerRoutes } from "../../src/app/owner-routes.js";
@@ -246,6 +247,18 @@ describe("Shared with me: a Viewer", () => {
       const res = await w.http.post(path, { x: "1" }, VIEWER);
       expect([403, 404, 405], path).toContain(res.status);
       expect(w.calls.filter((c) => c.fn === "sharedPage")).toHaveLength(0);
+    }
+  });
+});
+
+describe("no retired words or slugs on Shared with me", () => {
+  it("the front page, the list and a shared page, for a Member and a Viewer", async () => {
+    for (const [who, label] of [[ASSERT.reader, "member"], [VIEWER, "viewer"]] as const) {
+      for (const url of ["/app/knowledge", "/app/shared", "/app"]) {
+        const res = await world().http.get(url, who as never);
+        expect(res.status, `${label} ${url}`).toBe(200);
+        expectNoRetiredWords(await res.text(), `${label} ${url}`);
+      }
     }
   });
 });

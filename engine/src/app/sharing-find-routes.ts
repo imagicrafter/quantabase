@@ -37,7 +37,7 @@ const needsUpdate = (c: Context) => sendMessage(c, "app", 503, "Database update 
 const noTopic = (c: Context) => sendMessage(c, "app", 404, "Not found", "There is no such topic.");
 const csrfFor = (me: Allowed, deps: ScreenDeps) => deps.csrf.token(me.email, SHARING_SCOPE);
 
-async function ownTopic(deps: ScreenDeps, email: string, slug: string): Promise<Row | null> {
+export async function ownTopic(deps: ScreenDeps, email: string, slug: string): Promise<Row | null> {
   if (!TOPIC.test(slug) || !deps.store.myTopics) return null;
   const mine = await deps.store.myTopics(email);
   return rowsOf(mine["topics"]).find((t) => str(t["topic"]) === slug) ?? null;
@@ -88,7 +88,7 @@ const cancelFind: Handler = async (c, me, deps) => {
   return c.redirect(SHARING_HOME, 303);
 };
 
-async function review(c: Context, me: Allowed, deps: ScreenDeps, t: Row, ids: readonly string[], find: string | null): Promise<Response> {
+export async function reviewOne(c: Context, me: Allowed, deps: ScreenDeps, t: Row, ids: readonly string[], find: string | null): Promise<Response> {
   if (!deps.store.topicPagesPreview) return needsUpdate(c);
   if (ids.length === 0) return sendMessage(c, "app", 400, "Nothing ticked", "Tick at least one page, then review again.");
   const preview = await deps.store.topicPagesPreview(me.email, str(t["topic"]), ids);
@@ -101,7 +101,7 @@ const reviewPages: Handler = async (c, me, deps) => {
   if (!t) return noTopic(c);
   const sent = await readForm(c, deps, "app", me.email, SHARING_SCOPE);
   if (!sent.ok) return sent.response;
-  return review(c, me, deps, t, idsWithPrefix(sent.form, PAGE_FIELD), findId(sent.form));
+  return reviewOne(c, me, deps, t, idsWithPrefix(sent.form, PAGE_FIELD), findId(sent.form));
 };
 
 const putPages: Handler = async (c, me, deps) => {

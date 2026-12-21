@@ -22,9 +22,11 @@ import { addRepairRoutes } from "./repair-routes.js";
 import { addTopicRoutes } from "./topics-routes.js";
 import { addLayoutRoutes } from "./layouts-routes.js";
 import { addAgentRoutes } from "./agents-routes.js";
-import { PEOPLE_PAGE, peopleHtml } from "./people-view.js";
+import type { AgentStore } from "./agents-store.js";
+import { PEOPLE_PAGE, addedHtml, afterSentence, peopleHtml, previewWords } from "./people-view.js";
 import { ownTopicView } from "./own-topic-lookup.js";
 import { addWhoSeesRoutes } from "./who-sees-routes.js";
+import { roleName } from "./role-names.js";
 import { adminSharingAvailable } from "./admin-sharing-support.js";
 import { cleanDisplayName, cleanPageName, defaultPageName, DISPLAY_NAME_MAX, PAGE_NAME_MAX } from "./page-name.js";
 
@@ -115,8 +117,6 @@ const yes = (v: unknown) => (v === true ? "yes" : "no");
 // ── topics and people ───────────────────────────────────────────────────────
 
 const ROLES = ["reader", "viewer", "administrator"] as const;
-const ROLE_NAMES: Readonly<Record<string, string>> = { reader: "Member", viewer: "Viewer", administrator: "Administrator", reviewer: "Member" };
-const roleName = (role: unknown): string => ROLE_NAMES[String(role)] ?? String(role);
 
 /** Your own names, or null when the database is older than 0077. */
 async function myNames(deps: SettingsDeps, email: string): Promise<Row | null> {
@@ -311,6 +311,11 @@ const change: Handler = async (c, me, deps) => {
   if (result.status === "applied") {
     logger.info({ change: wanted.fn }, "app: people change applied");
     const who = String(wanted.args["p_person_email"] ?? "");
+    if (wanted.fn === "admin_person_add") {
+      const level = me.access.level;
+      const body = addedHtml({ name: String(wanted.args["p_display_name"] ?? ""), email: who || String(wanted.args["p_new_email"] ?? ""), role: String(wanted.args["p_role"] ?? ""), level, sharingLink: await adminSharingAvailable(deps.store, me.email) });
+      return page(c, "/setup/people", "Person added", body);
+    }
     return sendMessage(c, "setup", 200, "Done", own ? `${own.holderName(who)} no longer reads a topic of ${own.owner}.` : result.summary || "The change was made.");
   }
   // Preview: show it and ask for an explicit yes. The same fields go back with the code.
@@ -318,9 +323,10 @@ const change: Handler = async (c, me, deps) => {
     .filter(([k]) => ["action", "email", "display_name", "role", "admin_ack", "topic", "sensitive_ack", "from"].includes(k))
     .map(([k, v]) => hidden(k, v))
     .join("");
+  const after = afterSentence(wanted.fn, String(wanted.args["p_role"] ?? ""), String(sent.form["display_name"] ?? sent.form["email"] ?? ""));
   const what = own
     ? `<p>Stop ${esc(own.holderName(String(wanted.args["p_person_email"] ?? "")))} reading a topic of ${esc(own.owner)}.</p><p class="hint">Their access to the pages in it ends at once. The owner keeps the topic and can share it again.</p>`
-    : `<pre>${esc(result.preview)}</pre>`;
+    : `${after ? `<p><strong>${after}</strong></p>` : ""}<pre>${esc(previewWords(result.preview))}</pre>`;
   const body = card(`<h2>Check this change</h2>${what}`) +
     card(postForm("/setup/people/change", deps.csrf.token(me.email, "people"), `${fields}${hidden("confirm_code", result.confirm_code)}`, "Yes, make this change") +
       `<p><a href="${home}">No, go back</a></p><p class="hint">The confirmation works once, for this exact change, for 10 minutes.</p>`);
@@ -507,7 +513,7 @@ const health: Handler = async (c, me, deps) => {
   return page(c, "/setup/health", "Health", body);
 };
 
-export function makeSettingsRoutes(use: () => SettingsDeps): Hono {
+export function makeSettingsRoutes(use: () => SettingsDeps, agents?: AgentStore): Hono {
   const app = new Hono();
   app.get("/people", admin(use, people));
   app.post("/people/topic", admin(use, addTopic));
@@ -524,7 +530,7 @@ export function makeSettingsRoutes(use: () => SettingsDeps): Hono {
   addTopicRoutes(app, (h) => admin(use, h));
   addRepairRoutes(app, (h) => admin(use, h));
   addLayoutRoutes(app, (h) => admin(use, h));
-  addAgentRoutes(app, (h) => admin(use, h));
+  addAgentRoutes(app, (h) => admin(use, h), agents);
   addWhoSeesRoutes(app, (h) => admin(use, h));
   return app;
 }

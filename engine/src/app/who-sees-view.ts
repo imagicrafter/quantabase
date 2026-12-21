@@ -141,7 +141,7 @@ export function teamHtml(s: TeamScreen): string {
     ? '<p class="empty">No team topics yet.</p>'
     : small ? teamTable(active, people, s.csrf, twice) : teamLines(active, twice);
   const how = small
-    ? "A cell says how the person reads the topic. Stop takes away a grant; Share gives the topic."
+    ? "A cell says how the person reads the topic. Stop takes the topic away from that person; Share gives it to them."
     : `This Engine has more than ${TABLE_UP_TO} people, so each topic is one line. Open a topic to see everyone and to Stop or Share.`;
   return card(`<h2>Team topics</h2><p class="hint">${esc(how)}</p>${inner}${pager((p) => `${WHO_SEES_HOME}?tp=${p}`, total, PAGE_SIZE, s.pageNo)}${switchedOff(topics, s.csrf, twice)}`);
 }
@@ -262,7 +262,7 @@ export function changeSentence(r: Row): string {
   const when = at ? `, ${esc(at)}` : "";
   // 0115: the grant an administrator was given so that they kept reading what they read before.
   if (str(r["reason"]) === "kept when administrators began to read by grant") {
-    return `${person} kept reading ${topic}, as administrators began to read by grant${when}.`;
+    return `${person} kept reading ${topic}, as administrators began to read by sharing${when}.`;
   }
   switch (str(r["kind"])) {
     case "share": return `${actorPhrase(r)} shared ${topic} with ${person}${when}.`;

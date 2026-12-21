@@ -30,7 +30,7 @@ import { isViewer } from "./viewer-gate.js";
  *   /app/open?key=...                  follow a [[link]] to your page on that key
  *   POST /app/pages/:id/pin            pin or unpin
  *   POST /app/pages/:id/reviewed       mark reviewed
- *   POST /app/pages/:id/share          share via tag (share-view.ts, 0093)
+ *   POST /app/pages/:id/put, /share, /out    put a page in a topic, confirm a team topic, take it out (share-view.ts)
  *
  * Not a wiki app on purpose: no page creation, no rich editor, no comments.
  * New knowledge comes in through Claude; these screens check and correct it.
@@ -280,7 +280,8 @@ export const pageAlone: Handler = async (c, me, deps) => {
   const { def } = await drawerFor(deps, str(p["drawer"]));
   const back = safeBack(c.req.query("back"), shelf);
   const self = pageAddress(id, back);
-  const shared = shareHtml(shareStateOf(share), id, deps.csrf.token(me.email, `page:${id}`), self, names);
+  // A Viewer owns no page and never sees the block.
+  const shared = me.who?.["role"] === "viewer" ? "" : shareHtml(shareStateOf(share), id, deps.csrf.token(me.email, `page:${id}`), self, names);
   const ctx = { back, history, share: shared, names, readOnly: me.who?.["role"] === "viewer", ...(deps.timeZone ? { timeZone: deps.timeZone } : {}) };
   return show(c, `/app/pages/${id}`, str(p["title"]), pageViewHtml(p, def, links, pageActions(me, deps, p, self), ctx), 200, shelf);
 };

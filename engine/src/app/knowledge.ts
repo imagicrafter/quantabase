@@ -52,7 +52,7 @@ export function foldersHtml(list: readonly Folder[]): string {
 }
 
 export function drawerPagesHtml(drawer: Folder, pages: readonly Row[]): string {
-  if (pages.length === 0) return `<div class="card"><p class="empty">No pages in ${esc(drawer.label)} yet.</p></div>`;
+  if (pages.length === 0) return `<div class="card"><p class="empty">No pages in ${esc(drawer.label)} yet. The curator files pages here as it reads your <a href="/app/sources">sources</a>.</p></div>`;
   const rows = pages
     .map(
       (p) =>

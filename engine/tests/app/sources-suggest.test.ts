@@ -1,4 +1,5 @@
 import { shown } from "../shown.js";
+import { expectNoRetiredWords } from "./words.js";
 import { describe, it, expect } from "vitest";
 import { Hono } from "hono";
 import { makeOwnerRoutes } from "../../src/app/owner-routes.js";
@@ -191,5 +192,15 @@ describe("Sources home: plain words first, and a prompt per Gmail account", () =
     expect(html).not.toContain("data-copy");
     expect(html).not.toMatch(/<script/i);
     expect(res.headers.get("content-security-policy")).not.toContain("script-src");
+  });
+});
+
+describe("no retired words on the Sources screens", () => {
+  it("the Sources home for an Engine owner and a Member", async () => {
+    for (const [who, label] of [[ASSERT.owner, "owner"], [ASSERT.reader, "member"]] as const) {
+      const res = await world().http.get("/app/sources", who as never);
+      expect(res.status, label).toBe(200);
+      expectNoRetiredWords(await res.text(), `${label} /app/sources`);
+    }
   });
 });

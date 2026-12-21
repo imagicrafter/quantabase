@@ -81,6 +81,7 @@ declare
         '_find_pages',                 -- the owner's own pages a find may read for the owner's own topic (0117)
         '_own_pages_check',            -- the caller's own pages a bulk put-in-topic would share or refuse (0117)
         'app_my_topic_pages_apply',    -- puts the caller's own pages in the caller's own topic (0117)
+        'app_page_topic_out',          -- takes the caller's own page out of the caller's own topic (0119)
         'app_my_topic_find_state',     -- the caller's own pages a find suggested for the caller's own topic (0117)
         -- No page is returned:
         '_tickets_sync'             -- counts reviews and items for ticket text (0084)
