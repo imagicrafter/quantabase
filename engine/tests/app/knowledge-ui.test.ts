@@ -694,6 +694,10 @@ describe("one page", () => {
     const priv = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
     expect(priv).toContain("This page is private");
     expect(priv).not.toContain("Share via tag");
+    w.fake.state.share = { share_topics: [], only_you: ["clients"], can_share: [], items: 1, private: false, personal: true };
+    const pers = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
+    expect(pers).toContain("filed under a Personal topic: only you read it");
+    expect(pers).not.toContain("Share via tag");
   });
 
   it("the page screen shows who reads it, and keeps the person on the page after a form", async () => {

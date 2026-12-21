@@ -11,6 +11,11 @@ entry says so when updating needs more than the steps in
 
 ## Unreleased
 
+- **Fixed: a page filed under a Personal topic is read by its owner only.** A page
+  built from source items stayed readable by the people of its other topics after
+  its owner moved it into a Personal topic. Now its share list is empty while it is
+  Personal, and it is shared again when it is no longer Personal. The page screen
+  says so and offers no Share via tag for it (migration 0118).
 - **Find pages for a topic of your own.** On the Sharing screen, a topic you made
   has a **Find pages for this topic** button. The Engine's cheap model reads your
   pages (up to 300, never a private one) and suggests the ones that fit. You see
