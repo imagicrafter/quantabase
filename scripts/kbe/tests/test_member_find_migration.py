@@ -49,7 +49,7 @@ CHANGED: dict[str, list[tuple[str, str]]] = {
         )
     ],
     "curator_page_save": [
-        ("    v_pending boolean;\nbegin", "    v_pending boolean;\n    v_raw     text[];\nbegin"),
+        ("    v_pending boolean;\nbegin", "    v_pending boolean;\n    v_raw     text[];\n    v_keep    text[];\nbegin"),
         (
             "                      order by 1);\n    v_pending :=",
             "                      order by 1);\n"
@@ -64,6 +64,25 @@ CHANGED: dict[str, list[tuple[str, str]]] = {
             "        p_page := jsonb_set(p_page, '{topics}', to_jsonb(v_topics), true);\n"
             "    end if;\n"
             "    v_pending :=",
+        ),
+        (
+            "    select * into v_saved from workspace._page_save_as(v_owner, v_allowed, p_page, p_expected_hash, true);",
+            "    -- 0117: a page the writer updates keeps the own slugs it already carries (a hand filing, an old write).\n"
+            "    if p_expected_hash is not null then\n"
+            "        select array(select t from unnest(p.topics) t where not (t = any (workspace._without_own_topics(p.topics))) order by t)\n"
+            "          into v_keep\n"
+            "        from workspace.pages p\n"
+            "        where p.owner_principal_id = v_owner and p.deleted_at is null\n"
+            "          and p.key = lower(btrim(coalesce(p_page->>'key', ''))) and workspace._without_own_topics(p.topics) = v_topics\n"
+            "        order by (p.content_hash = p_expected_hash) desc nulls last, p.updated_at desc\n"
+            "        limit 1;\n"
+            "        if cardinality(coalesce(v_keep, array[]::text[])) > 0 then\n"
+            "            v_topics := array(select distinct t from unnest(v_topics || v_keep) t order by 1);\n"
+            "            v_allowed := array(select distinct t from unnest(v_allowed || v_keep) t order by 1);\n"
+            "            p_page := jsonb_set(p_page, '{topics}', to_jsonb(v_topics), true);\n"
+            "        end if;\n"
+            "    end if;\n"
+            "    select * into v_saved from workspace._page_save_as(v_owner, v_allowed, p_page, p_expected_hash, true);",
         ),
         (
             "and p.key = lower(btrim(coalesce(p_page->>'key', ''))) and p.topics = v_topics",
@@ -84,6 +103,14 @@ CHANGED: dict[str, list[tuple[str, str]]] = {
             "        where i.id = any (v_items)",
         ),
         (
+            "        perform workspace._share_log_write('page_in', v_topic, null, v_page.id, v_who.id, null);\n"
+            "        v_n := v_n + 1;\n"
+            "    end loop;",
+            "        v_n := v_n + 1;\n"
+            "    end loop;\n"
+            "    perform workspace._share_log_write('page_in', v_topic, null, v_page.id, v_who.id, null);",
+        ),
+        (
             "    return jsonb_build_object('tagged', v_n,",
             "    update workspace.pages p set share_topics = p.share_topics where p.id = v_page.id;\n"
             "    return jsonb_build_object('tagged', v_n,",
@@ -93,10 +120,11 @@ CHANGED: dict[str, list[tuple[str, str]]] = {
         (
             "                when p.private then 'It is a private page.'\n",
             "                when p.private then 'It is a private page.'\n"
+            "                when workspace._topics_personal(p.topics) then 'It is in a Personal topic.'\n"
             "                when exists (select 1 from workspace.own_topic_pages w where w.page_id = p.id and w.topic = p_slug and w.how = 'waiting')\n"
             "                    then 'A source in this topic was added to this page. It is waiting for your yes.'\n"
             "                when exists (select 1 from workspace.share_log l where l.kind = 'page_in' and l.topic = p_slug and l.page_id = p.id)\n"
-            "                    then 'It was shared before. A new source arrived, so it is waiting for your yes again.'\n",
+            "                    then 'It was shared before. A new source arrived that is not in this topic yet. Say yes to put it in, or add a source rule.'\n",
         )
     ],
     "app_my_topics": [

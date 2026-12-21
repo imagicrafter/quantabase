@@ -257,7 +257,7 @@ begin
         (pg_temp.engj(format('select workspace.app_my_topic_share_preview(%L, %L, %L)', p_email, p_slug, pg_temp.pid('rt-dan')))->>'readable_total')));
 end $$;
 create or replace function pg_temp.say_yes(p_email text, p_slug text, p_page uuid) returns jsonb language sql as $$
-    select pg_temp.engj(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], array[]::uuid[], null)', p_email, p_slug, p_page));
+    select pg_temp.engj(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], null)', p_email, p_slug, p_page));
 $$;
 
 -- 3. STATED BEHAVIOUR (finding 4): an auto-filed item tagged ONLY with an own topic now reaches a team-shared page ----------
@@ -329,7 +329,7 @@ begin
     perform pg_temp.follow(v_c2, 'c2.example', false, 'case3');
     assert (select x->>'reason' from jsonb_array_elements(pg_temp.engj(format('select workspace.app_my_topics(%L)', 'ona@rt.example')) -> 'topics') y,
                  jsonb_array_elements(pg_temp.engj(format('select workspace.app_my_topic_not_shared(%L, %L)', 'ona@rt.example', s))->'rows') x
-            where y->>'topic' = s and (x->>'id')::uuid = v_c2) = 'It was shared before. A new source arrived, so it is waiting for your yes again.', 'case 3: the shared-before reason';
+            where y->>'topic' = s and (x->>'id')::uuid = v_c2) = 'It was shared before. A new source arrived that is not in this topic yet. Say yes to put it in, or add a source rule.', 'case 3: the shared-before reason';
     assert (select (y->>'stopped')::int >= 1 and (y->>'waiting')::int >= 2 from jsonb_array_elements(pg_temp.engj(format('select workspace.app_my_topics(%L)', 'ona@rt.example'))->'topics') y where y->>'topic' = s), 'case 3: the counts';
     -- the yes restores it; the log has two page_in rows
     v := pg_temp.say_yes('ona@rt.example', s, v_c2);
@@ -350,6 +350,20 @@ begin
     perform pg_temp.follow(v_p2, 'c6y.example', false, 'case6y');
     perform pg_temp.follow(v_c6, 'c6x.example', true, 'case6x');
 
+    -- S4's single-page share-by-tag on a WAITING page writes one page_in row and a yes row
+    declare v_w uuid; v_wi2 uuid := pg_temp.item('c9-t', 'rt-ona', array[s]); v_via jsonb;
+    begin
+        perform pg_temp.save(v_wi2, pg_temp.pg('c9.example', array[s], array[v_wi2]));
+        v_w := pg_temp.pid_of('c9.example', 'rt-ona');
+        assert exists (select 1 from workspace.own_topic_pages w where w.page_id = v_w and w.how = 'waiting'), 'c9: waiting';
+        update workspace.pages set topics = array[s] where id = v_w;  -- S4's "put this page in a topic" came first
+        v_via := pg_temp.engj(format('select workspace.app_page_share_via_tag(%L, %L, %L, array[]::uuid[])', 'ona@rt.example', v_w, s));
+        assert coalesce((v_via->>'changed')::boolean, false) = false, 'c9: went through: ' || v_via::text;
+        assert (select count(*) from workspace.share_log l where l.kind = 'page_in' and l.page_id = v_w and l.topic = s) = 1, 'c9: one page_in row';
+        assert exists (select 1 from workspace.own_topic_pages w where w.page_id = v_w and w.how = 'yes'), 'c9: a yes row';
+        assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_w, 'c9.example'), 'c9: Dan reads it';
+    end;
+
     -- the no-source page (a hand topic) is shared by the hand act and keeps it through every write
     insert into workspace.pages (owner_principal_id, drawer, key, title, topics, body, content_hash, sources)
     values (pg_temp.pid('rt-ona'), 'organisations', 'c7.example', 'Title c7.example', '{}', '# c7 Zanzibarquill', 'h-c7', '[]'::jsonb);
@@ -358,6 +372,38 @@ begin
     assert (v->>'shared')::int = 1, 'hand page: shared';
     assert (select s = any (hand_topics) from workspace.pages where id = v_r), 'hand page: by its hand topic';
     perform pg_temp.follow(v_r, 'c7.example', true, 'hand');
+    -- BUG 1: the writer updates a page whose pages.topics carries the owner's own slug (the hand move put it there),
+    -- sending the page's own current topics, with an item that carries the topic: same page, still shared.
+    assert (select s = any (topics) from workspace.pages where id = v_r), 'the hand move put the slug into pages.topics';
+    v_x := pg_temp.item('c7-w', 'rt-ona', array[s]);
+    perform pg_temp.save(v_x, pg_temp.pg('c7.example', (select topics from workspace.pages where id = v_r), array[v_x], E'# c7\n\nZanzibarquill writer.'), pg_temp.hash_of('c7.example', 'rt-ona'));
+    assert pg_temp.n_pages('c7.example', 'rt-ona') = 1, 'bug 1: the writer updated the same page';
+    assert (select s = any (topics) from workspace.pages where id = v_r), 'bug 1: the page keeps the own slug it carried';
+    perform pg_temp.follow(v_r, 'c7.example', true, 'hand-after-writer');
+    -- the same for an UNTAGGED item from the same key: the page stops being shared (the hand topic only covers a page with no source)
+    -- (not asserted here: a page with sources needs every source in the topic)
+
+    -- PERSONAL: a page with a yes that is later filed under a Personal topic keeps no own slug in share_topics
+    insert into workspace.domains (domain, label, sensitive) values ('rt-pers', 'Personal', true);
+    insert into workspace.topic_catalogue (slug, name, created_by, personal) values ('rt-pers', 'Personal', 'owner', true);
+    update workspace.pages set topics = topics || array['rt-pers'] where id = v_r;
+    assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_r, 'c7.example'), 'personal: Dan reads nothing of a hand-yes page filed Personal';
+    assert pg_temp.invariant_ok(), 'personal: invariant';
+    update workspace.pages set topics = array_remove(topics, 'rt-pers') where id = v_r;
+    assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_r, 'c7.example'), 'personal: and back when it is no longer Personal (the yes stands)';
+    update workspace.pages set topics = topics || array['rt-pers'] where id = v_c6;
+    assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_c6, 'c6x.example'), 'personal: the same for a sourced page with a yes';
+    update workspace.pages set topics = array_remove(topics, 'rt-pers') where id = v_c6;
+    assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_c6, 'c6x.example'), 'personal: restored for a sourced page';
+
+    -- a no-source page already filed in the topic by something other than a hand act: the yes makes it a hand topic
+    insert into workspace.pages (owner_principal_id, drawer, key, title, topics, body, content_hash, sources)
+    values (pg_temp.pid('rt-ona'), 'organisations', 'c8.example', 'Title c8.example', array[s], '# c8 Zanzibarquill', 'h-c8', '[]'::jsonb);
+    v_r := pg_temp.pid_of('c8.example', 'rt-ona');
+    assert not (select s = any (hand_topics) from workspace.pages where id = v_r), 'c8: not a hand topic yet';
+    v := pg_temp.say_yes('ona@rt.example', s, v_r);
+    assert (v->>'shared')::int = 1 and (select s = any (hand_topics) from workspace.pages where id = v_r), 'c8: the yes made it a hand topic: ' || v::text;
+    perform pg_temp.follow(v_r, 'c8.example', true, 'c8');
 end $$;
 
 -- 5. The Engine owner: curator topics, the same page, and the edge that used to raise -----------------------------------

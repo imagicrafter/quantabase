@@ -18,7 +18,7 @@ const row = (id: string, title: string): Row => ({ id, title, drawer: "notes", u
 
 type State = { status: string; rows?: Row[]; error?: string };
 
-function world(state: State, over: { changed?: boolean; shared?: string[] } = {}) {
+function world(state: State, over: { shared?: string[] } = {}) {
   const base = createScreens();
   const calls: { fn: string; args: unknown[] }[] = [];
   const rec = (fn: string, ...a: unknown[]) => { calls.push({ fn, args: a }); };
@@ -42,7 +42,7 @@ function world(state: State, over: { changed?: boolean; shared?: string[] } = {}
     },
     topicPagesApply: async (...a: unknown[]) => {
       rec("apply", ...a);
-      return over.changed ? { changed: true } : { shared: 2, failed: [{ id: P3, title: "Private memo", reason: "It is a private page." }] };
+      return { shared: 2, failed: [{ id: P3, title: "Private memo", reason: "It is a private page." }] };
     },
   } as unknown as typeof base.deps.store;
   const deps = { ...base.deps, store } as typeof base.deps;
@@ -98,7 +98,8 @@ describe("Find pages for this topic", () => {
     expect(words).toContain("Private memo</a> <span class=\"hint\">notes · It is a private page.</span>");
     expect(words).toContain("Yes, put 2 pages in the topic");
     expect(w.calls.find((c) => c.fn === "preview")?.args.slice(1, 3)).toEqual([SLUG, [P1, P2]]);
-    expect(page).toContain(`name="x_44444444-4444-4444-8444-444444444444"`);
+    expect(page).not.toContain('name="x_');
+    expect(words).toContain("will not be shared");
     expect(w.calls.some((c) => c.fn === "apply")).toBe(false);
   });
 
@@ -107,14 +108,11 @@ describe("Find pages for this topic", () => {
     expect(whoReads(["Bea"])).toBe("Bea, who this topic is shared with");
   });
 
-  it("the yes sends the ticked pages, the others the owner saw, and the find; the list moving shares nothing", async () => {
+  it("the yes sends the ticked pages and the find, nothing else", async () => {
     const w = world({ status: "none" });
     const done = await w.http.post(`/app/sharing/${SLUG}/put`, { csrf: await csrf(w), find: FIND, [`p_${P1}`]: "1", [`x_${P2}`]: "1" }, ASSERT.reader);
     expect(shown(await text(done))).toContain("2 pages put in");
-    expect(w.calls.find((c) => c.fn === "apply")?.args.slice(1)).toEqual([SLUG, [P1], [P2], FIND]);
-    const moved = world({ status: "none" }, { changed: true });
-    const again = await moved.http.post(`/app/sharing/${SLUG}/put`, { csrf: await csrf(moved), [`p_${P1}`]: "1" }, ASSERT.reader);
-    expect(shown(await text(again))).toContain("What this would open changed since you looked.");
+    expect(w.calls.find((c) => c.fn === "apply")?.args.slice(1)).toEqual([SLUG, [P1], FIND]);
     expect((await w.http.post(`/app/sharing/${SLUG}/put`, { csrf: await csrf(w) }, ASSERT.reader)).status).toBe(400);
   });
 

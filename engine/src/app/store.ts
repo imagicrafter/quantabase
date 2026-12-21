@@ -116,10 +116,10 @@ export type AppStore = {
   /** { status: none|waiting|running|done|error, rows: [{ id, title, drawer, updated_at }], pages_read, pages_to_read, find }. */
   readonly findTopicState?: (email: string, topic: string) => Promise<Row>;
   readonly findTopicCancel?: (email: string, topic: string) => Promise<boolean>;
-  /** { who: [name], ok: [row], blocked: [row + reason], already, others: [row] } for the ticked pages. */
+  /** { who: [name], ok: [row], blocked: [row + reason], already, others: [row] } for the ticked pages. `others` share a source with a ticked page: they wait for their own yes. */
   readonly topicPagesPreview?: (email: string, topic: string, pageIds: readonly string[]) => Promise<Row>;
-  /** { changed, others } when the list moved; else { shared, already, failed: [{ id, title, reason }] }. */
-  readonly topicPagesApply?: (email: string, topic: string, pageIds: readonly string[], expected: readonly string[], find: string | null) => Promise<Row>;
+  /** { shared, already, failed: [{ id, title, reason }] }. */
+  readonly topicPagesApply?: (email: string, topic: string, pageIds: readonly string[], find: string | null) => Promise<Row>;
   readonly leaveSharedTopic?: (email: string, topic: string) => Promise<Row>;
   // "Who sees what" (0114), administrators only. Optional: a database without 0114 has none of them.
   /** Topics down, who reads each (kind "team" or "person"); one topic with its holders paged when a topic is given. */
@@ -335,8 +335,8 @@ export const liveStore: AppStore = {
   findTopicCancel: async (email, topic) => (await rpc("app_my_topic_find_cancel", { p_email: email, p_topic: topic })) === true,
   topicPagesPreview: async (email, topic, pageIds) =>
     obj(await rpc("app_my_topic_pages_preview", { p_email: email, p_topic: topic, p_page_ids: pageIds })) ?? {},
-  topicPagesApply: async (email, topic, pageIds, expected, find) =>
-    obj(await rpc("app_my_topic_pages_apply", { p_email: email, p_topic: topic, p_page_ids: pageIds, p_expected: expected, p_find: find })) ?? {},
+  topicPagesApply: async (email, topic, pageIds, find) =>
+    obj(await rpc("app_my_topic_pages_apply", { p_email: email, p_topic: topic, p_page_ids: pageIds, p_find: find })) ?? {},
   leaveSharedTopic: async (email, topic) => obj(await rpc("app_shared_leave", { p_email: email, p_topic: topic })) ?? {},
   adminReadsByGrant: async () => (await rpc("engine_admins_read_by_grant", {})) === true,
   sharingMatrix: async (email, kind, topic, limit, offset) =>

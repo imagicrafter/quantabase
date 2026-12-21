@@ -174,8 +174,8 @@ begin
     v := pg_temp.sh(format('select workspace.app_my_topic_pages_preview(%L, %L, array[%L]::uuid[])', 'ona@rt.example', s, p1));
     assert v->'who' = '["Dan Dole"]'::jsonb, 'who reads them right now: Dan';
     -- the yes, with the find
-    v_p := pg_temp.sh(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L, %L, %L]::uuid[], %L::uuid[], %L)', 'ona@rt.example', s, p1, p2, p3,
-        format('{%s}', p1b), (select val from rt_ctx where k = 'find')));
+    v_p := pg_temp.sh(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L, %L, %L]::uuid[], %L)', 'ona@rt.example', s, p1, p2, p3,
+        (select val from rt_ctx where k = 'find')));
     assert (v_p->>'shared')::int = 2 and jsonb_array_length(v_p->'failed') = 1, 'two shared, the private page listed as failed: ' || v_p::text;
     assert (select topics = array[]::text[] from workspace.pages where id = p1), 'a sourced page: pages.topics untouched';
     assert (select s = any (topics) and s = any (share_topics) from workspace.pages where id = p2), 'a page with no source: shared by its hand topic';
@@ -204,14 +204,13 @@ begin
     assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', p1, 'p1.example'), 'Dan no longer reads it: a new source is untagged';
     v := pg_temp.sh(format('select workspace.app_my_topic_not_shared(%L, %L)', 'ona@rt.example', s));
     assert (select x->>'reason' from jsonb_array_elements(v->'rows') x where (x->>'id')::uuid = p1)
-           = 'It was shared before. A new source arrived, so it is waiting for your yes again.', 'its own reason';
+           = 'It was shared before. A new source arrived that is not in this topic yet. Say yes to put it in, or add a source rule.', 'its own reason';
     assert (select (x->>'stopped')::int from jsonb_array_elements(pg_temp.sh(format('select workspace.app_my_topics(%L)', 'ona@rt.example'))->'topics') x where x->>'topic' = s) >= 1,
         'the topic line counts pages that stopped being shared';
     assert not pg_temp.reads('sub-rt-dan', 'dan@rt.example', p1, 'p1.example'), 'no automatic re-share';
     v := pg_temp.sh(format('select workspace.app_my_topic_pages_preview(%L, %L, array[%L]::uuid[])', 'ona@rt.example', s, p1));
     assert jsonb_array_length(v->'ok') = 1, 'the same bulk yes covers it';
-    v_p := pg_temp.sh(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], %L::uuid[], null)', 'ona@rt.example', s, p1,
-        format('{%s}', (select string_agg(x->>'id', ',') from jsonb_array_elements(v->'others') x))));
+    v_p := pg_temp.sh(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], null)', 'ona@rt.example', s, p1));
     assert (v_p->>'shared')::int = 1, 'restored: ' || v_p::text;
     assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', p1, 'p1.example'), 'Dan reads it again';
     assert (select count(*) from workspace.share_log l where l.kind = 'page_in' and l.page_id = p1 and l.topic = s) >= 2, 'the log has two page_in rows';
@@ -240,7 +239,7 @@ begin
     -- share the topic with Dan, then the yes
     perform pg_temp.sh(format('select workspace.app_my_topic_share_apply(%L, %L, %L, %s)', 'eng@rt.example', e, pg_temp.pid('rt-dan'),
         (pg_temp.sh(format('select workspace.app_my_topic_share_preview(%L, %L, %L)', 'eng@rt.example', e, pg_temp.pid('rt-dan')))->>'readable_total')));
-    v := pg_temp.sh(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], array[]::uuid[], %L)', 'eng@rt.example', e, q, v_f));
+    v := pg_temp.sh(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], %L)', 'eng@rt.example', e, q, v_f));
     assert (v->>'shared')::int = 1, 'shared: ' || v::text;
     assert (select topics = array['rt-client'] from workspace.pages where id = q), '(1) pages.topics is byte-identical';
     assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', q, 'acme.example'), 'Dan reads it';
@@ -265,10 +264,10 @@ begin
     w := pg_temp.pid_of('bea.example', 'rt-bea');
     v := pg_temp.sh(format('select workspace.app_my_topic_not_shared(%L, %L)', 'bea@rt.example', b));
     assert exists (select 1 from jsonb_array_elements(v->'rows') x where (x->>'id')::uuid = w), 'a page the writer filed is listed as in the topic, not shared';
-    v := pg_temp.sh(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], array[]::uuid[], null)', 'bea@rt.example', b, w));
+    v := pg_temp.sh(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], null)', 'bea@rt.example', b, w));
     assert (v->>'shared')::int = 1, 'the same apply shares it';
     assert (select b = any (share_topics) from workspace.pages where id = w), 'it is shared in her own topic';
-    assert pg_temp.eng(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], array[]::uuid[], null)', 'ona@rt.example', b, w)) = '22023:no such topic', 'never through another person''s topic';
+    assert pg_temp.eng(format('select workspace.app_my_topic_pages_apply(%L, %L, array[%L]::uuid[], null)', 'ona@rt.example', b, w)) = '22023:no such topic', 'never through another person''s topic';
 end $$;
 
 -- 7. The Costs line ---------------------------------------------------------------------------------------------------

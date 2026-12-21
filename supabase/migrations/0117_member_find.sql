@@ -35,7 +35,8 @@
 --   _curator_item_scope / _curator_item_auto / _curator_reach   ignore own slugs (exact lines)
 --   curator_page_save              strips own slugs from the topics it writes (exact lines)
 --   app_page_share_via_tag         S4's single-page "share by tag" is the owner's yes: it writes the 'yes' row (exact lines)
---   _pages_own_topic_fence + trigger pages_share_topics_own_fence   the invariant
+--   _pages_own_topic_fence + trigger pages_share_topics_own_fence   the invariant; a page filed under a Personal
+--                                  topic keeps no own slug in share_topics (the owner's alone)
 --   _own_topic_pages               a page shared before has its own reason; 'waiting' too
 --   app_my_topics                  shared / waiting / stopped counts per topic
 --   app_ledger                     members_usd per day (the member steps' own cost line)
@@ -102,6 +103,12 @@ declare
     v_drop text[];
 begin
     if cardinality(new.share_topics) = 0 then
+        return new;
+    end if;
+    -- A page filed under a Personal topic keeps no own slug at all, yes or not (it is the owner's alone).
+    if workspace._topics_personal(new.topics) then
+        new.share_topics := array(select t from unnest(new.share_topics) t
+                                  where not exists (select 1 from workspace.own_topics o where o.slug = t) order by t);
         return new;
     end if;
     v_drop := array(
@@ -239,6 +246,7 @@ declare
     v_auto    boolean := workspace._curator_item_auto(p_item_id);
     v_pending boolean;
     v_raw     text[];
+    v_keep    text[];
 begin
     select sc.owner_id, sc.allowed into v_owner, v_allowed
     from workspace._curator_item_scope(p_item_id) sc;
@@ -282,6 +290,21 @@ begin
     -- (KBT01: the curator updates that page; KBT02: the owner decides).
     if p_expected_hash is null then
         perform workspace._curator_topic_twin_check(p_item_id, v_owner, lower(btrim(coalesce(p_page->>'key', ''))), v_topics, v_pending);
+    end if;
+    -- 0117: a page the writer updates keeps the own slugs it already carries (a hand filing, an old write).
+    if p_expected_hash is not null then
+        select array(select t from unnest(p.topics) t where not (t = any (workspace._without_own_topics(p.topics))) order by t)
+          into v_keep
+        from workspace.pages p
+        where p.owner_principal_id = v_owner and p.deleted_at is null
+          and p.key = lower(btrim(coalesce(p_page->>'key', ''))) and workspace._without_own_topics(p.topics) = v_topics
+        order by (p.content_hash = p_expected_hash) desc nulls last, p.updated_at desc
+        limit 1;
+        if cardinality(coalesce(v_keep, array[]::text[])) > 0 then
+            v_topics := array(select distinct t from unnest(v_topics || v_keep) t order by 1);
+            v_allowed := array(select distinct t from unnest(v_allowed || v_keep) t order by 1);
+            p_page := jsonb_set(p_page, '{topics}', to_jsonb(v_topics), true);
+        end if;
     end if;
     select * into v_saved from workspace._page_save_as(v_owner, v_allowed, p_page, p_expected_hash, true);
     -- A page written from a private item is private, whatever its sources list says.
@@ -366,9 +389,9 @@ begin
         insert into workspace.source_item_tag_audit
             (item_id, item_source, item_source_id, page_id, topic, actor, action, topics_before, topics_after)
         values (v_item.id, v_item.source, v_item.source_id, v_page.id, v_topic, v_who.id, 'share_via_tag', v_item.topics, v_after);
-        perform workspace._share_log_write('page_in', v_topic, null, v_page.id, v_who.id, null);
         v_n := v_n + 1;
     end loop;
+    perform workspace._share_log_write('page_in', v_topic, null, v_page.id, v_who.id, null);
     update workspace.pages p set share_topics = p.share_topics where p.id = v_page.id;
     return jsonb_build_object('tagged', v_n,
         'share_topics', to_jsonb((select p.share_topics from workspace.pages p where p.id = v_page.id)));
@@ -389,10 +412,11 @@ as $$
            r.ok,
            case when r.ok then null
                 when p.private then 'It is a private page.'
+                when workspace._topics_personal(p.topics) then 'It is in a Personal topic.'
                 when exists (select 1 from workspace.own_topic_pages w where w.page_id = p.id and w.topic = p_slug and w.how = 'waiting')
                     then 'A source in this topic was added to this page. It is waiting for your yes.'
                 when exists (select 1 from workspace.share_log l where l.kind = 'page_in' and l.topic = p_slug and l.page_id = p.id)
-                    then 'It was shared before. A new source arrived, so it is waiting for your yes again.'
+                    then 'It was shared before. A new source arrived that is not in this topic yet. Say yes to put it in, or add a source rule.'
                 when jsonb_typeof(p.sources) = 'array' and jsonb_array_length(p.sources) > 0
                      and not (p_slug = any (p.share_topics))
                     then 'It is built from a source that is not in this topic.'
@@ -661,9 +685,9 @@ $$;
 -- The yes. Each ticked page that can be shared gets the owner's yes: a page with source items a 'yes' row
 -- and tagged sources (pages.topics is NOT touched); a page with no source item a hand topic. Pages that
 -- share a source item with a ticked page are NOT opened by this: the fence needs a yes per page, so they
--- show as waiting. p_expected is kept for the callers and is not checked.
+-- show as waiting.
 create or replace function workspace.app_my_topic_pages_apply(
-    p_email text, p_topic text, p_page_ids uuid[], p_expected uuid[], p_find uuid default null)
+    p_email text, p_topic text, p_page_ids uuid[], p_find uuid default null)
 returns jsonb
 language plpgsql
 volatile
@@ -697,8 +721,15 @@ begin
             if jsonb_typeof(v_page.sources) = 'array' and jsonb_array_length(v_page.sources) > 0 then
                 perform workspace._own_page_yes(v_who.id, v_page, v_t.slug);
             else
-                perform set_config('kbe.hand_topics', 'on', true);
-                perform workspace._topic_page_set(v_page.id, array(select distinct t from unnest(v_page.topics || v_t.slug) t order by 1), v_who.id, true);
+                if v_t.slug = any (v_page.topics) then
+                    -- already filed there by something other than a hand act: make it the owner's hand topic
+                    perform set_config('kbe.hand_topics', 'given', true);
+                    update workspace.pages p set hand_topics = array(select distinct t from unnest(p.hand_topics || v_t.slug) t order by 1)
+                    where p.id = v_page.id;
+                else
+                    perform set_config('kbe.hand_topics', 'on', true);
+                    perform workspace._topic_page_set(v_page.id, array(select distinct t from unnest(v_page.topics || v_t.slug) t order by 1), v_who.id, true);
+                end if;
                 perform set_config('kbe.hand_topics', '', true);
                 perform workspace._share_log_write('page_in', v_t.slug, null, v_page.id, v_who.id, null);
             end if;
@@ -880,7 +911,7 @@ revoke all on function workspace._own_pages_others(uuid, text, uuid[]) from publ
 revoke all on function workspace._pages_own_topic_fence() from public, anon, authenticated;
 revoke all on function workspace._pages_own_topic_after() from public, anon, authenticated;
 revoke all on function workspace.app_my_topic_pages_preview(text, text, uuid[]) from public, anon, authenticated;
-revoke all on function workspace.app_my_topic_pages_apply(text, text, uuid[], uuid[], uuid) from public, anon, authenticated;
+revoke all on function workspace.app_my_topic_pages_apply(text, text, uuid[], uuid) from public, anon, authenticated;
 revoke all on function workspace.app_my_topic_find_request(text, text) from public, anon, authenticated;
 revoke all on function workspace.app_my_topic_find_state(text, text) from public, anon, authenticated;
 revoke all on function workspace.app_my_topic_find_cancel(text, text) from public, anon, authenticated;
@@ -888,7 +919,7 @@ revoke all on function workspace.curator_member_find_next() from public, anon, a
 revoke all on function workspace.curator_member_find_pages(uuid, uuid, integer) from public, anon, authenticated;
 revoke all on function workspace.curator_member_find_finish(uuid, uuid[], integer, boolean, text) from public, anon, authenticated;
 grant execute on function workspace.app_my_topic_pages_preview(text, text, uuid[]) to kb_engine;
-grant execute on function workspace.app_my_topic_pages_apply(text, text, uuid[], uuid[], uuid) to kb_engine;
+grant execute on function workspace.app_my_topic_pages_apply(text, text, uuid[], uuid) to kb_engine;
 grant execute on function workspace.app_my_topic_find_request(text, text) to kb_engine;
 grant execute on function workspace.app_my_topic_find_state(text, text) to kb_engine;
 grant execute on function workspace.app_my_topic_find_cancel(text, text) to kb_engine;

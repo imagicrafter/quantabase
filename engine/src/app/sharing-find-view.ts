@@ -20,7 +20,6 @@ const href = (topic: string, tail: string): string => `${HOME}/${encodeURICompon
 
 /** Form field names that carry one page id each: the form reader keeps one value per name. */
 export const PAGE_FIELD = "p_";
-export const OTHER_FIELD = "x_";
 
 /** "Only you for now", or "Bea and Dan, who this topic is shared with". */
 export function whoReads(names: readonly string[]): string {
@@ -68,7 +67,6 @@ export type ReviewScreen = {
   readonly topic: Row;
   readonly preview: Row;
   readonly find: string | null;
-  readonly changed: boolean;
 };
 
 /** The confirm step: who reads them now, what cannot be shared and why, what else becomes readable. */
@@ -79,10 +77,9 @@ export function reviewHtml(s: ReviewScreen): string {
   const others = rowsOf(s.preview["others"]);
   const names = (Array.isArray(s.preview["who"]) ? (s.preview["who"] as unknown[]) : []).map(str);
   const already = num(s.preview["already"]);
-  const warn = s.changed ? '<div class="card errors" role="alert"><p>What this would open changed since you looked. Check the lists again.</p></div>' : "";
   const list = (rows: readonly Row[], reason: boolean): string =>
     `<ul class="link-list">${rows.map((r) => `<li><a href="/app/pages/${esc(r["id"])}">${esc(r["title"])}</a> <span class="hint">${esc(r["drawer"])}${reason && r["reason"] ? ` · ${esc(r["reason"])}` : ""}</span></li>`).join("")}</ul>`;
-  const hiddenIds = ok.map((r) => hidden(PAGE_FIELD + str(r["id"]), "1")).join("") + others.map((r) => hidden(OTHER_FIELD + str(r["id"]), "1")).join("");
+  const hiddenIds = ok.map((r) => hidden(PAGE_FIELD + str(r["id"]), "1")).join("");
   const side = others.length === 0
     ? ""
     : `<h3>Also waiting for your yes</h3><p>${esc(`${pages(others.length)} you did not tick ${others.length === 1 ? "is" : "are"} built from the same sources. ${others.length === 1 ? "It" : "They"} will not be shared: ${others.length === 1 ? "it waits" : "they wait"} for your own yes:`)}</p>${list(others, false)}`;
@@ -92,7 +89,7 @@ export function reviewHtml(s: ReviewScreen): string {
   const go = ok.length === 0
     ? '<p class="hint">There is nothing here to put in the topic.</p>'
     : postForm(href(slug, "/put"), s.csrf, `${s.find ? hidden("find", s.find) : ""}${hiddenIds}`, `Yes, put ${pages(ok.length)} in the topic`);
-  return `${warn}${card(`<h2>Put pages in "${esc(s.topic["name"])}"</h2><p>${esc(whoReads(names))}, will be able to read ${esc(pages(ok.length))} right away.${already > 0 ? ` ${esc(pages(already))} ${already === 1 ? "is" : "are"} already shared.` : ""}</p>${ok.length > 0 ? `<h3>Going in</h3>${list(ok, false)}` : ""}${side}${stuck}${go}<p><a href="${HOME}">Cancel</a></p>`)}`;
+  return `${card(`<h2>Put pages in "${esc(s.topic["name"])}"</h2><p>${esc(whoReads(names))}, will be able to read ${esc(pages(ok.length))} right away.${already > 0 ? ` ${esc(pages(already))} ${already === 1 ? "is" : "are"} already shared.` : ""}</p>${ok.length > 0 ? `<h3>Going in</h3>${list(ok, false)}` : ""}${side}${stuck}${go}<p><a href="${HOME}">Cancel</a></p>`)}`;
 }
 
 /** What the yes did. */

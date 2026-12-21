@@ -5,7 +5,7 @@ import { appLayout, sendMessage, sendPage } from "./html.js";
 import { markHere } from "./chrome.js";
 import { UPDATE_NEEDED_TEXT } from "./db-update.js";
 import { SHARING_HOME, SHARING_SCOPE } from "./sharing-view.js";
-import { OTHER_FIELD, PAGE_FIELD, doneHtml, findHtml, reviewHtml } from "./sharing-find-view.js";
+import { PAGE_FIELD, doneHtml, findHtml, reviewHtml } from "./sharing-find-view.js";
 import type { Row } from "./store.js";
 
 /**
@@ -15,7 +15,7 @@ import type { Row } from "./store.js";
  *   POST /app/sharing/:topic/find         ask for a search
  *   POST /app/sharing/:topic/find/cancel  stop it, or discard its list
  *   POST /app/sharing/:topic/review       the ticked pages: who reads them, what is blocked, what else opens
- *   POST /app/sharing/:topic/put          the yes (the database checks the list you saw)
+ *   POST /app/sharing/:topic/put          the yes, page by page (a page that cannot be shared is listed with the reason)
  *
  * The database decides every answer; an old database says "Database update needed".
  */
@@ -88,11 +88,11 @@ const cancelFind: Handler = async (c, me, deps) => {
   return c.redirect(SHARING_HOME, 303);
 };
 
-async function review(c: Context, me: Allowed, deps: ScreenDeps, t: Row, ids: readonly string[], find: string | null, changed: boolean): Promise<Response> {
+async function review(c: Context, me: Allowed, deps: ScreenDeps, t: Row, ids: readonly string[], find: string | null): Promise<Response> {
   if (!deps.store.topicPagesPreview) return needsUpdate(c);
   if (ids.length === 0) return sendMessage(c, "app", 400, "Nothing ticked", "Tick at least one page, then review again.");
   const preview = await deps.store.topicPagesPreview(me.email, str(t["topic"]), ids);
-  return show(c, "Put pages in a topic", reviewHtml({ csrf: csrfFor(me, deps), topic: t, preview, find, changed }));
+  return show(c, "Put pages in a topic", reviewHtml({ csrf: csrfFor(me, deps), topic: t, preview, find }));
 }
 
 const reviewPages: Handler = async (c, me, deps) => {
@@ -101,7 +101,7 @@ const reviewPages: Handler = async (c, me, deps) => {
   if (!t) return noTopic(c);
   const sent = await readForm(c, deps, "app", me.email, SHARING_SCOPE);
   if (!sent.ok) return sent.response;
-  return review(c, me, deps, t, idsWithPrefix(sent.form, PAGE_FIELD), findId(sent.form), false);
+  return review(c, me, deps, t, idsWithPrefix(sent.form, PAGE_FIELD), findId(sent.form));
 };
 
 const putPages: Handler = async (c, me, deps) => {
@@ -112,12 +112,9 @@ const putPages: Handler = async (c, me, deps) => {
   const sent = await readForm(c, deps, "app", me.email, SHARING_SCOPE);
   if (!sent.ok) return sent.response;
   const ids = idsWithPrefix(sent.form, PAGE_FIELD);
-  const expected = idsWithPrefix(sent.form, OTHER_FIELD);
   const find = findId(sent.form);
   if (ids.length === 0) return sendMessage(c, "app", 400, "Nothing ticked", "Tick at least one page, then review again.");
-  const result = await deps.store.topicPagesApply(me.email, slug, ids, expected, find);
-  // What opens changed since the owner looked: show the lists again, share nothing.
-  if (result["changed"] === true) return review(c, me, deps, t, ids, find, true);
+  const result = await deps.store.topicPagesApply(me.email, slug, ids, find);
   logger.info({ shared: result["shared"], failed: rowsOf(result["failed"]).length }, "app: pages put in own topic");
   return show(c, "Done", doneHtml(t, result));
 };
