@@ -34,6 +34,7 @@ export type ShareState = {
   readonly viaTag: readonly { readonly topic: string; readonly at: string; readonly byOwner: boolean }[];
   readonly items: number;
   readonly isPrivate: boolean;
+  readonly isPersonal: boolean;
   readonly sources: readonly SourceRow[];
 };
 
@@ -50,6 +51,7 @@ export function shareStateOf(row: Row | null): ShareState | null {
     canShare: strs(row["can_share"]),
     viaTag: rows(row["via_tag"]).map((v) => ({ topic: str(v["topic"]), at: str(v["at"]), byOwner: v["by_owner"] === true })),
     items: Number(row["items"] ?? 0) || 0,
+    isPersonal: row["personal"] === true,
     isPrivate: row["private"] === true,
     sources: sourceRowsOf(row["sources"]),
   };
@@ -71,7 +73,9 @@ export function shareHtml(state: ShareState | null, pageId: string, csrf: string
   const badges = state.onlyYou.map((t) => `<span class="chip">${esc(topicName(names, t))}</span> <span class="badge warn">only you</span>`).join(" ");
   const why = state.isPrivate
     ? '<p class="hint">This page is private: only you read it, whatever its topics.</p>'
-    : state.onlyYou.length > 0
+    : state.isPersonal
+      ? '<p class="hint">This page is filed under a Personal topic: only you read it. Move it out of Personal to share it again.</p>'
+      : state.onlyYou.length > 0
       ? '<p class="hint">Filed under these topics, but no source tag shares it there, so only you read it.</p>'
       : "";
   const forms = state.canShare.map((t) => shareForm(pageId, t, csrf, back, names)).join("");
