@@ -15,7 +15,7 @@ import { addSharingRoutes } from "./sharing-routes.js";
 import { sharingAvailable } from "./sharing-support.js";
 import { adminSharingAvailable } from "./admin-sharing-support.js";
 import { editedProperties, MAX_BODY } from "./page-view.js";
-import { sharePage } from "./share-view.js";
+import { outPage, putPage, sharePage } from "./share-view.js";
 import { unlinkSource } from "./unlink-view.js";
 import type { Row } from "./store.js";
 import { addSourceRoutes } from "./sources-routes.js";
@@ -38,7 +38,7 @@ import { isViewer, VIEWER_REFUSAL, viewerMayOpen } from "./viewer-gate.js";
  *   /app/pages                 old Find screen: redirects to the Reading room search
  *   /app/pages/:id             one page (properties, text, links)
  *   /app/pages/:id/edit        its properties form and Markdown text
- *   POST /app/pages/:id/share  share via tag (share-view.ts)
+ *   POST /app/pages/:id/put    put the page in a topic; /share confirms a team topic; /out takes it out (share-view.ts)
  *   POST /app/pages/:id/unlink remove a source (unlink-view.ts)
  *   /app/pages/:id/history     its versions
  *   /app/history/:id           one version, its diff to now; restore
@@ -331,6 +331,8 @@ export function makeOwnerRoutes(use: () => ScreenDeps): Hono {
   app.post("/pages/:id/pin", h(pinPage));
   app.post("/pages/:id/reviewed", h(markReviewed));
   app.post("/pages/:id/share", h(sharePage));
+  app.post("/pages/:id/put", h(putPage));
+  app.post("/pages/:id/out", h(outPage));
   app.post("/pages/:id/unlink", h(unlinkSource));
   app.post("/pages/:id", h(savePage));
   app.get("/pages/:id/history", h(history));

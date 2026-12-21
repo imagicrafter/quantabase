@@ -1,3 +1,4 @@
+import { ROLE_NAMES } from "./role-names.js";
 import type { Context } from "hono";
 import { esc } from "../status/page.js";
 import { drawerIcon, icon } from "./icons.js";
@@ -68,7 +69,7 @@ export function roleLabel(who: Row | null | undefined, fallback = "reader"): str
 
 /** What the badge says: Administrator, Member and Viewer on screen (the Engine owner is "owner"). */
 export function roleWord(role: string): string {
-  return role === "reader" || role === "reviewer" ? "member" : role;
+  return (ROLE_NAMES[role] ?? role).toLowerCase();
 }
 
 export function userHtml(ch: Chrome): string {

@@ -1,4 +1,5 @@
 import { shown } from "../shown.js";
+import { expectNoRetiredWords } from "./words.js";
 import { describe, it, expect } from "vitest";
 import { Hono } from "hono";
 import { makeOwnerRoutes } from "../../src/app/owner-routes.js";
@@ -205,5 +206,25 @@ describe("topic names", () => {
     const details = detailsHtml({ id: "p", title: "T", drawer: "notes", topics: [SLUG, "team"] }, undefined, undefined, names);
     expect(details).toContain("Clients &lt;b&gt;");
     expect(details).not.toContain(`>${SLUG}<`);
+  });
+});
+
+describe("no retired words or slugs on the sharing screens", () => {
+  it("renders every Sharing screen as an Engine owner, a Member and a Viewer", async () => {
+    const urls = ["/app", "/app/knowledge", "/app/sharing", `/app/sharing/${SLUG}/share`, `/app/sharing/${SLUG}/rename`, `/app/sharing/${SLUG}/remove`, `/app/sharing/${SLUG}/not-shared`, `/app/sharing/leave?topic=${HELD}`];
+    for (const [who, label] of [[ASSERT.owner, "owner"], [ASSERT.reader, "member"]] as const) {
+      for (const url of urls) {
+        const res = await world().http.get(url, who as never);
+        expect(res.status, `${label} ${url}`).toBe(200);
+        expectNoRetiredWords(await res.text(), `${label} ${url}`);
+      }
+    }
+    // A Viewer: only the lower part of Sharing and Leave (the real database gives a Viewer no topics of their own).
+    const vw = world({ canManage: false });
+    for (const url of ["/app", "/app/sharing", `/app/sharing/leave?topic=${HELD}`]) {
+      const res = await vw.http.get(url, VIEWER as never);
+      expect(res.status, `viewer ${url}`).toBe(200);
+      expectNoRetiredWords(await res.text(), `viewer ${url}`);
+    }
   });
 });

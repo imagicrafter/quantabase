@@ -1,3 +1,4 @@
+import { expectNoRetiredWords } from "./words.js";
 import { describe, expect, it } from "vitest";
 import { Hono } from "hono";
 import { shown } from "../shown.js";
@@ -121,5 +122,21 @@ describe("Find pages for this topic", () => {
     expect(viewerMayOpen("GET", `/app/sharing/${SLUG}/find`)).toBe(false);
     const w = world({ status: "none" });
     expect((await w.http.get("/app/sharing/t-ffffffffffff/find", ASSERT.reader)).status).toBe(404);
+  });
+});
+
+describe("no retired words or slugs on Find", () => {
+  it("none, running, done and error", async () => {
+    for (const status of ["none", "running", "done", "error"]) {
+      const res = await world({ status, rows: [row(P1, "Plan"), row(P2, "Notes")], error: "It broke" }).http.get(`/app/sharing/${SLUG}/find`, ASSERT.reader);
+      expect(res.status).toBe(200);
+      expectNoRetiredWords(await res.text(), `find ${status}`);
+    }
+    const w = world({ status: "done", rows: [row(P1, "Plan")] });
+    const csrf = csrfIn(await (await w.http.get("/app/sharing", ASSERT.reader)).text());
+    const review = await w.http.post(`/app/sharing/${SLUG}/review`, { csrf, [`p_${P1}`]: "1" }, ASSERT.reader);
+    expectNoRetiredWords(await review.text(), "find review");
+    const put = await w.http.post(`/app/sharing/${SLUG}/put`, { csrf, [`p_${P1}`]: "1" }, ASSERT.reader);
+    expectNoRetiredWords(await put.text(), "find done");
   });
 });

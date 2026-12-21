@@ -147,6 +147,10 @@ export type AppStore = {
   readonly unlinkSource: (email: string, id: string, item: string, expected: readonly string[]) => Promise<Row>;
   /** Tags the page's items; {changed: true, items, pages} and nothing tagged when `expected` is not the current list. */
   readonly shareViaTag: (email: string, id: string, topic: string, expected: readonly string[]) => Promise<Row>;
+  /** Take the page out of one of the caller's own topics (0119); absent on an older database. */
+  readonly pageTopicOut?: (email: string, id: string, topic: string) => Promise<Row>;
+  /** Move a page out of a team topic (the Engine owner only; the database decides). */
+  readonly pageTopicLeave?: (email: string, id: string, topic: string) => Promise<boolean>;
   // possible duplicates (0067): the person's own pairs; merge or keep apart
   readonly duplicates: (email: string) => Promise<Row[]>;
   readonly duplicate: (email: string, id: string) => Promise<Row | null>;
@@ -358,6 +362,9 @@ export const liveStore: AppStore = {
     obj(await rpc("app_page_source_unlink_preview", { p_email: email, p_page_id: id, p_item: item })),
   unlinkSource: async (email, id, item, expected) =>
     obj(await rpc("app_page_source_unlink", { p_email: email, p_page_id: id, p_item: item, p_expected: expected })) ?? {},
+  pageTopicOut: async (email, id, topic) => obj(await rpc("app_page_topic_out", { p_email: email, p_page_id: id, p_topic: topic })) ?? {},
+  pageTopicLeave: async (email, id, topic) =>
+    (await rpc("app_topic_page_move", { p_email: email, p_page_id: id, p_from: topic, p_to: null })) === true,
   shareViaTag: async (email, id, topic, expected) =>
     obj(await rpc("app_page_share_via_tag", { p_email: email, p_page_id: id, p_topic: topic, p_expected: expected })) ?? {},
   duplicates: async (email) => list(await rpc("app_duplicates_list", { p_email: email })),

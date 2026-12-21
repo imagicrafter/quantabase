@@ -69,7 +69,10 @@ export const sharingHome: Handler = async (c, me, deps) => {
     const flash = FLASH[c.req.query("done") ?? ""];
     // A Viewer sees only the lower part (and their own topics read-only if they have any).
     const hasOwn = mine["can_manage"] === true || rowsOf(mine["topics"]).length > 0;
-    return show(c, "Sharing", sharingHtml({ csrf: csrfFor(me, deps), mine: hasOwn ? mine : null, shared, ...(flash ? { flash } : {}) }));
+    const admin = me.who?.["role"] === "administrator"
+      ? '<div class="card"><p class="hint">This is your own sharing. Every team topic and who reads it is on <a href="/setup/sharing">Who sees what</a>.</p></div>'
+      : "";
+    return show(c, "Sharing", admin + sharingHtml({ csrf: csrfFor(me, deps), mine: hasOwn ? mine : null, shared, ...(flash ? { flash } : {}) }));
   } catch (err) {
     if (err instanceof AppMissingFunctionError) return needsUpdate(c);
     throw err;

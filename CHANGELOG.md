@@ -11,6 +11,18 @@ entry says so when updating needs more than the steps in
 
 ## Unreleased
 
+- **A page says who reads it in one line.** On a page, "Who reads this" now says it in
+  plain words: "Only you.", "Private page: only you.", "Personal: only you.", "Shared in
+  Clients with Bea and Dan.", "In Clients, waiting for your yes." or "In Clients, not shared:
+  a source is not in this topic." It has two actions: **Put this page in a topic** (your own
+  topics, and team topics the page is already filed in) and **Take this page out of** a topic
+  of yours. Taking it out keeps the topic on its sources. Nobody gains access to anything
+  (migration 0119).
+- **Adding a person tells you what is next.** After Add person, a short numbered list fits
+  your sign-in level, and each preview says in one sentence what the person can and cannot do.
+- **Plainer words on the sharing screens.** "Share via tag", "grant" and "sensitive" are gone
+  from the screens people read, and each of Sharing, Who sees what and Topics says what the
+  others are for.
 - **Fixed: a page filed under a Personal topic is read by its owner only.** A page
   built from source items stayed readable by the people of its other topics after
   its owner moved it into a Personal topic. Now its share list is empty while it is

@@ -118,7 +118,7 @@ function pager(href: (p: number) => string, total: number, pageNo: number): stri
 }
 
 function pageRows(rows: readonly Row[], withReason: boolean): string {
-  if (rows.length === 0) return '<p class="empty">None.</p>';
+  if (rows.length === 0) return '<p class="empty">None: nothing here needs your attention.</p>';
   return `<ul class="link-list">${rows
     .map((r) => `<li><a href="/app/pages/${esc(r["id"])}">${esc(r["title"])}</a> <span class="hint">${esc(r["drawer"])} · ${esc(when(r["updated_at"]))}${withReason && r["reason"] ? ` · ${esc(r["reason"])}` : ""}</span></li>`)
     .join("")}</ul>`;

@@ -150,7 +150,7 @@ ${levelChoice("domain", v.level, "Company domain", "Anyone with an email address
 <p class="hint">One email address per line. At most ${MAX_EMAILS}.</p>
 <label for="domains">Email domains (for Company domain)</label>
 <textarea id="domains" name="domains" autocomplete="off" spellcheck="false">${esc(v.domains)}</textarea>
-<p class="hint">One per line, like example.com. At most ${MAX_DOMAINS}. Signing in is not the same as seeing knowledge: what each person sees is still decided by their topic grants.</p>`;
+<p class="hint">One per line, like example.com. At most ${MAX_DOMAINS}. Signing in is not the same as seeing knowledge: what each person sees is still decided by the topics shared with them.</p>`;
 }
 
 /** How long a sign-in lasts (inputs.ts SESSIONS); the admin pages stay 12 hours. */

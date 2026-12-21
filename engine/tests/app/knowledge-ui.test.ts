@@ -1,4 +1,5 @@
 import { shown } from "../shown.js";
+import { expectNoRetiredWords } from "./words.js";
 import { describe, it, expect } from "vitest";
 import { Hono } from "hono";
 import { makeOwnerRoutes } from "../../src/app/owner-routes.js";
@@ -569,13 +570,13 @@ describe("one page", () => {
     expect((await w.http.post(`/app/pages/${PAGE_ID}/pin`, { pin: "yes" }, ASSERT.reader)).status).toBe(403);
   });
 
-  it("shows who reads the page: an only-you badge and Share via tag, owner-only, with the form token (0093)", async () => {
+  it("shows who reads the page: one line and Put this page in a topic, owner-only, with the form token (0093)", async () => {
     const w = world();
     const html = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
     expect(html).toContain("Who reads this");
-    expect(html).toMatch(/clients<\/span> <span class="badge warn">only you/);
-    expect(html).toContain(`action="/app/pages/${PAGE_ID}/share"`);
-    expect(html).toContain("Share via tag: clients");
+    expect(html).toContain("In clients, not shared: a source is not in this topic.");
+    expect(html).toContain(`action="/app/pages/${PAGE_ID}/put"`);
+    expect(html).toContain("Put this page in a topic");
     clean(html);
     const csrf = csrfIn(html);
     // No token: refused, nothing tagged.
@@ -589,13 +590,13 @@ describe("one page", () => {
     expect(w.fake.state.sharedVia).toEqual([]);
   });
 
-  it("Share via tag first lists every other page it shares (title and drawer), and shares only on Share", async () => {
+  it("Putting a page in a team topic first lists every other page it shares (title and drawer), and shares only on the yes", async () => {
     const w = world();
     const csrf = csrfIn(await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text());
     const confirm = await w.http.post(`/app/pages/${PAGE_ID}/share`, { csrf, topic: "clients", back: "https://evil.example/" }, ASSERT.reader);
     expect(confirm.status).toBe(200);
     const page = await confirm.text();
-    expect(page).toContain("tags the page's 2 source items with clients");
+    expect(page).toContain("adds clients to the page's 2 source items");
     expect(page).toContain("This page becomes shared with clients too:");
     expect(page).toContain('href="/app/pages/00000000-0000-4000-8000-0000000000e1"');
     expect(page).toContain("Side &lt;Corp&gt;");
@@ -675,29 +676,29 @@ describe("one page", () => {
     expect(page).toContain("No one new can read this page after it.");
   });
 
-  it("shows how a topic was shared: via tag, by you, on a date", async () => {
+  it("shows who opened a topic for the page, and when", async () => {
     const w = world();
     w.fake.state.share = { share_topics: ["clients"], only_you: [], can_share: [], items: 2, private: false,
       via_tag: [{ topic: "clients", at: "2026-11-30T15:00:00Z", by_owner: true }] };
     const html = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
-    expect(html).toMatch(/Shared with clients via tag by you on [^<]*2026/);
+    expect(html).toMatch(/clients was opened for this page by you on [^<]*2026/);
   });
 
-  it("a page shared by its tags shows no badge and no Share via tag; a private page says why", async () => {
+  it("a page shared by its tags says so and offers nothing to put; a private page says why", async () => {
     const w = world();
     w.fake.state.share = { share_topics: ["clients"], only_you: [], can_share: [], items: 1, private: false };
     const html = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
-    expect(html).toContain("Shared with: <span class=\"chip\">clients</span>");
-    expect(html).not.toContain("only you</span>");
-    expect(html).not.toContain("Share via tag");
+    expect(html).toContain("Shared in clients.");
+    expect(html).not.toContain("not shared");
+    expect(html).not.toContain("Put this page in a topic");
     w.fake.state.share = { share_topics: [], only_you: ["clients"], can_share: [], items: 1, private: true };
     const priv = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
-    expect(priv).toContain("This page is private");
-    expect(priv).not.toContain("Share via tag");
+    expect(priv).toContain("Private page: only you.");
+    expect(priv).not.toContain("Put this page in a topic");
     w.fake.state.share = { share_topics: [], only_you: ["clients"], can_share: [], items: 1, private: false, personal: true };
     const pers = await (await w.http.get(`/app/pages/${PAGE_ID}`, ASSERT.reader)).text();
-    expect(pers).toContain("filed under a Personal topic: only you read it");
-    expect(pers).not.toContain("Share via tag");
+    expect(pers).toContain("Personal: only you.");
+    expect(pers).not.toContain("Put this page in a topic");
   });
 
   it("the page screen shows who reads it, and keeps the person on the page after a form", async () => {
@@ -833,5 +834,17 @@ describe("a broken timer (the last cron run failed)", () => {
   it.each(screensWithCard)("%s shows no banner while the jobs succeed", async (path) => {
     const html = await (await world().http.get(path, ASSERT.owner)).text();
     expect(html).not.toContain("Timer is broken");
+  });
+});
+
+describe("no retired words or slugs on Home, the Reading room and a page", () => {
+  it("as an Engine owner and a Member", async () => {
+    for (const [who, label] of [[ASSERT.owner, "owner"], [ASSERT.reader, "member"]] as const) {
+      for (const url of ["/app", "/app/knowledge", "/app/knowledge/organisations", `/app/pages/${PAGE_ID}`]) {
+        const res = await world().http.get(url, who as never);
+        if (res.status !== 200) continue; // the owner has no such page in this fake
+        expectNoRetiredWords(await res.text(), `${label} ${url}`);
+      }
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { shown } from "../shown.js";
+import { expectNoRetiredWords, visibleText } from "./words.js";
 import { describe, it, expect } from "vitest";
 import { Hono } from "hono";
 import { makeSettingsRoutes } from "../../src/app/settings-routes.js";
@@ -172,7 +173,7 @@ describe("Who sees what", () => {
 
   it("0115: the grant kept for an administrator reads as a plain sentence", () => {
     const row = { kind: "share", reason: "kept when administrators began to read by grant", person_name: "Ann Admin", topic_kind: "team", topic: "clients", topic_label: "Clients", at: "2026-12-21T09:00:00Z", backfilled: false };
-    expect(changeSentence(row)).toBe("Ann Admin kept reading Clients, as administrators began to read by grant, 21 Dec 2026, 09:00.");
+    expect(changeSentence(row)).toBe("Ann Admin kept reading Clients, as administrators began to read by sharing, 21 Dec 2026, 09:00.");
   });
 
   it("shows a slug only in a title, and only when two team topics share a label", async () => {
@@ -314,6 +315,55 @@ describe("People, only people", () => {
   });
 });
 
+describe("After Add person: what was done and what comes next", () => {
+  const add = async (w: ReturnType<typeof world>, role: string) => {
+    const csrf = csrfIn(await text(await w.http.get("/setup/people", ASSERT.owner)));
+    const form = { csrf, action: "add", email: "bea@example.com", display_name: "Bea Bell", role };
+    const preview = await text(await w.http.post("/setup/people/change", form, ASSERT.owner));
+    const code = /name="confirm_code" value="([0-9a-f]{32})"/.exec(preview)?.[1] ?? "";
+    return { preview, applied: shown(await text(await w.http.post("/setup/people/change", { ...form, confirm_code: code }, ASSERT.owner))) };
+  };
+
+  it("says what was added and lists the next steps for the people level", async () => {
+    const { applied } = await add(world({ level: "people" }), "reader");
+    expect(applied).toContain("Added Bea Bell as a Member.");
+    expect(applied).toMatch(/<ol><li>Add bea@example.com to your Cloudflare rule so Bea can sign in\. <a href="\/setup">Sign-in settings<\/a><\/li><li>Tell Bea the address of this Engine\.<\/li><li>Share topics with Bea on <a href="\/setup\/sharing">Who sees what<\/a>\.<\/li><\/ol>/);
+  });
+
+  it("the domain level: step one is that Bea can sign in now", async () => {
+    const { applied } = await add(world({ level: "domain" }), "reader");
+    expect(applied).toContain("<li>Bea can sign in now.</li>");
+    expect(applied).not.toContain("Cloudflare rule");
+  });
+
+  it("a level that was not recorded: no sign-in step", async () => {
+    const { applied } = await add(world(), "reader");
+    expect(applied).toContain("Added Bea Bell as a Member.");
+    expect(applied.match(/<li>/g)?.length).toBe(2);
+    expect(applied).not.toContain("sign in");
+  });
+
+  it("a Viewer: the sharing step says a Viewer reads only what is shared; an Administrator is named as one", async () => {
+    const viewer = (await add(world({ level: "people" }), "viewer")).applied;
+    expect(viewer).toContain("Added Bea Bell as a Viewer.");
+    expect(viewer).toContain("A Viewer reads only what is shared with them.");
+    expect((await add(world({ level: "people" }), "administrator")).applied).toContain("Added Bea Bell as an Administrator.");
+  });
+
+  it("each preview says in one sentence what the person will and will not be able to do (the Who sees what words)", async () => {
+    const w = world();
+    const member = (await add(w, "reader")).preview;
+    expect(member).toContain("Afterwards Bea Bell writes their own pages and adds sources, and reads nothing of yours until you share topics with them.");
+    expect((await add(w, "viewer")).preview).toContain("only reads what is shared with them, and writes or adds nothing");
+    const csrf = csrfIn(await text(await w.http.get("/setup/people", ASSERT.owner)));
+    const off = await text(await w.http.post("/setup/people/change", { csrf, action: "deactivate", email: "dan@example.com" }, ASSERT.owner));
+    expect(off).toContain("cannot sign in or read anything. Their pages stay theirs.");
+    const kind = await text(await w.http.post("/setup/people/change", { csrf, action: "role", email: "dan@example.com", role: "viewer" }, ASSERT.owner));
+    expect(kind).toContain("only reads what is shared with them");
+    for (const html of [member, off, kind]) expect(visibleText(html)).not.toMatch(/\b(grant|sensitive)\b/i);
+  });
+});
+
 describe("the availability probe", () => {
   it("remembers a yes; asks again after a no only once the wait is over", async () => {
     let n = 0;
@@ -327,5 +377,35 @@ describe("the availability probe", () => {
     const ok = { peopleOverview: async () => ({}) };
     expect(await adminSharingAvailable(ok, "x@example.com")).toBe(true);
     expect(await adminSharingAvailable(ok, "x@example.com")).toBe(true);
+  });
+});
+
+describe("no retired words or slugs on Who sees what and People", () => {
+  it("the table, the list, a topic, a person, and People at each level (a database that reads by sharing)", async () => {
+    const urls = ["/setup/sharing", "/setup/sharing?view=list", "/setup/sharing?topic=clients", `/setup/sharing?person=${ANN}`, "/setup/people"];
+    for (const level of [undefined, "people", "domain", "owner"] as const) {
+      for (const url of urls) {
+        const w = world({ byGrant: true, ...(level ? { level } : {}) });
+        const res = await w.http.get(url, ASSERT.owner);
+        expect(res.status, `${level} ${url}`).toBe(200);
+        expectNoRetiredWords(await res.text(), `${level ?? "unrecorded"} ${url}`);
+      }
+    }
+  });
+});
+
+describe("no retired words on Agents", () => {
+  it("the Agents screen, with an agent that holds a topic", async () => {
+    const w = world();
+    const agents = {
+      list: async () => [{ handle: "scribe", name: "Scribe", clientTail: "abc123", active: true, addedAt: null, addedBy: null, lastUsedAt: null, topics: ["clients"] }],
+      setActive: async () => ({ changed: true }),
+      add: async () => ({ status: "applied", summary: "" }),
+    } as never;
+    const app = new Hono();
+    app.route("/setup", makeSettingsRoutes(() => w.deps, agents));
+    const res = await client(app).get("/setup/agents", ASSERT.owner);
+    expect(res.status).toBe(200);
+    expectNoRetiredWords(await res.text(), "agents");
   });
 });
