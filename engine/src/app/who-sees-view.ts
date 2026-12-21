@@ -95,7 +95,7 @@ function cell(t: Row, p: Row, csrf: string): string {
   const h = rowsOf(t["holders"]).find((x) => str(x["id"]) === str(p["id"]));
   if (!h) return shareForm(csrf, str(p["email"]), str(t["slug"]), str(p["name"]));
   const text = esc(viaText(h["via"]));
-  return str(h["via"]) === "grant" ? `${text} ${stopForm(csrf, str(p["email"]), str(t["slug"]))}` : text;
+  return str(h["via"]) === "grant" ? `${text} <span class="sep">·</span> ${stopForm(csrf, str(p["email"]), str(t["slug"]))}` : text;
 }
 
 function teamTable(topics: readonly Row[], people: readonly Row[], csrf: string, twice: ReadonlySet<string>): string {
@@ -107,17 +107,19 @@ function teamTable(topics: readonly Row[], people: readonly Row[], csrf: string,
 }
 
 function teamLines(topics: readonly Row[], twice: ReadonlySet<string>): string {
-  return `<ul class="link-list">${topics
+  const rows = topics
     .map((t) => {
       const shown = rowsOf(t["holders"]);
-      const people = shown.filter((h) => str(h["kind"]) !== "agent");
-      const names = people.slice(0, 3).map((h) => esc(h["name"]));
-      const more = num(t["holders_total"]) - shown.filter((h) => str(h["kind"]) === "agent").length - names.length;
-      const tail = more > 0 ? `, <a href="${esc(topicHref(str(t["slug"])))}">+${more} more</a>` : "";
-      const who = names.length === 0 && more <= 0 ? '<span class="hint">nobody</span>' : names.join(", ");
-      return `<li><a href="${esc(topicHref(str(t["slug"])))}"><strong>${teamLabel(t, twice)}</strong></a>${restrictedNote(t)} <span class="hint">Shared with</span> ${who}${tail}</li>`;
+      const agentsShown = shown.filter((h) => str(h["kind"]) === "agent").length;
+      const names = shown.filter((h) => str(h["kind"]) !== "agent").slice(0, 3).map((h) => esc(h["name"]));
+      const count = Math.max(0, num(t["holders_total"]) - agentsShown);
+      const href = esc(topicHref(str(t["slug"])));
+      const more = count > names.length ? `, +${count - names.length} more` : "";
+      const who = names.length === 0 ? '<span class="hint">nobody</span>' : `${names.join(", ")}${more}`;
+      return `<tr><th scope="row"><a href="${href}">${teamLabel(t, twice)}</a>${restrictedNote(t)}</th><td class="num">${count} ${count === 1 ? "person" : "people"}</td><td>${who} <a href="${href}">open</a></td></tr>`;
     })
-    .join("")}</ul>`;
+    .join("");
+  return `<table class="topic-list"><thead><tr><th>Topic</th><th>People</th><th>First three, and open</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /** Switched-off people who still hold a team topic (a closed part: no script). */
@@ -134,6 +136,8 @@ export type TeamScreen = {
   readonly csrf: string;
   readonly team: Row;
   readonly pageNo: number;
+  /** Topics found by name (?find=); the route has already filtered and paged them. */
+  readonly find?: string;
 };
 
 export function teamHtml(s: TeamScreen): string {
@@ -142,19 +146,24 @@ export function teamHtml(s: TeamScreen): string {
   const topics = all.filter((t) => t["personal"] !== true);
   const people = rowsOf(s.team["people"]).filter((p) => str(p["kind"]) !== "agent");
   const total = num(s.team["total"]);
-  const small = num(s.team["people_total"]) <= TABLE_UP_TO && total - num(s.team["personal_total"]) <= TABLE_TOPICS_UP_TO;
+  const find = (s.find ?? "").trim();
+  const small = !find && num(s.team["people_total"]) <= TABLE_UP_TO && total - num(s.team["personal_total"]) <= TABLE_TOPICS_UP_TO;
   const twice = sharedLabels(topics);
   const active = topics.map((t) => ({ ...t, holders: rowsOf(t["holders"]).filter((h) => h["active"] !== false) }));
   const inner = topics.length === 0
     ? '<p class="empty">No team topics yet.</p>'
     : small ? teamTable(active, people, s.csrf, twice) : teamLines(active, twice);
+  const search = small
+    ? ""
+    : `<form method="get" action="${WHO_SEES_HOME}"><label for="find_topic_name">Find a topic by name</label> <input id="find_topic_name" name="find" maxlength="100" value="${esc(find)}"> <button type="submit" class="secondary">Find</button>${find ? ` <a href="${WHO_SEES_HOME}">Show all</a>` : ""}</form>`;
+  const empty = find && topics.length === 0 ? '<p class="empty">No team topic has that name.</p>' : "";
   const how = small
     ? "A cell says whether the person reads the topic. Stop takes it away; Share gives it."
     : `With more than ${TABLE_UP_TO} people or ${TABLE_TOPICS_UP_TO} topics, each topic is one line. Open a topic to see everyone and to Stop or Share.`;
   const restricted = topics.some((t) => t["sensitive"] === true) ? `<p class="hint">${RESTRICTED}.</p>` : "";
   const personalLine = personal.length === 0 ? "" : `<p class="hint">Personal topics are never shared: ${personal.map((t) => teamLabel(t)).join(", ")}.</p>`;
   const agents = '<p class="hint">Agents read topics too: see <a href="/setup/agents">Agents</a>.</p>';
-  return card(`<h2>Team topics</h2><p class="hint">${esc(how)}</p>${restricted}${inner}${personalLine}${agents}${pager((p) => `${WHO_SEES_HOME}?tp=${p}`, total, PAGE_SIZE, s.pageNo)}${switchedOff(topics, s.csrf, twice)}`);
+  return card(`<h2>Team topics</h2><p class="hint">${esc(how)}</p>${restricted}${search}${find && topics.length === 0 ? empty : inner}${personalLine}${agents}${pager((p) => `${WHO_SEES_HOME}?${find ? `find=${encodeURIComponent(find)}&` : ""}tp=${p}`, total, PAGE_SIZE, s.pageNo)}${switchedOff(topics, s.csrf, twice)}`);
 }
 
 // ── topics that belong to a person ─────────────────────────────────────────────────────────────────────

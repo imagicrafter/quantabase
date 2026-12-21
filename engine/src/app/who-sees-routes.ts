@@ -64,6 +64,13 @@ const topicScreen: Handler = async (c, me, deps) => {
   return show(c, deps, topicHtml(topic, csrfFor(me, deps), pageNo, q));
 };
 
+/** Topics found by name: filter the topics the database sent, then take this page of them. */
+function byName(team: Row, find: string, pageNo: number): Row {
+  const wanted = find.toLowerCase();
+  const all = (Array.isArray(team["topics"]) ? (team["topics"] as Row[]) : []).filter((t) => String(t["label"] ?? t["slug"] ?? "").toLowerCase().includes(wanted));
+  return { ...team, total: all.length, topics: all.slice((pageNo - 1) * PAGE_SIZE, pageNo * PAGE_SIZE) };
+}
+
 const home: Handler = async (c, me, deps) => {
   if (c.req.query("person") !== undefined) return personScreen(c, me, deps);
   if (c.req.query("topic") !== undefined) return topicScreen(c, me, deps);
@@ -71,15 +78,17 @@ const home: Handler = async (c, me, deps) => {
   const tp = pageNumber(c.req.query("tp"));
   const pp = pageNumber(c.req.query("pp"));
   const cp = pageNumber(c.req.query("c"));
-  const [team, person, changes] = await Promise.all([
-    m.sharingMatrix(me.email, "team", null, PAGE_SIZE, (tp - 1) * PAGE_SIZE),
+  const find = (c.req.query("find") ?? "").trim().slice(0, 100);
+  const [fetched, person, changes] = await Promise.all([
+    find ? m.sharingMatrix(me.email, "team", null, 500, 0) : m.sharingMatrix(me.email, "team", null, PAGE_SIZE, (tp - 1) * PAGE_SIZE),
     m.sharingMatrix(me.email, "person", null, PAGE_SIZE, (pp - 1) * PAGE_SIZE),
     m.sharingChanges(me.email, CHANGES_SIZE, (cp - 1) * CHANGES_SIZE),
   ]);
+  const team = find ? byName(fetched, find, tp) : fetched;
   const people = Array.isArray(team["people"]) ? (team["people"] as Row[]) : [];
   const body =
     card(personPicker(people)) +
-    teamHtml({ csrf: csrfFor(me, deps), team, pageNo: tp }) +
+    teamHtml({ csrf: csrfFor(me, deps), team, pageNo: tp, find }) +
     personTopicsHtml(person, csrfFor(me, deps), pp) +
     changesHtml(changes, cp);
   return show(c, deps, body);

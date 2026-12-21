@@ -55,6 +55,9 @@ What changed:
   be searched by name and paged. Agents are not columns: they are a line under the table, and the Agents
   screen shows what each one reads, with Share and Stop. The second yes for a restricted topic is asked
   on the confirm step, with one box naming the person. "Restricted" is a short label, explained once.
+  The list for many people is a plain table (topic, how many people, the first three and "open"), with
+  a search by topic name. The text of a change waiting for a yes is wrapped, in the normal font, one
+  sentence a line, on every confirm page.
 - **A Personal topic is never shared.** Sharing one is refused ("A Personal topic is yours alone and
   cannot be shared"), Who sees what shows Personal topics as one short line with no Share, and a share
   already standing on one ends on update (the share log says why). Nobody gains access to anything

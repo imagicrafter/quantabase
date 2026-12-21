@@ -39,7 +39,7 @@ function world(t: Row, over: { twoStep?: (spec: { fn: string; args: Record<strin
     sharingMatrix: async (email: string, kind: string, topic: string | null, limit: number, offset: number, q?: string) => {
       calls.push({ fn: "matrix", args: [email, kind, topic, limit, offset, q] });
       if (kind !== "team") return { kind, total: 0, people_total: 0, people: [], topics: [] };
-      if (topic === null) return t;
+      if (topic === null) return { ...t, topics: (t["topics"] as Row[]).slice(offset, offset + limit) };
       const one = (t["topics"] as Row[]).find((x) => x["slug"] === topic);
       if (!one) return { ...t, topics: [] };
       const all = (one["holders"] as Row[]).filter((h) => !q || String(h["name"]).toLowerCase().includes(q.toLowerCase()));
@@ -52,6 +52,7 @@ function world(t: Row, over: { twoStep?: (spec: { fn: string; args: Record<strin
     sharingSeeAs: async () => ({ total: 0, rows: [] }),
     sharingChanges: async () => ({ total: 0, rows: [] }),
     adminReadsByGrant: async () => true,
+    peopleOverview: async () => ({ total: 0, agents: 0, rows: [] }),
     ...(over.twoStep ? { twoStep: async (_e: string, spec: never) => over.twoStep!(spec) } : {}),
   } as unknown as typeof base.deps.store;
   const deps = { ...base.deps, store } as typeof base.deps;
@@ -77,7 +78,7 @@ describe("Who sees what, a small team (3 people, 4 topics, one Personal)", () =>
     expect(cells.length).toBe(12);
     for (const c of cells) {
       // one word and a small link, or one small Share
-      expect(shown(c).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim()).toMatch(/^(reads( \(Engine owner\))?( Stop)?|Share)$/);
+      expect(shown(c).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim()).toMatch(/^(reads( \(Engine owner\))?( · Stop)?|Share)$/);
       expect(c).not.toContain("<label");
       expect(c).not.toContain('class="secondary"');
     }
@@ -95,16 +96,42 @@ describe("Who sees what, a small team (3 people, 4 topics, one Personal)", () =>
   });
 });
 
+describe("the menu on a current database", () => {
+  it("has Who sees what, and People keeps its short name", async () => {
+    const html = await get(world(team(3, 4)), "/setup/sharing");
+    expect(html).toContain('href="/setup/sharing"');
+    expect(shown(html)).toContain("<span>Who sees what</span>");
+    expect(shown(html)).not.toContain("<span>People and topics</span>");
+  });
+});
+
 describe("Who sees what, a big team (30 people, 40 topics)", () => {
   it("shows one line per topic, not a table", async () => {
     const w = world(team(30, 40));
     const html = await get(w, "/setup/sharing");
     expect(html).not.toContain("<table>");
     expect(html).not.toContain('type="checkbox"');
-    expect(shown(html)).toContain("Shared with");
+    // a plain table: Topic (with the pill) | People | first three names and open
+    expect(html).toContain('<table class="topic-list">');
+    expect(html).toContain("<th>Topic</th><th>People</th>");
+    expect(html).toContain("2 people");
     expect(shown(html)).toContain("Person 1, Person 2");
+    expect(html).toMatch(/<th scope="row"><a href="[^"]*topic=topic-2">Topic 2<\/a> <span class="badge">Restricted<\/span><\/th>/);
+    expect(html).toContain(">open</a>");
+    expect(shown(html)).toContain("Find a topic by name");
     expect(html).toContain("more than 6 people or 12 topics");
     expect(html).toContain('Agents read topics too: see <a href="/setup/agents">Agents</a>.');
+  });
+
+  it("finds a topic by name in the list, and pages 40 topics 25 a page", async () => {
+    const w = world(team(30, 40));
+    const first = await get(w, "/setup/sharing");
+    expect(first.match(/<tr><th scope="row">/g)?.length).toBe(25);
+    expect(first).toContain("Page 1 of 2");
+    const found = await get(w, "/setup/sharing?find=topic%2013");
+    expect(found).toContain("Topic 13");
+    expect(found).not.toContain(">Topic 14<");
+    expect(found).toContain('value="topic 13"');
   });
 
   it("uses the list when there are few people but many topics", async () => {
@@ -156,6 +183,9 @@ describe("a restricted topic's second yes is on the confirm step", () => {
     expect(shown(html)).toContain("Yes, share this restricted topic with Bea &lt;Bell&gt;");
     expect(html).toContain('name="confirm_code"');
     expect(html).toMatch(/name="sensitive_ack" value="yes" required/);
+    // the preview is wrapped text in the normal font, one sentence a line, not a monospace line
+    expect(html).toContain('<p class="preview">');
+    expect(html).not.toContain("<pre>");
   });
 
   it("asks nothing extra for an ordinary topic", async () => {

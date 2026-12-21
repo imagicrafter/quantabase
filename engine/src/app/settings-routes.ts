@@ -9,7 +9,7 @@ import { logger } from "../log/logger.js";
 import { isMcpAppError } from "../mcp/errors.js";
 import { isEmail } from "../setup/inputs.js";
 import { readForm, requireAdmin, storeFailure, type Allowed, type ScreenDeps } from "./guard.js";
-import { appLayout, card, esc, hidden, notice, postForm, sendMessage, sendPage, when } from "./html.js";
+import { appLayout, card, esc, hidden, notice, postForm, previewBlock, sendMessage, sendPage, when } from "./html.js";
 import { AppMissingFunctionError, type Row } from "./store.js";
 import { healthBackupRow, readBackupLight } from "./backup-light.js";
 import { roleLabel, setChrome } from "./chrome.js";
@@ -333,7 +333,7 @@ const change: Handler = async (c, me, deps) => {
   const after = afterSentence(wanted.fn, String(wanted.args["p_role"] ?? ""), String(sent.form["display_name"] ?? sent.form["email"] ?? ""));
   const what = own
     ? `<p>Stop ${esc(own.holderName(String(wanted.args["p_person_email"] ?? "")))} reading a topic of ${esc(own.owner)}.</p><p class="hint">Their access to the pages in it ends at once. The owner keeps the topic and can share it again.</p>`
-    : `${after ? `<p><strong>${after}</strong></p>` : ""}<pre>${esc(previewWords(result.preview))}</pre>`;
+    : `${after ? `<p><strong>${after}</strong></p>` : ""}${previewBlock(previewWords(result.preview))}`;
   const nameOf = String(sent.form["person_name"] ?? "").trim() || String(wanted.args["p_person_email"] ?? "");
   const box = askRestricted
     ? `<p><label><input type="checkbox" name="sensitive_ack" value="yes" required> Yes, share this restricted topic with ${esc(nameOf)}</label></p>`

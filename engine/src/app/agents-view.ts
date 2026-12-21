@@ -1,5 +1,5 @@
 import type { AgentRow } from "./agents-store.js";
-import { card, esc, hidden, notice, postForm } from "./html.js";
+import { card, esc, hidden, notice, postForm, previewBlock } from "./html.js";
 import { stopForm } from "./who-sees-view.js";
 import { day } from "./html.js";
 
@@ -78,6 +78,6 @@ export function listBody(rows: readonly AgentRow[], csrf: string, nowMs: number,
 /** What adding would do, and the one button that adds exactly that. */
 export function addPreviewBody(csrf: string, form: Readonly<Record<string, string>>, preview: string, code: string): string {
   const fields = ["name", "handle", "client_id"].map((k) => hidden(k, form[k] ?? "")).join("");
-  return card(`<h2>Check this agent</h2><pre>${esc(preview)}</pre>`)
+  return card(`<h2>Check this agent</h2>${previewBlock(preview)}`)
     + card(postForm("/setup/agents/add", csrf, `${fields}${hidden("confirm_code", code)}`, "Yes, add this agent") + '<p><a href="/setup/agents">No, go back</a></p><p class="hint">The confirmation works once, for this exact agent, for 10 minutes.</p>');
 }

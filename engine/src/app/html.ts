@@ -22,6 +22,15 @@ export function card(inner: string, extra = ""): string {
   return `<div class="card${extra ? ` ${extra}` : ""}">${inner}</div>`;
 }
 
+/**
+ * The text of a change waiting for a yes, in the normal font, wrapped, one sentence a line. Used on every confirm page:
+ * this is where the person decides, so it has to be readable.
+ */
+export function previewBlock(text: string): string {
+  const lines = text.replace(/\r\n/g, "\n").split("\n").flatMap((l) => l.split(/(?<=[.!?])\s+(?=[A-Z"])/));
+  return `<p class="preview">${esc(lines.join("\n"))}</p>`;
+}
+
 export function notice(kind: "ok" | "error", text: string): string {
   return kind === "error"
     ? `<div class="card errors" role="alert"><p>${esc(text)}</p></div>`

@@ -1,4 +1,4 @@
-import { card, esc, hidden, postForm, when } from "./html.js";
+import { card, esc, hidden, postForm, previewBlock, when } from "./html.js";
 import type { Row } from "./store.js";
 
 /**
@@ -60,7 +60,7 @@ export function repairForms(csrf: string, pre: Prefill): string {
 /** The preview of one change and its yes; the same fields go back with the code. */
 export function confirmHtml(action: string, csrf: string, fields: Readonly<Record<string, string>>, preview: string, code: string): string {
   const inner = Object.entries(fields).map(([k, v]) => hidden(k, v)).join("") + hidden("confirm_code", code);
-  return card(`<h2>Check this change</h2><pre>${esc(preview)}</pre>`) +
+  return card(`<h2>Check this change</h2>${previewBlock(preview)}`) +
     card(postForm(action, csrf, inner, "Yes, do it") +
       '<p><a href="/setup/repair">No, go back</a></p><p class="hint">The confirmation works once, for this exact change, for 10 minutes.</p>');
 }
