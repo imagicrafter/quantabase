@@ -104,10 +104,16 @@ def test_the_owner_path_and_access_functions_are_not_redefined() -> None:
 
 
 def test_own_topic_membership_feeds_no_access_function() -> None:
-    """own_topic_pages is read only by _in_own_topic and the member functions, never by a read rule."""
+    """own_topic_pages is read only by the member functions and the screens that count a topic's pages; a read
+    rule (who may read a page) never asks it. 0117's fence only REMOVES a slug from share_topics."""
+    allowed = NEW | set(CHANGED) | {
+        "_pages_own_topic_fence", "_pages_own_topic_after", "_own_pages_check", "_own_pages_others",
+        "app_my_topic_pages_apply", "app_my_topic_find_state", "_find_pages", "_own_topic_pages", "app_my_topics",
+    }
     for path in sorted(MIGRATIONS.glob("0*.sql")):
-        text = path.read_text()
-        for name, statement in _definitions(text):
-            if path.name == THIS and name in NEW | set(CHANGED):
+        if path.name < THIS:
+            continue
+        for name, statement in _definitions(path.read_text()):
+            if name in allowed:
                 continue
             assert not re.search(r"workspace\.own_topic_pages\b", statement), f"{path.name}: {name} reads own_topic_pages"

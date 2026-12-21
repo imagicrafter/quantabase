@@ -499,6 +499,7 @@ h2.section { margin: 28px 0 10px; }
 .chart .bar-author { fill: var(--accent); }
 .chart .bar-other { fill: var(--soft); }
 .chart .bar-cataloguer { fill: var(--good); }
+.chart .bar-members { fill: #a371f7; }
 .chart .mark { stroke: var(--warn); stroke-dasharray: 3 3; }
 .chart .axis { stroke: var(--line); }
 .chart .tick { fill: var(--soft); font-size: 10px; }
@@ -507,6 +508,7 @@ h2.section { margin: 28px 0 10px; }
 .legend .key.author { background: var(--accent); }
 .legend .key.other { background: var(--soft); }
 .legend .key.cataloguer { background: var(--good); }
+.legend .key.members { background: #a371f7; }
 .legend .key.mark { border-left: 2px dashed var(--warn); width: 0; }
 .todo { list-style: none; margin: 0; padding: 0; }
 .todo li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }

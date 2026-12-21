@@ -9,7 +9,7 @@ import type { Row } from "./store.js";
  * no inline style; the colours come from the stylesheet's classes).
  */
 
-export type Day = { readonly day: string; readonly author: number; readonly cataloguer: number; readonly other: number };
+export type Day = { readonly day: string; readonly author: number; readonly cataloguer: number; readonly members: number; readonly other: number };
 export type Change = { readonly at: string; readonly by: string; readonly setting: string; readonly old: string; readonly new: string };
 
 const object = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
@@ -24,6 +24,7 @@ export function parseDays(v: unknown): Day[] {
       day: String(d["day"]),
       author: Math.max(0, num(d["author_usd"])),
       cataloguer: Math.max(0, num(d["cataloguer_usd"])),
+      members: Math.max(0, num(d["members_usd"])),
       other: Math.max(0, num(d["other_usd"])),
     }));
 }
@@ -61,7 +62,7 @@ const PAD = 20;
 
 /** Stacked daily bars (desk editor and fact-checker, then the cataloguer, then the author), one marker per changed day. */
 export function chartSvg(days: readonly Day[], changes: readonly Change[], monthDays: number, monthStart: string): string {
-  const max = Math.max(0.01, ...days.map((d) => d.author + d.cataloguer + d.other));
+  const max = Math.max(0.01, ...days.map((d) => d.author + d.cataloguer + d.members + d.other));
   const slot = (W - PAD) / monthDays;
   const bar = Math.max(2, slot * 0.7);
   const y = (v: number) => (v / max) * (H - PAD);
@@ -74,10 +75,12 @@ export function chartSvg(days: readonly Day[], changes: readonly Change[], month
     const x = (PAD + i * slot).toFixed(1);
     const ho = y(d.other);
     const hc = y(d.cataloguer);
+    const hm = y(d.members);
     const ha = y(d.author);
-    const label = `${d.day}: Author ${usd(d.author)}, Cataloguer ${usd(d.cataloguer)}, Desk editor and Fact-checker ${usd(d.other)}`;
+    const label = `${d.day}: Author ${usd(d.author)}, Cataloguer ${usd(d.cataloguer)}, Sorting and finding for members ${usd(d.members)}, Desk editor and Fact-checker ${usd(d.other)}`;
     const cataloguer = d.cataloguer > 0 ? rect("bar-cataloguer", x, ho, hc) : "";
-    return `<g><title>${esc(label)}</title>${rect("bar-other", x, 0, ho)}${cataloguer}${rect("bar-author", x, ho + hc, ha)}</g>`;
+    const members = d.members > 0 ? rect("bar-members", x, ho + hc, hm) : "";
+    return `<g><title>${esc(label)}</title>${rect("bar-other", x, 0, ho)}${cataloguer}${members}${rect("bar-author", x, ho + hc + hm, ha)}</g>`;
   });
   const marks = changes.map((c) => {
     const i = dayIndex(c.at);
@@ -87,7 +90,7 @@ export function chartSvg(days: readonly Day[], changes: readonly Change[], month
   });
   const axis = `<line class="axis" x1="${PAD}" y1="${H - PAD}" x2="${W}" y2="${H - PAD}"></line><text class="tick" x="${PAD}" y="${H - 4}">1</text><text class="tick" x="${W - 16}" y="${H - 4}">${monthDays}</text><text class="tick" x="0" y="12">${esc(usd(max))}</text>`;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Model cost each day this month, by role">${axis}${bars.join("")}${marks.join("")}</svg>
-<p class="legend"><span class="key author"></span> Author <span class="key cataloguer"></span> Cataloguer <span class="key other"></span> Desk editor and Fact-checker <span class="key mark"></span> a setting changed</p>`;
+<p class="legend"><span class="key author"></span> Author <span class="key cataloguer"></span> Cataloguer <span class="key members"></span> Sorting and finding for members <span class="key other"></span> Desk editor and Fact-checker <span class="key mark"></span> a setting changed</p>`;
 }
 
 /** The one sentence for a budget pause (Costs and the Pipeline screen both say it). */

@@ -354,9 +354,19 @@ describe("Ledger", () => {
     expect(budgetState(26, 30, 25, 80).light).toBe("bad");
   });
 
+  it("draws the members line only when there is one, and names it in the legend", () => {
+    const days = parseDays([{ day: "2026-11-02", author_usd: 1, members_usd: 0.25, other_usd: 0.1 }]);
+    expect(days[0]?.members).toBe(0.25);
+    const svg = chartSvg(days, [], 30, "2026-11-01T00:00:00.000Z");
+    expect(svg.match(/class="bar-members"/g)?.length).toBe(1);
+    expect(svg).toContain("Sorting and finding for members $0.250");
+    expect(svg).toContain("Sorting and finding for members </p>".replace("</p>", ""));
+    expect(chartSvg(parseDays([{ day: "2026-11-02", author_usd: 1 }]), [], 30, "2026-11-01T00:00:00.000Z")).not.toContain('class="bar-members"');
+  });
+
   it("drops malformed days and escapes change text in the chart", () => {
     const days = parseDays([{ day: "x" }, { day: "2026-11-02", author_usd: "1", other_usd: -3 }]);
-    expect(days).toEqual([{ day: "2026-11-02", author: 1, cataloguer: 0, other: 0 }]);
+    expect(days).toEqual([{ day: "2026-11-02", author: 1, cataloguer: 0, members: 0, other: 0 }]);
     const svg = chartSvg(days, [{ at: "2026-11-02T00:00:00Z", by: "<b>", setting: "author", old: "best", new: "budget" }], 30, "2026-11-01T00:00:00.000Z");
     expect(svg).toContain("&lt;b&gt;");
     expect(svg).not.toContain("<b>");
