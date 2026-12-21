@@ -336,16 +336,6 @@ from unnest(array['bea', 'stranger']) r, unnest(array['ona_name', 'ona_email']) 
 insert into au_known
 select r, f, 'ona_handle', 'a page you may read shows the short name of its owner'
 from unnest(array['bea', 'vic', 'agent']) r, unnest(array['app_shared_page_view', 'app_shared_topics', 'app_shared_tree', 'document_get', 'pages_search_by_oauth_subject', 'wiki_page_get']) f;
--- NAMED EXCEPTION (reported to the maintainers): the preview of a delete, a restore or a left-out item names the page or item
--- whose id it is given, whoever owns it. The ids are random and no screen lists them for an administrator. Each line goes
--- when the preview stops naming what the administrator may not read.
-insert into au_known
-select r, 'admin_page_delete_preview', m, 'named exception: the delete preview names the page it is given (title, key) whoever owns it'
-from unnest(array['ann', 'engine']) r, unnest(array['unshared', 'yes', 'ot2yes', 'waiting', 'untagged', 'private', 'personal', 'teamheld', 'teamnot', 'restr', 'takenout', 'perswas']) m;
-insert into au_known
-select r, 'admin_page_restore_preview', 'deleted', 'named exception: the restore preview names the deleted page it is given' from unnest(array['ann', 'engine']) r;
-insert into au_known
-select r, 'admin_item_left_out', 'item', 'named exception: the left-out preview names the source item it is given' from unnest(array['ann', 'engine']) r;
 
 -- 6. The functions that take no person: the engine's own. Each must fit a named pattern, with the reason. They are called once
 -- (as the engine role, rolled back) so a function that cannot run at all shows up; their answers are not held to the table:

@@ -30,8 +30,8 @@ The story in ten lines:
 9. **Settings > People** lists people; **Settings > Who sees what** says who reads which topic.
 10. The Guide has a Sharing section for people who have never seen the product.
 
-**Updating:** Force Rebuild and Deploy. This release has ten database updates (migrations 0110
-to 0119). When automatic database updates are on, the deploy applies them; otherwise apply them
+**Updating:** Force Rebuild and Deploy. This release has eleven database updates (migrations 0110
+to 0120). When automatic database updates are on, the deploy applies them; otherwise apply them
 on **Settings > Database**. The app keeps working before they are applied; each new feature
 waits for its own update. What changes on update, and what does not:
 
@@ -49,6 +49,10 @@ to update there. Read **Sharing** in the Guide.
 
 What changed:
 
+- **Fixed: a delete, restore or left-out preview names a page only for someone who can read it.**
+  For a page or a source item that is not shared with the administrator, the preview says whose it
+  is and that it is not shared with them, with no title. Deleting and restoring work as before
+  (migration 0120).
 - **A page says who reads it in one line.** On a page, "Who reads this" now says it in
   plain words: "Only you.", "Private page: only you.", "Personal: only you.", "Shared in
   Clients with Bea and Dan.", "In Clients, waiting for your yes." or "In Clients, not shared:
