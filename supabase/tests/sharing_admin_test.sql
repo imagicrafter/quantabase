@@ -149,7 +149,10 @@ begin
     m := pg_temp.engj($q$select workspace.app_sharing_matrix('ann@sa.example', 'team', 'sa-team', 2, 1)$q$);
     assert jsonb_array_length(m->'topics'->0->'holders') = 2 and (m->'topics'->0->>'holders_total')::int > 3, 'holders are paged on a one-topic page';
     -- a small team gets the columns; the switched-off person is in the holders only if they hold something
-    assert jsonb_array_length(m->'people') = (select count(*) from workspace.principals where active)::int, 'a small team: every active person and agent is a column';
+    -- 0121: columns are people only (agents are not columns), and only up to 6 people
+    assert jsonb_array_length(m->'people') = (select case when count(*) <= 6 then count(*) else 0 end
+                                              from workspace.principals where active and kind <> 'agent')::int,
+        'a small team: every active person is a column, agents are not';
 end $$;
 
 -- 2. A member's own topic: owner and holders only ----------------------------------------------------------------------
@@ -162,7 +165,7 @@ declare
 begin
     assert t is not null, 'the topic is listed';
     keys := array(select k from jsonb_object_keys(t) k order by 1);
-    assert keys = array['holders', 'holders_total', 'label', 'owner_id', 'owner_name', 'sensitive', 'slug']::text[], 'fixed keys: ' || array_to_string(keys, ',');
+    assert keys = array['holders', 'holders_total', 'label', 'owner_id', 'owner_name', 'personal', 'sensitive', 'slug']::text[], 'fixed keys: ' || array_to_string(keys, ',');
     assert t->>'owner_name' = 'Ona Owner' and t->'label' = 'null'::jsonb and t->'sensitive' = 'null'::jsonb, 'owner named; no label or flag';
     assert (t->>'holders_total')::int = 2, 'Ona and Bea hold it';
     assert (select bool_and(coalesce((x->>'owner')::boolean, false)) from jsonb_array_elements(t->'holders') x where x->>'name' = 'Ona Owner'), 'Ona is marked as the owner';

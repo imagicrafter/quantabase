@@ -13,9 +13,9 @@ import { card } from "./html.js";
  *
  *   GET /setup/sharing                    team topics (a table for a small team, one line per topic otherwise),
  *                                         topics that belong to a person, the person picker, recent changes
- *   GET /setup/sharing?person=ID[&q=...]  everything one person can read; "see as" (team topics, only pages
- *                                         the administrator can also read)
- *   GET /setup/sharing?topic=SLUG[&p=N]   one team topic: all its holders (paged), Stop on each, Share by email
+ *   GET /setup/sharing?person=ID[&q=...][&t=NAME][&p=N]  everything one person can read (topics found by name with t, paged);
+ *                                         "see as" (q: only pages the administrator can also read)
+ *   GET /setup/sharing?topic=SLUG[&q=NAME][&p=N]  one team topic: its holders (found by name, paged), Stop on each, Share by email
  *
  * Stop and Share are the grant and revoke forms People had, moved here: they post to the SAME address
  * (/setup/people/change) with the same previews and confirmations.
@@ -48,7 +48,8 @@ const personScreen: Handler = async (c, me, deps) => {
   const query = (c.req.query("q") ?? "").trim().slice(0, 100);
   const who = (view["person"] ?? {}) as Row;
   const found = query && who["active"] !== false ? await m.sharingSeeAs(me.email, id, query) : null;
-  return show(c, deps, personHtml({ csrf: csrfFor(me, deps), view, query, found }));
+  const topicQuery = (c.req.query("t") ?? "").trim().slice(0, 100);
+  return show(c, deps, personHtml({ csrf: csrfFor(me, deps), view, query, found, topicQuery, pageNo: pageNumber(c.req.query("p")) }));
 };
 
 const topicScreen: Handler = async (c, me, deps) => {
@@ -56,10 +57,11 @@ const topicScreen: Handler = async (c, me, deps) => {
   if (!TOPIC.test(slug)) return notFound(c);
   const pageNo = pageNumber(c.req.query("p"));
   const m = methods(deps);
-  const result = await m.sharingMatrix(me.email, "team", slug, PAGE_SIZE, (pageNo - 1) * PAGE_SIZE);
+  const q = (c.req.query("q") ?? "").trim().slice(0, 100);
+  const result = await m.sharingMatrix(me.email, "team", slug, PAGE_SIZE, (pageNo - 1) * PAGE_SIZE, q || undefined);
   const topic = (Array.isArray(result["topics"]) ? (result["topics"] as Row[]) : [])[0];
   if (!topic) return notFound(c);
-  return show(c, deps, topicHtml(topic, csrfFor(me, deps), pageNo));
+  return show(c, deps, topicHtml(topic, csrfFor(me, deps), pageNo, q));
 };
 
 const home: Handler = async (c, me, deps) => {

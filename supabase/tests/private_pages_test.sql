@@ -252,8 +252,13 @@ begin
     -- D: granting a personal topic says so in the preview.
     insert into workspace.pages (owner_principal_id, drawer, key, title, topics, body, content_hash)
     values (v_ann.id, 'notes', 'pp-move', 'Opening gambit', array['pp-club'], 'e4', 'hc');
-    v_text := workspace.admin_grant_preview('ann@pp.example', 'bob@pp.example', 'pp-club', true)->>'preview';
-    assert v_text like '%This is a personal topic: its 1 pages are personal.%', format('personal grant preview: %s', v_text);
+    -- 0121: a Personal topic is never shared, so there is no grant preview to warn about.
+    v_ok := false;
+    begin
+        perform workspace.admin_grant_preview('ann@pp.example', 'bob@pp.example', 'pp-club', true);
+    exception when sqlstate '22023' then v_ok := sqlerrm like '%Personal topic is yours alone%';
+    end;
+    assert v_ok, 'a personal topic cannot be granted';
 
     -- ── backup and restore keep the flag ────────────────────────────────────
     assert exists (select 1 from jsonb_array_elements(workspace.backup_pages(null, 500)) b

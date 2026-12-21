@@ -290,16 +290,22 @@ const change: Handler = async (c, me, deps) => {
   if (!sent.ok) return sent.response;
   const wanted = changeFrom(sent.form);
   // Where the person came from (the old People screen or Who sees what): the links back go there.
-  const home = sent.form["from"] === "sharing" ? "/setup/sharing" : "/setup/people";
+  const home = sent.form["from"] === "sharing" ? "/setup/sharing" : sent.form["from"] === "agents" ? "/setup/agents" : "/setup/people";
   if (typeof wanted === "string") return page(c, home, "Not accepted", notice("error", wanted), 400);
   const code = sent.form["confirm_code"];
   if (code !== undefined && !/^[0-9a-f]{32}$/.test(code)) return sendMessage(c, "setup", 400, "Not accepted", "Start the change again.");
   // A member's own topic is named "a topic of <owner>", never by its slug.
   const own = wanted.fn === "admin_revoke" ? await ownTopicView(deps.store, me.email, String(wanted.args["p_topic"])) : null;
   let result;
+  let askRestricted = false;
   try {
     result = await deps.store.twoStep(me.email, { fn: wanted.fn, args: wanted.args, ...(code ? { confirmCode: code } : {}) });
   } catch (err) {
+    // A restricted topic needs a second yes. It is asked on the confirm step: show what would change, with the one box.
+    if (wanted.fn === "admin_grant" && wanted.args["p_sensitive_ack"] !== true && isMcpAppError(err) && /Restricted/.test(err.message)) {
+      askRestricted = true;
+      result = await deps.store.twoStep(me.email, { fn: wanted.fn, args: { ...wanted.args, p_sensitive_ack: true } });
+    } else {
     // A database from before 0110 does not know the Viewer kind: say so, not "not accepted".
     const oldDatabase =
       isMcpAppError(err) &&
@@ -307,6 +313,7 @@ const change: Handler = async (c, me, deps) => {
         (wanted.fn === "admin_person_add" && wanted.args["p_role"] === "viewer" && /reader, reviewer or administrator/.test(err.message)));
     if (oldDatabase) return sendMessage(c, "setup", 503, "Database update needed", UPDATE_NEEDED_TEXT);
     throw err;
+    }
   }
   if (result.status === "applied") {
     logger.info({ change: wanted.fn }, "app: people change applied");
@@ -320,15 +327,20 @@ const change: Handler = async (c, me, deps) => {
   }
   // Preview: show it and ask for an explicit yes. The same fields go back with the code.
   const fields = Object.entries(sent.form)
-    .filter(([k]) => ["action", "email", "display_name", "role", "admin_ack", "topic", "sensitive_ack", "from"].includes(k))
+    .filter(([k]) => ["action", "email", "display_name", "role", "admin_ack", "topic", "sensitive_ack", "from", "person_name"].includes(k))
     .map(([k, v]) => hidden(k, v))
     .join("");
   const after = afterSentence(wanted.fn, String(wanted.args["p_role"] ?? ""), String(sent.form["display_name"] ?? sent.form["email"] ?? ""));
   const what = own
     ? `<p>Stop ${esc(own.holderName(String(wanted.args["p_person_email"] ?? "")))} reading a topic of ${esc(own.owner)}.</p><p class="hint">Their access to the pages in it ends at once. The owner keeps the topic and can share it again.</p>`
     : `${after ? `<p><strong>${after}</strong></p>` : ""}<pre>${esc(previewWords(result.preview))}</pre>`;
+  const nameOf = String(sent.form["person_name"] ?? "").trim() || String(wanted.args["p_person_email"] ?? "");
+  const box = askRestricted
+    ? `<p><label><input type="checkbox" name="sensitive_ack" value="yes" required> Yes, share this restricted topic with ${esc(nameOf)}</label></p>`
+    : "";
+  const sentFields = askRestricted ? fields.replace(hidden("sensitive_ack", "yes"), "") : fields;
   const body = card(`<h2>Check this change</h2>${what}`) +
-    card(postForm("/setup/people/change", deps.csrf.token(me.email, "people"), `${fields}${hidden("confirm_code", result.confirm_code)}`, "Yes, make this change") +
+    card(postForm("/setup/people/change", deps.csrf.token(me.email, "people"), `${sentFields}${box}${hidden("confirm_code", result.confirm_code)}`, "Yes, make this change") +
       `<p><a href="${home}">No, go back</a></p><p class="hint">The confirmation works once, for this exact change, for 10 minutes.</p>`);
   return page(c, home, "Confirm", body);
 };

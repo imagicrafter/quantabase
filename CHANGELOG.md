@@ -30,8 +30,8 @@ The story in ten lines:
 9. **Settings > People** lists people; **Settings > Who sees what** says who reads which topic.
 10. The Guide has a Sharing section for people who have never seen the product.
 
-**Updating:** Force Rebuild and Deploy. This release has eleven database updates (migrations 0110
-to 0120). When automatic database updates are on, the deploy applies them; otherwise apply them
+**Updating:** Force Rebuild and Deploy. This release has twelve database updates (migrations 0110
+to 0121). When automatic database updates are on, the deploy applies them; otherwise apply them
 on **Settings > Database**. The app keeps working before they are applied; each new feature
 waits for its own update. What changes on update, and what does not:
 
@@ -49,6 +49,16 @@ to update there. Read **Sharing** in the Guide.
 
 What changed:
 
+- **Who sees what is light, and fit for many people.** A cell is one word and one small link: "reads"
+  with a small Stop, or a small Share. The table is used for up to 6 people and 12 topics; beyond that
+  each topic is one line ("Shared with Bea, Dan, +5 more"), and a topic's page and a person's page can
+  be searched by name and paged. Agents are not columns: they are a line under the table, and the Agents
+  screen shows what each one reads, with Share and Stop. The second yes for a restricted topic is asked
+  on the confirm step, with one box naming the person. "Restricted" is a short label, explained once.
+- **A Personal topic is never shared.** Sharing one is refused ("A Personal topic is yours alone and
+  cannot be shared"), Who sees what shows Personal topics as one short line with no Share, and a share
+  already standing on one ends on update (the share log says why). Nobody gains access to anything
+  (migration 0121).
 - **Fixed: a delete, restore or left-out preview names a page only for someone who can read it.**
   For a page or a source item that is not shared with the administrator, the preview says whose it
   is and that it is not shared with them, with no title. Deleting and restoring work as before
