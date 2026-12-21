@@ -4,7 +4,7 @@ import { refileEstimate } from "../curator/topic-filing.js";
 import { PAGE_BATCH } from "../curator/topic-pages.js";
 import { logger } from "../log/logger.js";
 import { readForm, UUID, type Allowed, type ScreenDeps } from "./guard.js";
-import { appLayout, card, esc, hidden, notice, postForm, sendMessage, sendPage, when } from "./html.js";
+import { appLayout, card, esc, hidden, notice, postForm, previewBlock, sendMessage, sendPage, when } from "./html.js";
 import type { Row } from "./store.js";
 import { liveTopicsStore, type TopicsStore } from "./topics-store.js";
 
@@ -211,7 +211,7 @@ const merge: Handler = async (c, me, deps, store) => {
     logger.info({ merged: true }, "app: topics merged");
     return sendMessage(c, "setup", 200, "Merged", result.summary || "The topics are merged.");
   }
-  const body = card(`<h2>Check this merge</h2><pre>${esc(result.preview)}</pre>`) +
+  const body = card(`<h2>Check this merge</h2>${previewBlock(result.preview)}`) +
     card(postForm("/setup/topics/merge", deps.csrf.token(me.email, SCOPE), `${hidden("topic", from)}${hidden("into", into)}${hidden("confirm_code", result.confirm_code)}`, "Yes, merge them") +
       '<p><a href="/setup/topics">No, go back</a></p><p class="hint">The confirmation works once, for this exact merge, for 10 minutes.</p>');
   return page(c, "Confirm", body);

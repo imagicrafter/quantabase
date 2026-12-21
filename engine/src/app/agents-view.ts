@@ -1,5 +1,6 @@
 import type { AgentRow } from "./agents-store.js";
-import { card, esc, hidden, notice, postForm } from "./html.js";
+import { card, esc, hidden, notice, postForm, previewBlock } from "./html.js";
+import { stopForm } from "./who-sees-view.js";
 import { day } from "./html.js";
 
 /**
@@ -17,8 +18,26 @@ const stale = (a: AgentRow, nowMs: number): boolean => {
   return Number.isFinite(since) && nowMs - since > NOT_USED_DAYS * DAY_MS;
 };
 
-function row(a: AgentRow, csrf: string, nowMs: number, tz: string): string {
-  const topics = a.topics.length === 0 ? '<span class="hint">nothing yet</span>' : esc(a.topics.join(", "));
+/** What the agent reads, one light line each: the topic and a small Stop; then one small Share for a topic it does not read yet. */
+export type AgentSharing = { readonly peopleCsrf: string; readonly topics: readonly { readonly slug: string; readonly label: string }[] };
+
+function readsCell(a: AgentRow, sharing: AgentSharing | undefined): string {
+  if (!sharing || !a.email || !a.teamTopics) {
+    return a.topics.length === 0 ? '<span class="hint">nothing yet</span>' : esc(a.topics.join(", "));
+  }
+  const held = new Set(a.teamTopics.map((t) => t.slug));
+  const lines = a.teamTopics.map((t) => `<li>${esc(t.label)} ${stopForm(sharing.peopleCsrf, a.email!, t.slug, "Stop", "agents")}</li>`).join("");
+  const member = (a.memberTopics ?? 0) > 0 ? `<li class="hint">${a.memberTopics} topic${a.memberTopics === 1 ? "" : "s"} of members</li>` : "";
+  const rest = sharing.topics.filter((t) => !held.has(t.slug));
+  const give = rest.length === 0
+    ? ""
+    : `<form method="post" action="/setup/people/change" class="inline">${hidden("csrf", sharing.peopleCsrf)}${hidden("action", "grant")}${hidden("email", a.email)}${hidden("from", "agents")}${hidden("person_name", a.name)}<label class="hint" for="give_${esc(a.handle)}">Share a topic</label> <select id="give_${esc(a.handle)}" name="topic">${rest.map((t) => `<option value="${esc(t.slug)}">${esc(t.label)}</option>`).join("")}</select> <button type="submit" class="quiet">Share</button></form>`;
+  const none = lines === "" && member === "" ? '<span class="hint">nothing yet</span>' : `<ul class="link-list">${lines}${member}</ul>`;
+  return `${none}${give}`;
+}
+
+function row(a: AgentRow, csrf: string, nowMs: number, tz: string, sharing?: AgentSharing): string {
+  const topics = readsCell(a, sharing);
   const used = a.lastUsedAt ? esc(day(a.lastUsedAt, tz)) : "never";
   const old = a.active && stale(a, nowMs) ? ` <span class="hint">not used for ${NOT_USED_DAYS} days</span>` : "";
   const button = postForm("/setup/agents/switch", csrf, `${hidden("handle", a.handle)}${hidden("to", a.active ? "off" : "on")}`, a.active ? "Switch off" : "Switch on")
@@ -45,13 +64,13 @@ function addCard(csrf: string, typed: Readonly<Record<string, string>> = {}): st
   return card(`<h2>Add an agent</h2>${STEPS}${postForm("/setup/agents/add", csrf, inner, "Check this agent")}`);
 }
 
-export function listBody(rows: readonly AgentRow[], csrf: string, nowMs: number, tz: string, flash = "", errors: readonly string[] = [], typed?: Readonly<Record<string, string>>): string {
+export function listBody(rows: readonly AgentRow[], csrf: string, nowMs: number, tz: string, flash = "", errors: readonly string[] = [], typed?: Readonly<Record<string, string>>, sharing?: AgentSharing): string {
   const lead = `<p>An agent is a piece of software, not a person, that reads your library through Claude's tools with its own login. Each one has its own name, a person answers for it, and you can switch it off at once.</p>`;
   const flashHtml = flash ? notice("ok", flash) : "";
   const errorHtml = errors.map((e) => notice("error", e)).join("");
   const table = rows.length === 0
     ? card(`${lead}<p>No agents yet. Add one below.</p>`)
-    : card(`${lead}<table><thead><tr><th>Agent</th><th>Can read</th><th>Last used</th><th>Answers for it</th><th>State</th><th></th></tr></thead><tbody>${rows.map((a) => row(a, csrf, nowMs, tz)).join("")}</tbody></table>
+    : card(`${lead}<table><thead><tr><th>Agent</th><th>Can read</th><th>Last used</th><th>Answers for it</th><th>State</th><th></th></tr></thead><tbody>${rows.map((a) => row(a, csrf, nowMs, tz, sharing)).join("")}</tbody></table>
 <p class="hint">Switching off stops it at once and keeps its topics; switching on gives back exactly those. An agent is never deleted, so its history stays readable.</p>`);
   return `${flashHtml}${errorHtml}${table}${addCard(csrf, typed)}`;
 }
@@ -59,6 +78,6 @@ export function listBody(rows: readonly AgentRow[], csrf: string, nowMs: number,
 /** What adding would do, and the one button that adds exactly that. */
 export function addPreviewBody(csrf: string, form: Readonly<Record<string, string>>, preview: string, code: string): string {
   const fields = ["name", "handle", "client_id"].map((k) => hidden(k, form[k] ?? "")).join("");
-  return card(`<h2>Check this agent</h2><pre>${esc(preview)}</pre>`)
+  return card(`<h2>Check this agent</h2>${previewBlock(preview)}`)
     + card(postForm("/setup/agents/add", csrf, `${fields}${hidden("confirm_code", code)}`, "Yes, add this agent") + '<p><a href="/setup/agents">No, go back</a></p><p class="hint">The confirmation works once, for this exact agent, for 10 minutes.</p>');
 }

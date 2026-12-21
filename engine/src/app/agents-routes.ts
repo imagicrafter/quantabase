@@ -4,7 +4,7 @@ import { isMcpAppError } from "../mcp/errors.js";
 import { readForm, type Allowed, type ScreenDeps } from "./guard.js";
 import { appLayout, sendMessage, sendPage } from "./html.js";
 import { liveAgentStore, type AgentStore } from "./agents-store.js";
-import { addPreviewBody, listBody, SCOPE } from "./agents-view.js";
+import { addPreviewBody, listBody, SCOPE, type AgentSharing } from "./agents-view.js";
 
 /**
  * /setup/agents: every software agent that can reach this Engine (brief 9,
@@ -22,9 +22,24 @@ const page = (c: Context, title: string, body: string, status: 200 | 400 = 200) 
 const csrfFor = (deps: ScreenDeps, me: Allowed): string => deps.csrf.token(me.email, SCOPE);
 const tz = (deps: ScreenDeps): string => deps.timeZone ?? "UTC";
 
+/** The team topics an agent could be given (never a Personal one, never a member's own), with the token the Share and Stop forms need. */
+async function sharingFor(deps: ScreenDeps, me: Allowed): Promise<AgentSharing | undefined> {
+  const matrix = deps.store.sharingMatrix;
+  if (!matrix) return undefined;
+  try {
+    const result = await matrix(me.email, "team", null, 100, 0);
+    const topics = (Array.isArray(result["topics"]) ? (result["topics"] as Record<string, unknown>[]) : [])
+      .filter((t) => t["personal"] !== true && typeof t["slug"] === "string")
+      .map((t) => ({ slug: String(t["slug"]), label: typeof t["label"] === "string" && t["label"] !== "" ? t["label"] : String(t["slug"]) }));
+    return { peopleCsrf: deps.csrf.token(me.email, "people"), topics };
+  } catch {
+    return undefined;
+  }
+}
+
 async function show(c: Context, me: Allowed, deps: ScreenDeps, store: AgentStore, flash = "", errors: readonly string[] = [], typed?: Record<string, string>, status: 200 | 400 = 200) {
   const rows = await store.list(me.email);
-  return page(c, "Agents", listBody(rows, csrfFor(deps, me), deps.now(), tz(deps), flash, errors, typed), status);
+  return page(c, "Agents", listBody(rows, csrfFor(deps, me), deps.now(), tz(deps), flash, errors, typed, await sharingFor(deps, me)), status);
 }
 
 const list: Handler = (c, me, deps, store) => show(c, me, deps, store);

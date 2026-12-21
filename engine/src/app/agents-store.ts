@@ -18,6 +18,10 @@ export type AgentRow = {
   readonly addedBy: string | null;
   readonly lastUsedAt: string | null;
   readonly topics: readonly string[];
+  /** 0121: the agent's login address, the team topics it reads (to Stop), and how many member topics it reads (never named). */
+  readonly email?: string;
+  readonly teamTopics?: readonly { readonly slug: string; readonly label: string; readonly sensitive: boolean }[];
+  readonly memberTopics?: number;
 };
 
 export type AgentStore = {
@@ -44,6 +48,17 @@ export function parseAgents(data: unknown): AgentRow[] {
       addedBy: text(o["added_by"]),
       lastUsedAt: text(o["last_used_at"]),
       topics: Array.isArray(o["topics"]) ? o["topics"].filter((t): t is string => typeof t === "string") : [],
+      ...(text(o["email"]) ? { email: text(o["email"])! } : {}),
+      ...(Array.isArray(o["team_topics"])
+        ? {
+            teamTopics: (o["team_topics"] as unknown[]).flatMap((x) => {
+              const r = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+              const slug = text(r["slug"]);
+              return slug ? [{ slug, label: text(r["label"]) ?? slug, sensitive: r["sensitive"] === true }] : [];
+            }),
+          }
+        : {}),
+      ...(typeof o["member_topics"] === "number" ? { memberTopics: o["member_topics"] } : {}),
     }];
   });
 }

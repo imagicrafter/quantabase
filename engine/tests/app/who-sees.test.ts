@@ -117,9 +117,10 @@ describe("Who sees what", () => {
     expect(shown(html)).toContain('name="email" value="bea@example.com"');
     expect(html.match(/name="action" value="grant"/g)?.length).toBeGreaterThanOrEqual(4);
     expect(html).toContain('name="from" value="sharing"');
-    // a restricted topic's Share asks for the extra yes, in plain words; the word "sensitive" is not on the screen
-    expect(html).toContain('name="sensitive_ack"');
-    expect(html).toContain("Yes, give this restricted topic");
+    // a cell holds no checkbox: the second yes for a restricted topic is asked on the confirm step; the word "sensitive" is not on the screen
+    expect(html).not.toContain('name="sensitive_ack"');
+    expect(html).not.toContain('type="checkbox"');
+    expect(html).toContain('<span class="badge">Restricted</span>');
     expect(html).toContain("Restricted: administrators do not read this one by default");
     expect(html).not.toMatch(/sensitive:|>sensitive</i);
     // topics are named by label, never by slug
@@ -156,14 +157,14 @@ describe("Who sees what", () => {
     expect(shown(html)).toContain("Person 0, Person 1, Person 2");
     expect(html).toContain("+6 more");
     expect(html).toContain('href="/setup/sharing?topic=clients"');
-    expect(html).toContain("more than 12 people");
+    expect(html).toContain("more than 6 people or 12 topics");
   });
 
   it("0115: on a database where administrators read by grant, Restricted only means a second yes", async () => {
     const html = await text(await world({ byGrant: true }).http.get("/setup/sharing", ASSERT.owner));
     expect(html).toContain("Restricted: needs a second yes to share");
     expect(html).not.toContain("administrators do not read this one by default");
-    expect(html).toContain("Yes, give this restricted topic");
+    expect(html).not.toContain("Yes, give this restricted topic");
     expect(html).not.toMatch(/sensitive:|>sensitive</i);
     // and the old words stay on a database from before 0115 (the other tests run there)
     const old = await text(await world().http.get("/setup/sharing", ASSERT.owner));

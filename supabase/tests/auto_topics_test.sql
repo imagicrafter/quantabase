@@ -271,10 +271,13 @@ begin
     perform workspace.curator_page_file((select id from workspace.pages where key = 'kin.example'), array['at-biz'], 'whole');
     assert (select topics from workspace.pages where key = 'kin.example') = array['personal'], 'personal page filed Personal only';
     assert (select count(*) from jsonb_array_elements(workspace.app_topic_pages('ann@quillhaven.example', '*personal'))) = 2, 'listed as personal (with the pottery page)';
-    v_text := workspace.admin_grant_preview('bob@quillhaven.example', 'rita@tallowmere.example', 'personal', true)->>'preview';
-    -- 0093: a grant opens only the share list; Personal is never in it.
-    assert v_text like '%holds 0 pages%' and v_text like '%2 more pages%' and v_text not like '%Family Reunion%',
-        format('another administrator gets the counts, never titles they cannot see: %s', v_text);
+    -- 0121: a Personal topic is never shared, so another administrator cannot even preview sharing it.
+    begin
+        perform workspace.admin_grant_preview('bob@quillhaven.example', 'rita@tallowmere.example', 'personal', true);
+        assert false, 'a Personal topic must not be shareable';
+    exception when sqlstate '22023' then
+        assert sqlerrm like '%Personal topic is yours alone%', format('refused in plain words: %s', sqlerrm);
+    end;
 
     -- ── backfill requests ───────────────────────────────────────────────────
     perform workspace.app_topic_backfill_request('ann@quillhaven.example', 25);

@@ -125,7 +125,7 @@ export type AppStore = {
   /** Topics down, who reads each (kind "team" or "person"); one topic with its holders paged when a topic is given. */
   /** 0115: true when administrators read by grant. Absent or refused on an older database. */
   readonly adminReadsByGrant?: () => Promise<boolean>;
-  readonly sharingMatrix?: (email: string, kind: "team" | "person", topic: string | null, limit: number, offset: number) => Promise<Row>;
+  readonly sharingMatrix?: (email: string, kind: "team" | "person", topic: string | null, limit: number, offset: number, q?: string) => Promise<Row>;
   /** Everything one person can read, and how. */
   readonly sharingPerson?: (email: string, person: string) => Promise<Row>;
   /** What that person's search finds through team topics, limited to pages the administrator can also read. */
@@ -343,8 +343,8 @@ export const liveStore: AppStore = {
     obj(await rpc("app_my_topic_pages_apply", { p_email: email, p_topic: topic, p_page_ids: pageIds, p_find: find })) ?? {},
   leaveSharedTopic: async (email, topic) => obj(await rpc("app_shared_leave", { p_email: email, p_topic: topic })) ?? {},
   adminReadsByGrant: async () => (await rpc("engine_admins_read_by_grant", {})) === true,
-  sharingMatrix: async (email, kind, topic, limit, offset) =>
-    obj(await rpc("app_sharing_matrix", { p_email: email, p_kind: kind, p_topic: topic, p_limit: limit, p_offset: offset })) ?? { total: 0, topics: [], people: [] },
+  sharingMatrix: async (email, kind, topic, limit, offset, q) =>
+    obj(await rpc("app_sharing_matrix", { p_email: email, p_kind: kind, p_topic: topic, p_limit: limit, p_offset: offset, ...(q ? { p_q: q } : {}) })) ?? { total: 0, topics: [], people: [] },
   sharingPerson: async (email, person) => obj(await rpc("app_sharing_person", { p_email: email, p_person: person })) ?? {},
   sharingSeeAs: async (email, person, query) =>
     obj(await rpc("app_sharing_see_as", { p_email: email, p_person: person, p_query: query, p_limit: 50 })) ?? { total: 0, rows: [] },
