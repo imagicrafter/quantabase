@@ -133,7 +133,7 @@ begin
     perform pg_temp.say_yes('ona@rt.example', s, v_q);
     v_st := pg_temp.st('ona@rt.example', v_p);
     assert v_st->'own'->0->>'state' = 'shared', 'shared after the yes: ' || v_st::text;
-    assert v_st->'own'->0->'readers'->0->>'name' = 'Dan Dole', 'named readers: the people the owner shared the topic with';
+    assert v_st->'own'->0->'readers' = jsonb_build_array(jsonb_build_object('id', pg_temp.pid('rt-dan'), 'name', 'Dan Dole')), 'named readers: exactly the people the owner shared the topic with, never the owner: ' || (v_st->'own'->0->'readers')::text;
     assert jsonb_array_length(v_st->'pick_own') = 1 and v_st->'pick_own'->0->>'name' = 'Leads', 'only the topic it is not in is offered';
     assert pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_p, 'l1.example') and pg_temp.reads('sub-rt-dan', 'dan@rt.example', v_q, 'l2.example'), 'Dan reads both';
 

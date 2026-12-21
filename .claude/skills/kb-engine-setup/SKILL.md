@@ -135,8 +135,8 @@ as a short summary and get a yes on the summary.
 5. The topics. A topic decides who can see a document. Ask for a short id and
    a label for each (for example `consulting` = Consulting, `properties` =
    Rental Properties).
-6. Which topics are sensitive. A sensitive topic is never given to anyone
-   automatically, administrators included; it is granted by name. A topic
+6. Which topics are sensitive. A sensitive topic (shown as Restricted) is never shared with
+   anyone automatically, administrators included; sharing it needs a second yes. A topic
    made sensitive cannot be unlocked later. Explain that `unclassified`
    always exists, holds everything untagged, and only the owner sees it.
 
@@ -698,8 +698,7 @@ this unless the person asked for mail. Say these four things first:
   mailbox sees their own labelled threads at once. Anyone else sees a thread
   only after it has been approved in review, and only if they hold one of
   its topics. Administrators get no way round this: an administrator sees
-  approved mail in the topics an administrator holds (every topic that is
-  not sensitive), and nothing more.
+  approved mail in the topics shared with them, and nothing more.
 
 The sign-in uses the same kind of OAuth client file as Drive ("Desktop
 app"). In the same Google Cloud project, also enable the "Gmail API". The
@@ -743,8 +742,7 @@ Check: `python -m kbe verify --phases sources`.
 
 ### 12. People and topics (you, with a yes for each)
 
-The owner already exists and holds every topic that is not sensitive, plus
-`unclassified`. Add other people only if the person wants them now.
+The owner already exists and holds `unclassified` and the topics the curator makes. Nobody reads any other topic until it is shared with them. Add other people only if the person wants them now.
 
 ```
 python -m kbe people add reader@example.com --name "Sam Reader" --dry-run

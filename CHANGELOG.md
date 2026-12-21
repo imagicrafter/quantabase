@@ -9,7 +9,45 @@ the version you run, the latest on `stable` and what changed in between. An
 entry says so when updating needs more than the steps in
 [`docs/operations.md`](docs/operations.md#updates).
 
-## Unreleased
+## 1.1.0-rc.1 - 2026-12-20
+
+Sharing. Your pages are yours: a page is read by someone else only after you say yes to that
+page. This release candidate adds the whole story, from the first topic a Member makes to the
+administrator's view of who sees what. The pages themselves are not changed.
+
+The story in ten lines:
+
+1. A Member makes topics of their own and shares a topic with a person, after a preview of what
+   that person would read. Stop and Leave undo it.
+2. A page joins a topic of yours only after your yes, one page or many at once. A new source
+   never shares a page by itself: the page waits for your yes.
+3. **Find pages for this topic** suggests the pages that fit, with the Engine's cheap model.
+4. On a page, one line says who reads it, and you can put it in a topic or take it out.
+5. A Personal page and a private page are never shared.
+6. Pages shared with you are under **Shared with me**.
+7. A Viewer is a person who only reads.
+8. Administrators read only what is shared with them. They manage people and can stop any share.
+9. **Settings > People** lists people; **Settings > Who sees what** says who reads which topic.
+10. The Guide has a Sharing section for people who have never seen the product.
+
+**Updating:** Force Rebuild and Deploy. This release has ten database updates (migrations 0110
+to 0119). When automatic database updates are on, the deploy applies them; otherwise apply them
+on **Settings > Database**. The app keeps working before they are applied; each new feature
+waits for its own update. What changes on update, and what does not:
+
+- Nothing is shared that was not shared before. Every person reads exactly what they read the
+  moment before, and every share you had keeps working.
+- Administrators keep what they read: each administrator is given a normal share for every topic
+  they read today. From then on those shares can be stopped on **Who sees what**, and a new
+  administrator reads nothing until a topic is shared with them.
+- Pages that other people already read in a topic of someone's own keep that sharing; new
+  sources tagged for such a topic wait for their owner's yes.
+
+After updating: reconnect the Quantabase connector in Claude (Settings > Connectors), because a
+Viewer now gets a shorter list of tools. The plugin is unchanged at **0.7.0**; there is nothing
+to update there. Read **Sharing** in the Guide.
+
+What changed:
 
 - **A page says who reads it in one line.** On a page, "Who reads this" now says it in
   plain words: "Only you.", "Private page: only you.", "Personal: only you.", "Shared in
@@ -68,6 +106,27 @@ entry says so when updating needs more than the steps in
   A topic an administrator makes is held by them only; a topic from the config
   is held by the Engine owner. "Sensitive" topics are now shown as Restricted:
   they need a second yes to share.
+
+- **A Viewer reads only.** A third kind of person, shown as Viewer, signs in and reads what is
+  shared with them through Claude or the app. The database refuses every write they try. Their
+  Claude gets the read tools and report_issue. An administrator changes a person's kind on
+  **People** (preview first, then a yes); nothing is deleted when someone becomes a Viewer
+  (migration 0110).
+- **Shared with me.** The pages other people shared with you have their own place in the Reading
+  room, one line per person, with a person and topic filter. It shows exactly what the read tools
+  already show you, and nothing more (migration 0111).
+- **Topics have an owner, and every share is logged.** A topic can belong to a person. Each time a
+  topic is given or taken away, a row says when, who and what; only administrators read it
+  (migration 0112).
+- **Members make topics of their own.** On **Sharing**, a Member makes a topic, shares it with a
+  person after a preview of what that person would read (the list, and the pages they would not
+  read and why), stops sharing, and removes it. A person can Leave a topic someone shared with
+  them. Nobody but the owner and the people it is shared with reads its name or its pages (migration
+  0113).
+- **People and Who sees what.** **Settings > People** now lists people only (kind, switched off,
+  whether they connected Claude, topics, source rules). **Settings > Who sees what** is one place
+  to see who can read which topic, with Stop and Share. A member's own topic shows there as "a topic
+  of Ona Owner", never its name or a page count (migration 0114).
 
 ## 1.0.0 - 2026-12-20
 

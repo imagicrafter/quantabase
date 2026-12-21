@@ -127,6 +127,84 @@ shared with more people than the file is. Linking would show the file to
 people who cannot open it. So Quantabase leaves it off. Share the file with the
 same people, or leave it unlinked.
 
+## Sharing
+
+Your pages are yours. A page is shared only after you say yes to that page.
+
+Nothing is shared when you start. You decide, page by page, who reads what.
+
+### Three kinds of people
+
+- A **Member** reads, writes pages, adds sources, and can make topics of their own and share them.
+- A **Viewer** only reads what is shared with them. They can leave a topic that someone shared with
+  them, and that is all they can change.
+- An **administrator** looks after people and who sees what. An administrator reads a topic only when
+  it is shared with them, like anyone else. They do not see a Member's own topic unless the Member
+  shares it.
+
+Your Claude and any agent read only what is shared with that person.
+
+### Make a topic of your own
+
+Open **Sharing**. Under **My topics**, type a name and press **Make a topic**. The name is yours: pick
+one a colleague will understand, like "Clients".
+
+A topic starts with nobody in it. Only you read it.
+
+### Find pages for this topic
+
+On the topic, press **Find pages for this topic**. Quantabase reads your pages and suggests the ones
+that fit. It never reads a private page. You see the list with every page ticked. Untick any page you
+do not want to share, then press **Review**.
+
+### Say yes
+
+The review shows who will read the pages right now: "Only you for now", or the names of the people the
+topic is shared with. It also lists pages that cannot be shared, and why.
+
+Press the button to say yes. Only the pages you ticked are shared.
+
+You can do the same for one page. Open it and look at **Who reads this**. It says in one line who reads
+the page. Use **Put this page in a topic** to pick a topic.
+
+### Waiting for your yes
+
+A page can be waiting. This happens when a source that carries your topic lands on a page you never
+said yes to. It also happens to a page you did share, when a new source that is not in the topic
+lands on it. The page shows "waiting for your yes", and nobody reads it until you say yes. This keeps
+a page from reaching people because of a mail you did not look at.
+
+To keep a shared page shared when new mail arrives, add a source rule on **Sources** that puts that
+mail in the topic. A new source never makes a page shared by itself: the first yes is always yours.
+
+### Take a page out
+
+On a page, press **Take this page out of** a topic. The page stops being shared in that topic. The
+topic stays on its sources. So a page whose sources still carry the topic comes back as "waiting for
+your yes". To keep it out, remove the source or the source rule.
+
+If you shared a page into a team topic and want it back, use **Remove source** on the page. There is no
+button for it yet.
+
+### Share a topic with a person
+
+On the topic, press **Share**, and pick a person. You first see how many of your pages they would read,
+the full list, and the pages they would not read and why. You can look through their eyes with **Search
+as this person**. Nothing is shared until you confirm.
+
+To take it back, press **Stop** next to the person. A person can **Leave** a topic that was shared with
+them. When you remove a topic, pages keep their text.
+
+### Shared with me
+
+Pages other people shared with you are under **Shared with me** in the Reading room, one line per
+person. You read exactly what the people who share them allow, and no more.
+
+### What is never shared
+
+A **private** page is never shared. A page you file under a **Personal** topic is never shared. If it
+was shared before, it stops until you move it out of Personal.
+
 ## For the owner
 
 The rest of this guide is for the person who runs the Engine. Each part is
@@ -183,6 +261,21 @@ at it, and restore it if you want it back. **Start again** goes back to the
 layout that came with this release. Your pages stay.
 
 More: [templates.md](templates.md).
+
+### People and who sees what
+
+**People** lists every person: what kind, whether they are switched off, and whether they have connected
+Claude. **Add person** asks for an email, a name and a kind. Then it shows what comes next: add the email
+to your Cloudflare rule (if sign-in is by a list of people), tell the person the address of the Engine,
+and share topics with them. Each change shows what the person can and cannot do afterwards, and waits for
+your yes.
+
+**Who sees what** shows, for every team topic, who reads it. **Stop** takes the topic away from a person.
+**Share** gives it. You can stop any share, whoever made it. You cannot read a Member's own topic or its
+pages: you see that it exists and whose it is.
+
+Nothing here lets you read a page the owner did not share. An agent is a program that only reads, with
+its own login. You give it topics on **Who sees what**.
 
 ### Agents
 

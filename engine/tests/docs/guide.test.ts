@@ -33,9 +33,9 @@ const BANNED: readonly RegExp[] = [/\bdrawers?\b/i, /\bentit(?:y|ies)\b/i, /\ble
 
 describe("docs/guide.md", () => {
   it("is short and has the sections in order", () => {
-    expect(guide.split("\n").length).toBeLessThan(250);
+    expect(guide.split("\n").length).toBeLessThan(380);
     const headings = [...guide.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
-    expect(headings).toEqual(["What it is", "Look for a page", "Read a page", "Trust a page", "Change a page", "What needs me", "Files", "For the owner", "Where to go next"]);
+    expect(headings).toEqual(["What it is", "Look for a page", "Read a page", "Trust a page", "Change a page", "What needs me", "Files", "Sharing", "For the owner", "Where to go next"]);
   });
 
   it("uses no word a screen no longer uses, outside code spans", () => {
