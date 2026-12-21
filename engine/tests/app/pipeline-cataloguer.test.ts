@@ -268,7 +268,7 @@ describe("Redo summaries and index", () => {
 describe("the Ledger's Cataloguer line", () => {
   it("draws the Cataloguer as its own bar and names it in the legend", () => {
     const days = parseDays([{ day: "2026-11-03", author_usd: 1, cataloguer_usd: 0.2, other_usd: 0.1 }]);
-    expect(days).toEqual([{ day: "2026-11-03", author: 1, cataloguer: 0.2, other: 0.1 }]);
+    expect(days).toEqual([{ day: "2026-11-03", author: 1, cataloguer: 0.2, members: 0, other: 0.1 }]);
     const svg = chartSvg(days, [], 30, "2026-11-01T00:00:00.000Z");
     expect(svg.match(/class="bar-cataloguer"/g)?.length).toBe(1);
     expect(svg).toContain("Cataloguer $0.200");

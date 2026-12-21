@@ -675,6 +675,32 @@ export const store = {
     }
   },
 
+  /** The next "find pages for my topic" request (0117): one person, one own topic. Null when none waits or the database has no 0117. */
+  async memberFindNext(): Promise<MemberFind | null> {
+    try {
+      const r = await call("curator_member_find_next", {});
+      if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+      const o = obj(r);
+      if (!str(o["id"])) return null;
+      return { id: str(o["id"]), topic: str(o["topic"]), name: str(o["name"]) || str(o["topic"]), description: str(o["description"]), limit: Number(o["limit"] ?? 0) || 0 };
+    } catch (err) {
+      if (err instanceof StoreError && err.code === MISSING_FUNCTION) return null;
+      throw err;
+    }
+  },
+
+  /** The owner's next live pages for this find, after the last one read (the database returns only their own, never private). */
+  async memberFindPages(find: string, after: string | null, limit: number): Promise<MemberFindPage[]> {
+    return rows(await call("curator_member_find_pages", { p_find: find, p_after: after, p_limit: limit })).map((p) => ({
+      id: str(p["id"]), drawer: str(p["drawer"]), title: str(p["title"]), description: str(p["description"]), text: str(p["text"]),
+    }));
+  },
+
+  /** The ids that fit, how many pages were read, and whether the find is over (or failed with `error`). */
+  async memberFindFinish(find: string, ids: readonly string[], read: number, done: boolean, error?: string): Promise<void> {
+    await call("curator_member_find_finish", { p_find: find, p_ids: ids, p_read: read, p_done: done, p_error: error ?? null });
+  },
+
   /** A member's page answered: the database keeps only that page owner's own topics (at most two). */
   async memberFilePage(pageId: string, topics: readonly string[]): Promise<number> {
     const r = obj(await call("curator_member_file_page", { p_page_id: pageId, p_topics: topics }));
@@ -733,6 +759,10 @@ export type MemberBundle = {
   readonly topics: readonly { readonly slug: string; readonly name: string; readonly description: string; readonly pages: number }[];
   readonly pages: readonly { readonly id: string; readonly drawer: string; readonly title: string; readonly description: string; readonly text: string }[];
 };
+
+/** One "find pages for my topic" request (curator_member_find_next, 0117). */
+export type MemberFind = { readonly id: string; readonly topic: string; readonly name: string; readonly description: string; readonly limit: number };
+export type MemberFindPage = { readonly id: string; readonly drawer: string; readonly title: string; readonly description: string; readonly text: string };
 
 export type CorpusPage = { readonly title: string; readonly drawer: string; readonly text: string };
 export type GapPage = { readonly id: string; readonly title: string; readonly drawer: string; readonly text: string };

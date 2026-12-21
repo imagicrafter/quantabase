@@ -1,4 +1,5 @@
 import { card, esc, hidden, notice, postForm, when } from "./html.js";
+import { stoppedLine, tickList } from "./sharing-find-view.js";
 import type { Row } from "./store.js";
 
 /**
@@ -46,10 +47,11 @@ function topicCard(t: Row, csrf: string, canManage: boolean): string {
   const warn = notShared > 0
     ? `<p class="hint">${esc(`${pages(notShared)} in this topic ${notShared === 1 ? "is" : "are"} not shared because ${notShared === 1 ? "it comes" : "they come"} from private mail or meetings, or from a source that is not in this topic.`)} <a href="${esc(topicHref(slug, "/not-shared"))}">See which</a></p>`
     : "";
+  const stopped = stoppedLine(slug, num(t["stopped"]));
   const buttons = canManage
-    ? `<p class="page-actions"><a class="button" href="${esc(topicHref(slug, "/share"))}">Share</a> <a class="button secondary" href="${esc(topicHref(slug, "/rename"))}">Rename</a> <a class="button secondary" href="${esc(topicHref(slug, "/remove"))}">Remove</a></p>`
+    ? `<p class="page-actions"><a class="button" href="${esc(topicHref(slug, "/share"))}">Share</a> <a class="button secondary" href="${esc(topicHref(slug, "/find"))}">Find pages for this topic</a> <a class="button secondary" href="${esc(topicHref(slug, "/rename"))}">Rename</a> <a class="button secondary" href="${esc(topicHref(slug, "/remove"))}">Remove</a></p>`
     : "";
-  return card(`<h3>${esc(t["name"])}</h3>${t["description"] ? `<p class="hint">${esc(t["description"])}</p>` : ""}<p>${esc(pages(num(t["pages"])))} · ${who}</p>${warn}${buttons}`);
+  return card(`<h3>${esc(t["name"])}</h3>${t["description"] ? `<p class="hint">${esc(t["description"])}</p>` : ""}<p>${esc(pages(num(t["pages"])))}, ${num(t["shared"])} shared, ${num(t["waiting"])} waiting for your yes · ${who}</p>${warn}${stopped}${buttons}`);
 }
 
 function sharedWithMe(topics: readonly Row[]): string {
@@ -122,10 +124,10 @@ function pageRows(rows: readonly Row[], withReason: boolean): string {
     .join("")}</ul>`;
 }
 
-export function notSharedHtml(t: Row, result: Row, pageNo: number): string {
+export function notSharedHtml(t: Row, result: Row, pageNo: number, csrf = ""): string {
   const slug = str(t["topic"]);
   const total = num(result["total"]);
-  return card(`<h2>Not shared in "${esc(t["name"])}"</h2><p class="hint">These pages carry the topic, but nobody who holds it can read them.</p>${pageRows(rowsOf(result["rows"]), true)}${pager((p) => `${topicHref(slug, "/not-shared")}?p=${p}`, total, pageNo)}<p><a href="${SHARING_HOME}">Back to Sharing</a></p>`);
+  return card(`<h2>Not shared in "${esc(t["name"])}"</h2><p class="hint">These pages carry the topic, but nobody who holds it can read them. To share some, tick them and review.</p>${csrf ? tickList(slug, csrf, rowsOf(result["rows"]).map((r) => ({ ...r, reason: r["reason"] })), null, false) : pageRows(rowsOf(result["rows"]), true)}${pager((p) => `${topicHref(slug, "/not-shared")}?p=${p}`, total, pageNo)}<p><a href="${SHARING_HOME}">Back to Sharing</a></p>`);
 }
 
 // ── share: pick a person, see everything, confirm ──────────────────────────────────────────

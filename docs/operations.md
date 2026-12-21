@@ -660,7 +660,7 @@ What holds what, and how it is protected:
 | Wiki pages and the config (repo mode) | The knowledge repo on GitHub | Git history; every clone is a copy |
 | Drive files, meeting recordings | Google Drive, Fireflies | Those services |
 | The index (raw captures, documents, summaries, vectors) | The database | Can be rebuilt by running the jobs again |
-| People, topic grants, who owns a topic, members' own topics (names and descriptions), the share log | The database only | Supabase backups (a database restore brings the owner column and the log back; the log holds no foreign keys and keeps the names it was written with, so a restore into an Engine with different people does not fail) |
+| People, topic grants, who owns a topic, members' own topics (names and descriptions), the share log | The database only | Supabase backups (a database restore brings the owner column and the log back; the log holds no foreign keys and keeps the names it was written with, so a restore into an Engine with different people does not fail). The nightly GitHub backup does not carry which pages you said yes to for a topic of your own: after an import from it, pages built from source items come back waiting for your yes in that topic (the safe side), and you say yes again from the topic's not-shared list or Find. |
 | Review decisions (what is approved) | The database only | Supabase backups |
 | The issue log, run events | The database only | Supabase backups |
 | Sign-in settings | The database; the originals are in Cloudflare | Can be stored again with `qbe access adopt` |

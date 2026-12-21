@@ -16,7 +16,8 @@ import { approvedTwinPage, mergeIntoTwin } from "./topic-twin.js";
 import type { Patch } from "../entities/sections.js";
 import { duplicateThresholds } from "./quality.js";
 import { DeadlineError, HARD_CAP_MS, HEARTBEAT_MS, HOLDER, LEASE_SECONDS, withDeadline } from "./lease.js";
-import { fileMembers } from "./member-filer.js";
+import { MEMBERS_SUFFIX, fileMembers } from "./member-filer.js";
+import { runFinds } from "./member-find.js";
 import { fileDueItems, makeFiler, type Filer } from "./topic-filing.js";
 import { driveCardOf } from "./drive-match.js";
 import { fileDuePages, fileRequest, gapPass } from "./topic-refile.js";
@@ -309,6 +310,9 @@ async function curatorWork(deps: TickDeps & { now: () => Date }, mode: TickMode,
   const summaries = await writeSummaries(deps, model, settings.model, tuning.summaryLength ?? "standard", clock, add);
   note(summaries);
   Object.assign(stats, usageStats(spend.usage), summaryStats(summaries, settings.model));
+  // What sorting and finding for members cost, kept apart for the Costs screen (their usage keys end in MEMBERS_SUFFIX).
+  const membersUsd = Object.entries(spend.usage).filter(([m]) => m.endsWith(MEMBERS_SUFFIX)).reduce((n, [, u]) => n + (u.usd ?? 0), 0);
+  if (membersUsd > 0) stats["usd_members"] = Math.round(membersUsd * 1e6) / 1e6;
   await scanDuplicates(deps, schema, stats);
 }
 
@@ -365,6 +369,13 @@ function topicFiling(store: Store, s: ModelSettings, make: (name: string) => Mod
         if (members.looked > 0) add("member_pages_looked", members.looked);
         if (members.filed > 0) add("member_pages_filed", members.filed);
         note(members.usage);
+      }
+      // "Find pages for this topic" (0117): a member asked; the same cheap model reads their pages and suggests. Files nothing.
+      const finds = clock.over() || typeof store.memberFindNext !== "function" ? null : await safe("finding pages for members", runFinds(store, ask.model, ask.name, clock.over));
+      if (finds) {
+        if (finds.finds > 0) add("member_finds", finds.finds);
+        if (finds.pages > 0) add("member_find_pages_read", finds.pages);
+        note(finds.usage);
       }
     },
   };

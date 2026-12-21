@@ -7,6 +7,7 @@ import { UPDATE_NEEDED_TEXT } from "./db-update.js";
 import {
   SHARING_HOME, SHARING_PAGE_SIZE, SHARING_SCOPE, leaveHtml, notSharedHtml, pickerHtml, previewHtml, removeHtml, renameHtml, sharingHtml,
 } from "./sharing-view.js";
+import { addSharingFindRoutes } from "./sharing-find-routes.js";
 import { AppMissingFunctionError, type Row } from "./store.js";
 
 /**
@@ -20,6 +21,7 @@ import { AppMissingFunctionError, type Row } from "./store.js";
  *   GET  /app/sharing/:topic/share         pick a person; then see everything they would read, search as them
  *   POST /app/sharing/:topic/share         confirm (the database checks the count you saw)
  *   POST /app/sharing/:topic/stop          stop sharing with one person
+ *   GET/POST /app/sharing/:topic/find, review, put   find pages for a topic, then the one yes (sharing-find-routes.ts)
  *   GET/POST /app/sharing/leave            drop a topic someone shared with you (the one write a Viewer may do)
  *
  * The database decides every answer. An old database (no 0113) says
@@ -120,7 +122,7 @@ export const notShared: Handler = async (c, me, deps) => {
   if (!t || !deps.store.notSharedPages) return noTopic(c);
   const pageNo = pageNumber(c.req.query("p"));
   const result = await deps.store.notSharedPages(me.email, slug, SHARING_PAGE_SIZE, (pageNo - 1) * SHARING_PAGE_SIZE);
-  return show(c, "Not shared", notSharedHtml(t, result, pageNo));
+  return show(c, "Not shared", notSharedHtml(t, result, pageNo, csrfFor(me, deps)));
 };
 
 type PreviewArgs = { readonly list: "readable" | "blocked"; readonly pageNo: number; readonly query: string };
@@ -218,5 +220,6 @@ export function addSharingRoutes(app: Hono, h: Wrap): void {
   app.get("/sharing/:topic/share", h(shareForm));
   app.post("/sharing/:topic/share", h(shareTopic));
   app.post("/sharing/:topic/stop", h(stopShare));
+  addSharingFindRoutes(app, h);
 }
 

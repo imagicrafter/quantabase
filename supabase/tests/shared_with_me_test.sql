@@ -315,4 +315,15 @@ begin
         'filtered by id: an unreadable page is not returned';
 end $$;
 
+-- The invariant (0117): no page has an own-topic slug in share_topics without a hand topic or a 'yes' row.
+do $$
+begin
+    assert not exists (
+        select 1 from workspace.pages p cross join lateral unnest(p.share_topics) t
+        where exists (select 1 from workspace.own_topics o where o.slug = t)
+          and not (t = any (p.hand_topics))
+          and not exists (select 1 from workspace.own_topic_pages x where x.page_id = p.id and x.topic = t and x.how = 'yes')),
+        'invariant: an own slug is in share_topics without the owner''s yes';
+end $$;
+
 rollback;
