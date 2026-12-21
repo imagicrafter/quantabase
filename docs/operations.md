@@ -683,12 +683,14 @@ The output has names and emails but no secret. Store it somewhere private.
 
 | It holds | It does NOT hold |
 |---|---|
-| Every page, as plain files that open in Obsidian: title, shelf (folder), key, fields, links and text | People and their topic grants |
+| Every page, as plain files that open in Obsidian: title, shelf (folder), key, fields, links and text | People and their topic grants, the topics members made and who they are shared with, and the owner's yes for each page |
 | An `index.md` and a short `log.md` (recent changes by title) | Review decisions (what was approved or refused) |
 | | The issue log and run events |
 | | Page history, and the day-to-the-minute of created and updated |
 
 What it does not hold is in the database backup only (Supabase backups, above).
+
+A restore from this backup brings the pages back, not the sharing. Pages built from source items come back **waiting for your yes** in the topics of their owner, so nobody reads them until the owner says yes again (from the topic's not-shared list or Find pages). A database restore from Supabase brings the yes with it.
 
 ### The nightly GitHub backup
 

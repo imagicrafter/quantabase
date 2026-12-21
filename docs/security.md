@@ -903,3 +903,34 @@ Cloudflare sign-in apart from the curator timer: `POST
 - **Issue text is other people's words.** `qbe issues` removes control
   characters before it prints a title or a detail, so text in an issue
   cannot drive the terminal.
+
+## 12. Who can read what (the access table)
+
+The database decides every read; the app and the connector only ask. In 1.1 the rule is the same for
+every kind of person: nobody reads a topic by default, an administrator included.
+
+| A page, in this state | The owner | A person the topic is shared with | An administrator, the Engine owner, anyone else |
+|---|---|---|---|
+| Not in any topic, or private | reads | no | no |
+| In a team topic the person holds | reads | reads | only if they hold the topic |
+| In a topic of the owner's own, with the owner's yes, topic shared with the person | reads | reads | no |
+| In a topic of the owner's own, waiting for the owner's yes | reads | no | no |
+| In a topic of the owner's own, shared, but with a source that is not in the topic | reads | no (it waits) | no |
+| Filed under a Personal topic | reads | no | no |
+| Deleted | no (restore only) | no | no |
+| A restricted team topic | only with the extra yes at the share | with that yes | no |
+
+A Viewer and an agent read exactly what a Member would, and write nothing. A switched-off person reads
+nothing. The names and the number of pages of a member's own topic are read only by its owner and the
+people it is shared with; an administrator sees only that the topic exists and whose it is.
+
+What holds the line:
+
+- **One trigger settles the share list of a page on every insert and update.** It removes an own topic that
+  the owner never said yes to, records the page as waiting, and gives a Personal page an empty list. A
+  writer, a restore or an edit cannot put it back, because the list is recomputed on every write.
+- **Every function the app and the connector call runs as a role that has no table access of its own** and
+  checks the caller first. A refusal never quotes a page title or a topic name.
+- **An audit test walks every function** the engine role may call, as each kind of person, with loud
+  marker strings planted in pages, documents and topic names, and fails when a marker shows where the
+  table above says it may not (`supabase/tests/access_audit_test.sql`).

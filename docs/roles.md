@@ -36,16 +36,26 @@ viewer's waiting items show in the pipeline numbers until they are a Member agai
 
 ### What each can do
 
-| Action | Member | Viewer | Administrator | Owner |
-|---|---|---|---|---|
-| `search`, `get_document`, `get_wiki_page`, `who_knows` in granted topics | yes | yes | yes | yes |
-| `report_issue` | yes | yes | yes | yes |
-| Page tools: read pages in granted topics | yes | yes | yes | yes |
-| Write own pages and raw items (`save_page`, `update_page`, `record_source_item`); Sources and every write screen in the app | yes | no | yes | yes |
-| See a topic | with a grant | with a grant | with a grant | with a grant |
-| See `unclassified` | no | no | no | yes |
-| Admin tools on the connector, `qbe people` | no | no | yes | yes |
-| Open `/status` | no | no | see note | yes |
+| What a person can do | Engine owner | Administrator | Member | Viewer | Agent |
+|---|---|---|---|---|---|
+| Search and read pages and documents in the topics shared with them | yes | yes | yes | yes | yes |
+| Report an issue | yes | yes | yes | yes | no |
+| Write pages and add sources (`save_page`, `update_page`, `record_source_item`; Sources and every write screen) | yes | yes | yes | no | no |
+| Make topics of their own and share them | yes | yes | yes | no | no |
+| Put their own pages in their own topic (Find pages, **Put this page in a topic**), and take them out | yes | yes | yes | no | no |
+| Leave a topic someone shared with them | yes | yes | yes | yes | no |
+| Read a member's own topic or its pages | only if shared with them | only if shared with them | only if shared with them | only if shared with them | only if shared with them |
+| Read a team topic | when shared with them (the Engine owner also holds the topics the curator made and `unclassified`) | when shared with them | when shared with them | when shared with them | when shared with them |
+| Add or switch off people, change a person's kind | yes | yes | no | no | no |
+| Share a team topic with someone, or stop a share (**Who sees what**) | yes | yes | no | no | no |
+| Take a page out of a team topic (the Topics screen) | yes | no | no | no | no |
+| Read the share log | yes | yes | no | no | no |
+| Add, switch off or give topics to an agent (**Agents**) | yes | yes | no | no | no |
+| Open Settings | yes | yes | no | no | no |
+| Open `/status` | yes | see note | no | no | no |
+
+Nobody reads a topic by default, an administrator included. A page of yours is read by another
+person only after you said yes to that page in a topic you shared with them.
 
 Note on `/status`: the database admits any active administrator. The
 Cloudflare rule in front of `/status` and `/setup` lists the owner's email
@@ -128,7 +138,7 @@ python -m qbe people deactivate reader@example.com
 - A token the person held before they were deactivated does not come back.
   Reactivating clears it, so a lost or leaked token never starts working
   again. Mint a new one (`python -m qbe tokens mint`) if they need one.
-- Changing a person's role is not available yet.
+- Changing a person's kind (Member, Viewer, Administrator) is on **People** and in `admin_role_change`, with the same two steps. Nothing is deleted when someone becomes a Viewer.
 
 ### Every change has two steps
 
@@ -212,7 +222,7 @@ If an owner is switched off or becomes a Viewer, the topic keeps its owner; noth
 changes hands by itself. This changes nothing about who can read what.
 
 Every time a person is given a topic or one is taken away, and every time Share via
-tag puts a page into a shared topic or a page leaves one, a row is added to the share
+tag puts a page into a shared topic or a page leaves one (a yes to a page in a topic of your own, or taking it out), a row is added to the share
 log: when, who did it (empty when the Engine did it or a database change did), the
 topic, the person or page. Rows are never changed or deleted. The log does not record
 single pages put into a topic by a source rule or by hand (too many rows; those are
@@ -245,7 +255,7 @@ what it is for. Behind the name is a random id, so a name never tells anyone
 anything. Up to 50 topics each.
 
 - **Put pages in it:** pick it in a source rule (Sources), or file a page under
-  it. Then **Share via tag** on a page works as for any topic. A topic of your
+  it, or say yes to a page with **Put this page in a topic**. A page is shared only after your yes for that page. A topic of your
   own holds only your pages. People you share it with read them; they cannot
   add to it (they are not offered it in a source rule, and filing a page under
   it is refused as for any topic they do not hold).
@@ -255,13 +265,25 @@ anything. Up to 50 topics each.
   changed meanwhile you see the list again. Stop sharing with one person at any
   time. A person can **Leave** a topic someone shared with them (a Viewer can
   too: it only narrows what they read).
+- **A page is shared only after your yes.** A topic of your own never shares a page by
+  itself. A page reaches the people of the topic when you say yes to that page, one
+  page at a time or many at once on **Find pages for this topic** (the Engine's cheap
+  model suggests pages; you tick, review and confirm). When a new source with the topic
+  lands on a page that was never in the topic, or a page was shared and a source that is
+  not in the topic is added, the page shows as **waiting for your yes** and nobody reads
+  it until you answer. A page you filed under a Personal topic, and a private page, are
+  never shared, whatever else is true; they are shared again only when they are no longer
+  Personal or private. **Take this page out of** a topic removes your yes and keeps the
+  topic on the page's sources, so a page whose sources still carry the topic comes back as
+  waiting. A topic that a team shares works as before: a Member who shared a page into a
+  team topic undoes it with **Remove source** (there is no take-out button for a Member).
 - **Private mail and meetings stay private:** a page from a source that is not
   filed under the topic is listed as "not shared", with the reason.
 - **Remove it:** you see what changes first. Sharing stops, pages keep their
   text, source rules naming it show as needing a fix.
 - **Who can see it exists:** nobody reads the name or the pages of your topic
-  but you and the people you shared it with. An Administrator sees only its
-  random id on the People and Who sees what screens (as "A member topic"). The
+  but you and the people you shared it with. An Administrator sees only that it exists, and whose it is, on the
+  Who sees what screen (as "a topic of Ona Owner"). The
   Engine owner's topic tools do not list it, and the grant tool refuses it as
   "unknown topic". An Administrator can still stop any share, but cannot
   remove your own access to your topic.

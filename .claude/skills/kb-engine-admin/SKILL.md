@@ -61,7 +61,7 @@ python -m kbe people add reader@example.com --name "Sam Reader" --yes
 ```
 
 Roles: `reader` (a Member, default), `viewer` (reads only), `administrator`. An administrator
-sees every topic that is not sensitive and can change people and grants, so
+manages people and what each person is shared, and reads a topic only when it is shared with them, so
 it needs `--admin-ack` and the owner's explicit yes.
 
 Then the first gate. Check the level with `python -m kbe access status`:
@@ -152,8 +152,7 @@ an existing Engine.
 3. Commit and push the file in the knowledge repository. (If you only commit
    and push, the wiki job applies a valid file on its next daily run.)
 
-A new topic is visible to administrators at once (unless it is sensitive)
-and to nobody else until granted. Documents get the topic only when tagged
+A new topic is read by nobody until it is shared with them (the person who made it holds it). Documents get the topic only when tagged
 with it at the source.
 
 ### What cannot be done

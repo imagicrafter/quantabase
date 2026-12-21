@@ -460,7 +460,7 @@ A person sees a document when the two overlap.
 
 - The person's topics are worked out inside the database from their verified
   sign-in. No tool takes a list of topics as an argument.
-- A reader's set is exactly their grants.
+- A Member's, a Viewer's and an agent's set is exactly the topics shared with them.
 - An administrator's set is their grants, like anyone's (since 0115; before it,
   every topic that was not sensitive as well). The update gave each administrator a
   grant for what they read, so nothing changed on that day.
@@ -472,6 +472,15 @@ A person sees a document when the two overlap.
   exist and for a document the caller may not see.
 - When a search is empty because the person has no topics at all, the answer
   says so.
+
+**Your own topics (1.1).** A Member or an administrator may make topics of their own. A
+page of yours that carries one of your own topics is read by the people the topic is shared
+with only after you said yes to that page (a yes row, or a hand topic on a page with no source
+item). One trigger on the pages table settles the share list on every insert and update: it
+removes your own topic from the list when there is no yes, and records the page as waiting for
+your yes. A page filed under a Personal topic has an empty share list, and so does a private
+page. The list is recomputed on every write, so these hold whatever wrote the page (the writer,
+you, a restore). Taking a page out of a topic removes the yes; sources keep the tag.
 
 A document's topics come only from tags at the source: a key in a wiki page's frontmatter,
 a tag in a Drive file's or folder's description, a Fireflies channel. The
@@ -650,18 +659,19 @@ at most once a day.
 
 ## 5. Roles
 
-- **Reader**: searches and reads within granted topics.
-- **Reviewer**: same permissions as a reader in this version.
-- **Administrator**: manages people and grants; reads a topic only when it is
-  shared with them.
-- **Owner**: the administrator named in the config; the only holder of
-  `unclassified`.
-- **Account holder**: holds the database, hosting, Cloudflare and repository
-  accounts.
+- **Member**: reads what is shared with them, writes pages and adds sources, makes topics of
+  their own and shares them. (The database role is `reader`; the old `reviewer` value is retired.)
+- **Viewer**: reads only what is shared with them. Writes nothing, owns nothing, can leave a
+  topic shared with them.
+- **Administrator**: manages people and topics, sees and stops every share. Reads a topic only
+  when it is shared with them; does not read a member's own topic unless it is shared with them.
+- **Owner**: the administrator named in the config; the only holder of `unclassified`.
+- **Agent**: a read-only program with its own login; reads only the topics given to it.
+- **Account holder**: holds the database, hosting, Cloudflare and repository accounts.
 
-People are added and granted topics with the `qbe people` commands or with the
-admin tools on the connector. [roles.md](roles.md) has the details, including
-sensitive topics and `unclassified`.
+People are added and given topics on **People** and **Who sees what**, with the `qbe people`
+commands or with the admin tools on the connector. [roles.md](roles.md) has the table of what
+each can do, and the details on sensitive topics and `unclassified`.
 
 ## 6. Review and approval
 
@@ -1013,13 +1023,17 @@ your own database.
 | **Distillation** | The short summary of a document: what, why, key terms |
 | **Document** | One row in the index: a wiki page or section, a Drive file, a meeting |
 | **Domain** | The name for a topic in the config and the database |
-| **Grant** | One person's permission to see one topic |
+| **Grant** | One person's permission to see one topic (shown on screens as a share) |
+| **Member** | A person who writes pages and shares topics of their own (database role `reader`) |
+| **Own topic** | A topic a Member or administrator made. Its pages are shared only after a yes to each page. |
 | **Knowledge repo** | The owner's private git repository of markdown pages. Also holds the config. |
 | **Owner** | The administrator named in `engine.owner.email` |
 | **Puller** | The scheduled job that reads one source |
 | **Sensitive** | A topic that needs a second yes to share (shown as Restricted) |
+| **Waiting for your yes** | A page that carries one of your own topics through a source but that you never said yes to. Nobody reads it. |
 | **Silver** | Documents that are indexed and not yet approved |
 | **Tag** | `<prefix><topic id>` at the source, for example `kx/consulting` |
 | **Tier** | A rank from 1 to 4, set by the source, used in ranking |
 | **Topic** | An access label on a document. A person sees a document when they hold one of its topics. |
+| **Viewer** | A person who only reads what is shared with them |
 | **Unclassified** | The topic of every item with no valid tag. Indexed. Owner only. |
